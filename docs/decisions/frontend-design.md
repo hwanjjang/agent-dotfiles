@@ -71,7 +71,7 @@ install counts disagree across pages and are not treated as evidence.
 | [lilting.ch](https://lilting.ch/en/articles/ui-ux-pro-max-skill-comparison), [kite.new UI/UX Pro Max run](https://kite.new/compare/ui-ux-pro-max) | UI/UX Pro Max produced industry-typical, template-like pages; a README sample did not match the generator's output and automatic activation sometimes failed. | Individual tests. |
 
 Consequence: the selection rests on repository reasons, not a community ranking. The package
-is the smallest candidate, needs no runtime or hook and uses only the common `name`,
+is two files with no scripts, runtime or hook, and uses only the common `name`,
 `description` and `license` frontmatter fields. The comparisons that rendered it on Claude (AgentCraft and Paralect,
 one or two briefs each) observed pages that moved away from the no-skill default; Kite
 observed little change on Codex. The reported weaknesses, invented copy and a recognizable
