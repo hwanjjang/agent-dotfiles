@@ -1146,6 +1146,76 @@
       }
     },
     {
+      "id": "frontend-design",
+      "title": "Frontend design",
+      "kind": "skill",
+      "group": "content",
+      "status": "available",
+      "source": "skills/frontend-design/SKILL.md",
+      "summary": "Give a page, screen or component built in code a deliberate visual direction: ground it in the subject, plan palette, type and layout, check the plan against generic defaults, then build and critique it.",
+      "when": [
+        "You are building a new UI or reshaping the look of an existing one, and the result should not read as a templated default.",
+        "A brief leaves palette, typography, layout or interface copy open and needs choices made for this subject."
+      ],
+      "usage": "Load skills/frontend-design/SKILL.md when building or restyling UI in code. Use archify for diagrams and explainer pages, and the host's dataviz skill for charts.",
+      "behavior": [
+        "Identify the subject, audience and primary job, and confirm a proposed subject when the brief has none.",
+        "Plan four to six named hex colors, typefaces and their roles, a layout sketch and the page's principles.",
+        "Compare the plan with five named clusters of generated-looking design and revise any part that is a default rather than a choice; the brief's explicit direction always wins.",
+        "Build to a quality floor: responsive down to mobile, visible keyboard focus, reduced motion respected, accessible color.",
+        "Critique the result, with screenshots where the environment supports them, and write interface copy from the user's side."
+      ],
+      "outputs": [
+        "A short design plan and the UI code that follows it, with interface copy written for the end user."
+      ],
+      "tags": [
+        "design",
+        "frontend",
+        "ui"
+      ],
+      "explanation": {
+        "example": {
+          "situation": "A team needs a landing page for a tide-forecast app for small-boat sailors, and earlier drafts looked like every other SaaS page.",
+          "youType": "Use frontend-design to build the landing page for our tide-forecast app.",
+          "whatHappens": [
+            "Name the subject, audience and the page's main job, and confirm them if the brief did not.",
+            "Write a compact plan of colors, type, layout and principles drawn from the sailing subject.",
+            "Revise any part of the plan that matches a generic default, then build and check the page."
+          ],
+          "youGet": "A page whose palette, type and layout come from the subject, built to a stated accessibility and responsive floor."
+        },
+        "flows": [
+          [
+            "Ground in subject",
+            "Plan tokens and layout",
+            "Check against defaults",
+            "Build",
+            "Critique and trim"
+          ]
+        ],
+        "adaptation_notes": [
+          "Vendored unchanged from anthropics/skills 41bbe19 (2026-09-03); descriptions of earlier versions that ban fonts by name are out of date.",
+          "Selection is provisional with respect to community validation; third-party tests report it still invents copy and has a recognizable house style.",
+          "Archify keeps diagrams and one-page explainers even when they are HTML; the host dataviz skill keeps charts."
+        ],
+        "calls": [],
+        "sources": [
+          {
+            "label": "Adopted upstream method (pinned to 41bbe19)",
+            "url": "https://github.com/anthropics/skills/blob/41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f/skills/frontend-design/SKILL.md"
+          },
+          {
+            "label": "Selection, alternatives and community evidence",
+            "source": "docs/decisions/frontend-design.md"
+          },
+          {
+            "label": "Origin and verification limits",
+            "source": "skills/frontend-design/provenance.json"
+          }
+        ]
+      }
+    },
+    {
       "id": "sdlc",
       "title": "Sdlc",
       "kind": "skill",
@@ -4007,6 +4077,11 @@
       "from": "statechart",
       "to": "archify",
       "label": "Leaves explanatory pages to"
+    },
+    {
+      "from": "frontend-design",
+      "to": "archify",
+      "label": "Leaves diagrams and explainer pages to"
     }
   ]
 }

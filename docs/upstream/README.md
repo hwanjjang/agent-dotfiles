@@ -1,7 +1,7 @@
 # Source adoption and update records
 
 The public source set contains selections from pstack, Matt Pocock, Addy Osmani,
-Hermes method references, and AK-authored material supplied for public reuse. Private source addresses and
+Anthropic, Hermes method references, and AK-authored material supplied for public reuse. Private source addresses and
 raw history are intentionally absent. Source-level private provenance is retained
 locally; public AK packages use this repository's MIT license.
 
@@ -11,7 +11,8 @@ retain their license beside the skill. Required Addy checklists are included ins
 the review package so a selected installation does not lose root-level resources.
 Portable policies carry attribution and license information in their source.
 `license_path` identifies the license in the upstream repository; the redistributed
-license is always `skills/<name>/LICENSE`. Archify also retains third-party terms
+license is `skills/<name>/LICENSE`, or the upstream file name the vendored SKILL.md
+cites (frontend-design keeps `LICENSE.txt`). Archify also retains third-party terms
 in its `THIRD_PARTY_NOTICES.md`; the root MIT license does not replace those terms.
 
 The [external tool registry](../../tools/registry.json) separately owns executable
@@ -100,6 +101,12 @@ at `1ba91fc` unchanged, with its MIT notice and per-file digests; the upstream t
 corpus is not vendored. The author announced it as stable; community validation is
 provisional. The same revision supplies arena's cross-family judge rule and the
 evidence policy's measured-number recommendation from `principle-explain-the-number`.
+
+The [frontend-design adoption](../decisions/frontend-design.md) vendors Anthropic's
+anthropics/skills `skills/frontend-design` at `41bbe19d1a` unchanged: SKILL.md and its
+Apache-2.0 LICENSE.txt with per-file digests. Impeccable, Taste Skill, UI/UX Pro Max,
+Vercel web-design-guidelines and Addy's frontend-ui-engineering were compared and not
+adopted. Community validation is provisional.
 
 The [PR/ticket adoption](../decisions/pr-workflow.md) combines pstack PR planning,
 Matt's ticket adapter and the original Cursor Team Kit review-preparation skill

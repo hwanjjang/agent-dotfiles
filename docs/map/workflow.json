@@ -321,6 +321,7 @@
         "writing-for-agents",
         "issue-writing",
         "screenshot-manual",
+        "frontend-design",
         "grounded-citations"
       ]
     },
@@ -431,7 +432,8 @@
     "create-formal-verification-skill": "Only on an explicit request to formally verify, model-check or formally prove a stated property; code that merely has concurrency, retries or state machines gets ordinary tests.",
     "maintain-formal-verification-skill": "A recheck was requested for a formal check whose covered code changed, or a stale formal model, proof or harness needs resyncing; separate drift from bugs.",
     "repository-formal-verifier": "You changed this repository's account transaction, undo, rollback or lock code and need its formal model and real-code interruption checks.",
-    "statechart": "On an explicit request, or when a formal verify skill says so, to read a TLA+ model's TLC result as shortest bug paths and a statechart."
+    "statechart": "On an explicit request, or when a formal verify skill says so, to read a TLA+ model's TLC result as shortest bug paths and a statechart.",
+    "frontend-design": "You build or restyle a UI in code and its look should be chosen for the subject, not a template; diagrams and explainer pages stay with archify."
   },
   "category_titles": {
     "triage": [
@@ -540,6 +542,7 @@
     "create-formal-verification-skill": "prove a requested property",
     "maintain-formal-verification-skill": "resync formal checks with code",
     "repository-formal-verifier": "check account transactions",
-    "statechart": "read TLA+ results as charts"
+    "statechart": "read TLA+ results as charts",
+    "frontend-design": "design UI built in code"
   }
 }

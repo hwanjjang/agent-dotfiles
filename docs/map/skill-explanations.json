@@ -253,6 +253,15 @@
       "adopted_revision": "1ba91fc25c0977741dd0e267849e6234b037ed0a",
       "adopted_path": "pstack/skills/statechart",
       "reviewed": "2026-10-30"
+    },
+    {
+      "id": "frontend-design",
+      "source_basis": "adopted-upstream",
+      "local_skill_sha256": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3",
+      "adopted_upstream": "https://github.com/anthropics/skills",
+      "adopted_revision": "41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f",
+      "adopted_path": "skills/frontend-design",
+      "reviewed": "2026-12-03"
     }
   ]
 }

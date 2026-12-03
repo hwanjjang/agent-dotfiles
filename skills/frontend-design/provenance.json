@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "upstream": "https://github.com/anthropics/skills",
+  "revision": "41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f",
+  "path": "skills/frontend-design",
+  "tree": "d79e2a5bb4df4a386c2adcdd9ab8709bba28c3f6",
+  "license": "Apache-2.0",
+  "license_path": "skills/frontend-design/LICENSE.txt",
+  "retrieved": "2026-12-03",
+  "adaptations": [],
+  "skill_dependencies": [],
+  "runtime_requirements": [],
+  "selection": "Selected at anthropics/skills 41bbe19 (2026-09-03, #1713 'avoid generic design defaults'), the latest change to this path on 2026-12-03. The same SKILL.md ships as the claude-plugins-official frontend-design plugin 1.1.1. Chosen over Impeccable, Taste Skill, UI/UX Pro Max, Vercel web-design-guidelines, OpenAI frontend-skill and Addy Osmani's frontend-ui-engineering for a small portable payload with no runtime and the most consistent third-party comparisons. Provisional with respect to community validation: firsthand Reddit or Hacker News reports were not found, and most comparisons come from publishers selling design tools or services. See docs/decisions/frontend-design.md.",
+  "validation": "On 2026-12-03 both files equal the upstream blobs at the pinned revision (git blob a5333457 for SKILL.md, f433b1a5 for LICENSE.txt), and tests/test_frontend_design_vendored.py checks the digests, the file set and the recorded pin; a one-byte change to a scratch copy fails it. Claude Code 2.1.332 headless on macOS (its default model, Sonnet 5.5), with the skill in a scratch project, invoked frontend-design for a landing-page brief and archify, not frontend-design, for an architecture-diagram brief (one run each). The page used a subject-derived palette and one load animation behind reduced motion, but the plan was not shown before the code and the sample data and copy were invented, as the skill's critics report. Not exercised: Codex and Hermes model runs, Windows and Linux, scored output quality.",
+  "packaging_notes": [
+    "Keeps the upstream file name LICENSE.txt because SKILL.md's license field cites it; the payload stays byte-identical.",
+    "The skill tells the agent to confirm an unidentified subject with the user, to check its work with screenshots when the environment supports it, and to use remembered client preferences as hints. It names no tool, browser or memory location; host instructions decide those.",
+    "Archify keeps diagrams and one-page explainers and the host dataviz skill keeps charts; see the boundary in docs/decisions/frontend-design.md."
+  ],
+  "files": {
+    "LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "SKILL.md": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3"
+  }
+}

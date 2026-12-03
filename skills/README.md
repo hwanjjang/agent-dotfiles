@@ -1,7 +1,8 @@
 # Skill source catalog
 
 This checkout contains selected upstream skill packages and AK-authored workflows.
-Each package has SKILL.md, its required resources, LICENSE, and provenance.json.
+Each package has SKILL.md, its required resources, LICENSE (or the upstream license
+file its SKILL.md cites), and provenance.json.
 Use the interactive map to inspect invocation, dependencies, outputs, and status.
 
 The files are source packages, not an account installation. Load a SKILL.md from
@@ -20,6 +21,7 @@ Do not copy this repository's root AGENTS.md as a shared policy.
 | Instruction authoring | writing-for-agents |
 | Research evidence | grounded-citations |
 | Diagrams and user manuals | archify, screenshot-manual |
+| Interface visual design | frontend-design |
 
 `grill-me` requires `grilling`; `grill-with-docs` also requires `domain-modeling`.
 `to-tickets` also consumes `to-spec`'s shared document/meeting source-extraction
@@ -33,6 +35,8 @@ it has no Hermes runtime or automatic retrieval dependency.
 Neither bundles or installs a verifier. `statechart` bundles a TypeScript compiler
 that runs TLC on a TLA+ model and needs Node.js 22.18-22.x or 23.6+ (or Bun 1.1.5+
 or Deno 2.0+) and Java with tla2tools; see its [provenance](statechart/provenance.json).
+`frontend-design` has no runtime or dependency; it covers UI built or reshaped in code,
+while `archify` keeps diagrams and explainer pages ([boundary](../docs/decisions/frontend-design.md#boundary)).
 `architect` uses `how` and `arena`; `diagnosing-bugs` uses `tdd` for authorized
 corrections. SDLC selects methods through its
 [stage routing](sdlc/references/skill-routing.md); its provenance lists the full
