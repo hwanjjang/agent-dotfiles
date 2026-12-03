@@ -8,13 +8,24 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / 'skills/frontend-design'
 UPSTREAM_PATH = 'skills/frontend-design'
+UPSTREAM_REVISION = '41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f'
+# Git blob IDs of the upstream files at UPSTREAM_REVISION, recorded independently of provenance.json so that
+# a file changed together with its recorded digest still fails. Update both only when moving the pin.
+UPSTREAM_BLOBS = {
+    'LICENSE.txt': 'f433b1a53f5b830a205fd2df78e2b34974656c7b',
+    'SKILL.md': 'a5333457c414d20d625f307df945842c0952ecc3',
+}
+
+
+def git_blob_id(data):
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
 class VendoredFrontendDesignTests(unittest.TestCase):
     def test_recorded_identity_agrees_everywhere(self):
         provenance = json.loads((SKILL / 'provenance.json').read_text())
         revision = provenance['revision']
-        self.assertRegex(revision, r'^[0-9a-f]{40}$')
+        self.assertEqual(revision, UPSTREAM_REVISION)
         self.assertEqual(provenance['upstream'], 'https://github.com/anthropics/skills')
         self.assertEqual(provenance['path'], UPSTREAM_PATH)
         self.assertEqual(provenance['license'], 'Apache-2.0')
@@ -36,6 +47,11 @@ class VendoredFrontendDesignTests(unittest.TestCase):
         self.assertEqual(sorted(actual), sorted(recorded), 'the vendored file set differs from the record')
         changed = sorted(name for name in actual if actual[name] != recorded[name])
         self.assertEqual(changed, [], 'vendored files must stay byte-identical to the pinned upstream')
+
+    def test_vendored_files_are_the_upstream_blobs(self):
+        actual = {str(path.relative_to(SKILL)): git_blob_id(path.read_bytes())
+                  for path in sorted(SKILL.rglob('*')) if path.is_file() and path != SKILL / 'provenance.json'}
+        self.assertEqual(actual, UPSTREAM_BLOBS, 'vendored files must be the upstream blobs at the pinned revision')
 
     def test_cited_license_file_is_present(self):
         frontmatter = (SKILL / 'SKILL.md').read_text().split('---')[1]

@@ -70,16 +70,23 @@ install counts disagree across pages and are not treated as evidence.
 | [wmedia.es](https://wmedia.es/en/tips/claude-code-frontend-design-skill), [avoid-ai-design](https://github.com/funboy322/avoid-ai-design) | Typography improves but pages can still look generated; avoiding one default can move output to another cluster, which the current SKILL.md now names. | Opinion and a competing project's README. |
 | [lilting.ch](https://lilting.ch/en/articles/ui-ux-pro-max-skill-comparison), [kite.new UI/UX Pro Max run](https://kite.new/compare/ui-ux-pro-max) | UI/UX Pro Max produced industry-typical, template-like pages; a README sample did not match the generator's output and automatic activation sometimes failed. | Individual tests. |
 
-Consequence: frontend-design is the most consistently recommended low-cost option, and its
-known weakness (invented copy and a recognizable house style) is a limit the agent and the
-user must still check. Selection stays provisional until firsthand reports or local use
-across real tasks support it.
+Consequence: the selection rests on repository reasons, not a community ranking. The package
+is the smallest candidate, needs no runtime or hook and uses only the common `name`,
+`description` and `license` frontmatter fields. The comparisons that rendered it on Claude (AgentCraft and Paralect,
+one or two briefs each) observed pages that moved away from the no-skill default; Kite
+observed little change on Codex. The reported weaknesses, invented copy and a recognizable
+house style, remain for the agent and the user to check. Selection stays provisional until
+firsthand reports or local use across real tasks support it.
 
 ## Verification and limits
 
-[tests/test_frontend_design_vendored.py](../../tests/test_frontend_design_vendored.py) checks the
-digests, the file set and the recorded pin. On 2026-12-03 a headless Claude Code run invoked
-the skill for a landing-page brief and Archify, not this skill, for an architecture-diagram
-brief; [provenance](../../skills/frontend-design/provenance.json) records the client, model and
-what the run did not show. Output quality is not scored, and a pass does not show that pages
-avoid generated-looking design. Codex and Hermes model runs were not exercised.
+[tests/test_frontend_design_vendored.py](../../tests/test_frontend_design_vendored.py) compares the
+vendored bytes with the upstream git blob IDs recorded in the test itself, and checks the
+provenance digests, the file set and the recorded pin. On 2026-12-03 a headless Claude Code
+run invoked the skill for a landing-page brief and Archify, not this skill, for an
+architecture-diagram brief. In the landing-page run a summarized reasoning block before the
+first file write stated the plan (subject, layout centre, typefaces, restrained palette,
+excluded defaults); the visible reply did not present it, which the skill does not ask for.
+[Provenance](../../skills/frontend-design/provenance.json) records the client and model. Output
+quality is not scored, and a pass does not show that pages avoid generated-looking design.
+Codex and Hermes model runs were not exercised.
