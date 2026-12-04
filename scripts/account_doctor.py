@@ -6,7 +6,7 @@ import re
 import shutil
 
 from account_storage import read, safe
-from setup_account import BUNDLE, PLANNING_ROUTE, load_receipt, status
+from setup_account import BUNDLE, PLANNING_ROUTE, load_receipt, matches_instruction_block, status
 
 
 def check(ident, outcome, message, action=''):
@@ -91,12 +91,11 @@ def diagnose(home, *, native=False, client=None, model=None, paseo=False, eviden
                             'Reconcile AGENTS.override.md explicitly.' if override else ''))
         for name, block in receipt['instructions'].items():
             raw = read(safe(home, name)).decode()
-            foreign = re.search(r'<!--\s*(?!agent-dotfiles:)[\w-]+:begin', raw)
-            valid = raw.count(block) == 1 and not foreign
+            valid = matches_instruction_block(raw, block)
             checks.append(check('instructions.' + Path(name).parts[0].lstrip('.'), 'pass' if valid else 'fail',
-                                'Exactly one installed instruction block, without another managed owner.' if valid
+                                'The recorded instruction block and its delimiters each occur once.' if valid
                                 else 'Instruction ownership is missing, changed or duplicated.',
-                                '' if valid else 'Retire the previous managed fragment using its exact receipt.'))
+                                '' if valid else 'Compare the installer block and its delimiters with the recorded block.'))
         for name in ('.codex/hooks.json', '.claude/settings.json'):
             config = json.loads(read(safe(home, name)) or b'{}')
             expected = receipt['hooks'].get(name, {})

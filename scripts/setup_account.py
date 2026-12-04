@@ -98,6 +98,10 @@ def load_receipt(home):
     return data
 
 
+def matches_instruction_block(raw, block):
+    return raw.count(BEGIN) == 1 and raw.count(END) == 1 and raw.count(block) == 1
+
+
 def replace_block(raw, old, new, begin, end):
     if old:
         require(raw.count(old) == 1, 'Managed instruction/config block changed; reconcile first')
@@ -201,7 +205,7 @@ def status(home):
              if observed(safe(home, name)) != value]
     for name, block in receipt.get('instructions', {}).items():
         try:
-            if read(safe(home, name)).decode().count(block) != 1:
+            if not matches_instruction_block(read(safe(home, name)).decode(), block):
                 drift.append(name)
         except ValueError:
             drift.append(name)
@@ -343,7 +347,7 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
             raw = raw.replace(retired, '', 1)
         previous_block = old.get('instructions', {}).get(storage, '')
         if previous_block:
-            require(raw.count(BEGIN) == 1 and raw.count(END) == 1,
+            require(matches_instruction_block(raw, previous_block),
                     'Managed instruction/config block changed; reconcile first')
         else:
             # A new destination may still belong to a previous installer.
