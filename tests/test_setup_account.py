@@ -106,6 +106,44 @@ class AccountSetupTests(unittest.TestCase):
         self.assertEqual(config['permissions']['deny'], ['Bash(rm *)'])
         self.assertEqual(config['hooks']['Stop'][0]['hooks'][0]['command'], 'personal-check')
 
+    def test_maintenance_preserves_independently_marked_instructions(self):
+        self.apply()
+        path = self.home / '.claude/CLAUDE.md'
+        owned = path.read_bytes()
+        neighbor = b'<!-- example:begin -->\r\nIndependent rule.\r\n<!-- example:end -->\r\n'
+        path.write_bytes(neighbor + owned)
+        policy = self.repo / 'policies/communication.md'
+        policy.write_text('Updated policy.\n')
+        revision = self.commit('update policy')
+        self.apply(action='update')
+        self.assertEqual(setup.load_receipt(self.home)['source_revision'], revision)
+        self.assertEqual(path.read_bytes(), neighbor + owned)
+        self.apply(action='uninstall')
+        self.assertEqual(path.read_bytes(), neighbor)
+
+    def test_update_checks_owners_before_adding_instruction_destination(self):
+        self.apply()
+        path = self.home / '.hermes/SOUL.md'
+        path.parent.mkdir()
+        neighbor = b'<!-- example:begin -->\nIndependent rule.\n<!-- example:end -->\n'
+        path.write_bytes(neighbor)
+        with patch('setup_account.shutil.which', return_value='/synthetic/client'):
+            with self.assertRaisesRegex(ValueError, r'Reconcile existing managed instructions.*SOUL.md: example'):
+                self.prepare(action='update', hermes=True)
+        self.assertEqual(path.read_bytes(), neighbor)
+
+    def test_maintenance_checks_owned_block_with_independent_neighbor(self):
+        self.apply()
+        path = self.home / '.claude/CLAUDE.md'
+        owned = path.read_bytes()
+        neighbor = b'<!-- example:begin -->\nIndependent rule.\n<!-- example:end -->\n'
+        for invalid in (b'', owned + owned, owned.replace(b'agent-dotfiles/bundle', b'other/bundle')):
+            with self.subTest(invalid=invalid):
+                path.write_bytes(invalid + neighbor)
+                with self.assertRaisesRegex(ValueError, 'Managed instruction/config block changed'):
+                    self.prepare(action='update')
+                self.assertEqual(path.read_bytes(), invalid + neighbor)
+
     def test_managed_file_drift_blocks_update_and_uninstall(self):
         self.apply();target = self.home / setup.BUNDLE / 'policies/communication.md';target.write_text('local edit')
         for action in ('update', 'uninstall'):
