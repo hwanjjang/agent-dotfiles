@@ -137,12 +137,14 @@ class AccountSetupTests(unittest.TestCase):
         path = self.home / '.claude/CLAUDE.md'
         owned = path.read_bytes()
         neighbor = b'<!-- example:begin -->\nIndependent rule.\n<!-- example:end -->\n'
-        for invalid in (b'', owned + owned, owned.replace(b'agent-dotfiles/bundle', b'other/bundle')):
+        edited = owned.replace(b'agent-dotfiles/bundle', b'other/bundle')
+        for invalid in (b'', edited, owned + owned, owned + owned.rstrip(b'\n'), owned + edited):
             with self.subTest(invalid=invalid):
-                path.write_bytes(invalid + neighbor)
-                with self.assertRaisesRegex(ValueError, 'Managed instruction/config block changed'):
-                    self.prepare(action='update')
-                self.assertEqual(path.read_bytes(), invalid + neighbor)
+                path.write_bytes(neighbor + invalid)
+                for action in ('update', 'uninstall'):
+                    with self.assertRaisesRegex(ValueError, 'Managed instruction/config block changed'):
+                        self.prepare(action=action)
+                self.assertEqual(path.read_bytes(), neighbor + invalid)
 
     def test_managed_file_drift_blocks_update_and_uninstall(self):
         self.apply();target = self.home / setup.BUNDLE / 'policies/communication.md';target.write_text('local edit')

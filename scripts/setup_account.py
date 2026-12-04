@@ -342,7 +342,10 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
             require(raw.count(retired) == 1, 'Legacy instruction changed; reconcile first')
             raw = raw.replace(retired, '', 1)
         previous_block = old.get('instructions', {}).get(storage, '')
-        if not previous_block:
+        if previous_block:
+            require(raw.count(BEGIN) == 1 and raw.count(END) == 1,
+                    'Managed instruction/config block changed; reconcile first')
+        else:
             # A new destination may still belong to a previous installer.
             owners = sorted(set(re.findall(r'<!--\s*(?!agent-dotfiles:)([\w-]+):begin', raw)))
             if owners and old:
