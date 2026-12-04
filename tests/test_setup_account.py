@@ -121,6 +121,23 @@ class AccountSetupTests(unittest.TestCase):
         self.apply(action='uninstall')
         self.assertEqual(path.read_bytes(), neighbor)
 
+    def test_diagnostics_match_instruction_ownership_during_maintenance(self):
+        from account_doctor import diagnose
+
+        self.apply()
+        name = '.claude/CLAUDE.md'
+        path = self.home / name
+        owned = path.read_bytes()
+        neighbor = b'<!-- independent:begin -->\nAnother rule.\n<!-- independent:end -->\n'
+        for content, valid in ((neighbor + owned, True), (neighbor, False),
+                               (owned + owned.rstrip(), False), (owned + setup.END.encode(), False)):
+            with self.subTest(content=content):
+                path.write_bytes(content)
+                checks = {row['id']: row['status'] for row in diagnose(self.home)['checks']}
+                self.assertEqual(checks['instructions.claude'], 'pass' if valid else 'fail')
+                self.assertEqual(name not in setup.status(self.home)['drift'], valid)
+                self.assertEqual(path.read_bytes(), content)
+
     def test_update_checks_owners_before_adding_instruction_destination(self):
         self.apply()
         path = self.home / '.hermes/SOUL.md'
