@@ -53,6 +53,9 @@ and [verification recipe](docs/verification/verify-repository/features/task-feed
 is available with an [exact-digest review walkthrough](docs/manual/reviewed-cases.pdf).
 Evidence-bound caller triage is available; automatic diagnosis and promotion-eligible held-out evaluation remain planned.
 
+The [Paseo builder selection guide](docs/guides/paseo-builder-quota.md) describes
+quota-based delegation from a saved coordinator profile.
+
 The shared [logging policy](policies/logging.md) combines Addy Osmani's severity
 and structured-event rules with Matt Pocock's temporary debug-log cleanup rules.
 
