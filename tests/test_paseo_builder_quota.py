@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from scripts.paseo_builder_quota import select
+from scripts.paseo_builder_quota import main, select
 
 
 def report(source, **windows):
@@ -33,3 +34,24 @@ class BuilderQuotaTest(unittest.TestCase):
         self.assertEqual(select(accounts)["remainingPct"]["sol"], 10)
         accounts[1]["report"]["status"] = "unavailable"
         self.assertIsNone(select(accounts)["remainingPct"]["sol"])
+
+    def test_global_codex_windows_block_assignment(self):
+        for limit in ("86400s", "individual_limit"):
+            rows = [report("codex", weekly=90, **{limit: 0}), report("claude", weekly=50)]
+            self.assertEqual(select(rows)["builder"], "opus")
+
+    def test_exhausted_window_wins_over_unknown(self):
+        rows = [report("antigravity", **{"gemini-5h": 0, "gemini-weekly": None})]
+        self.assertEqual(select(rows)["remainingPct"]["neon"], 0)
+        self.assertIsNone(select(rows)["builder"])
+
+    def test_probe_uses_selected_daemon(self):
+        for flag, value in [("--home", "/example/daemon"), ("--host", "localhost:6768")]:
+            with patch("sys.argv", ["selector", flag, value]), patch(
+                "scripts.paseo_builder_quota.subprocess.run"
+            ) as run, patch("builtins.print"):
+                run.return_value.stdout = "[]"
+                self.assertEqual(main(), 0)
+                self.assertEqual(run.call_args[0][0], [
+                    "paseo", "usage", "ls", "--refresh", "--json", flag, value
+                ])

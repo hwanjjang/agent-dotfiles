@@ -26,6 +26,13 @@ install -m 600 scripts/paseo_builder_quota.py "$HOME/.paseo/builder-routing/pase
 python3 "$HOME/.paseo/builder-routing/paseo_builder_quota.py"
 ```
 
+For a nondefault daemon, pass the same target to both commands, and include it
+in the coordinator prompt and every retry. For example, use
+`paseo daemon status --home /path/to/daemon` and
+`python3 "$HOME/.paseo/builder-routing/paseo_builder_quota.py" --home /path/to/daemon`.
+For a specific endpoint use `--host localhost:6768` instead of `--home` in both.
+Use an endpoint accessible from the agent's environment.
+
 Use Python 3.7+ and a Paseo CLI supporting `usage ls --refresh --json`.
 The install command replaces the file at this dedicated path on an update.
 Keep local quota output private. A successful probe returns a builder key,
