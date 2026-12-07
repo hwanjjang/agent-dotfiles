@@ -52,14 +52,16 @@ review of this change:
 also name Axiom files and suites that are not vendored; `SKILL.md` tells the reader to treat those pointers as
 outside the skill.
 
-The checklist keeps the strength of Apple's wording sentence by sentence. Where Apple says prefer, consider,
-ideally or if possible, the sentence says so too, and the checklist tells the agent to report a departure from
+The checklist keeps the strength of Apple's wording sentence by sentence. Where Apple words a sentence as a
+recommendation or an option, with prefer, consider, ideally, if possible, you can or another qualifier the
+checklist lists, the rule's sentence says so too. The checklist tells the agent to report a departure from
 such a sentence as a note, a design that does not follow any other sentence as unmet, and a rule with nothing to
 govern as not applicable. An earlier draft stated these as obligations; in its trial run
 the agent reported a one-screen design as failing the rule about complications and notifications.
 The checklist assumes watchOS 10 or later, the version in which Apple redesigned navigation around the Digital
-Crown, and a rule names the later version or the devices its source requires, as N8 does for the double-tap
-primary action.
+Crown. Its introduction says that guidance needing a later version or particular hardware applies only where the
+app's supported versions and devices have it; N8 names the version and the devices for the double-tap primary
+action.
 
 The preference order decided nothing: pstack, Matt Pocock's skills and Addy Osmani's agent skills contain no
 watchOS or Apple-platform skill (repository trees searched 2026-12-07).
