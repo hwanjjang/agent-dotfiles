@@ -8,12 +8,14 @@ and vertical pagination was added. These rules assume watchOS 10 or later. Some 
 particular hardware, such as the double tap in N8 and the Always On display. Apply it only where the versions and
 devices the app supports have it.
 
-Rules keep the strength of Apple's wording, sentence by sentence. A sentence that says prefer, consider, try, aim,
-strive, ideally, usually, as a general rule, when possible, whenever possible, if possible, as much as possible,
-or you can is a recommendation or an option: a design may depart from it for a stated reason, which you report as
-a note and not as unmet. Every other sentence keeps its full strength, including the other sentences of the same
-rule: report a design that does not follow it as unmet. Report a rule as not applicable when the task has nothing
-it governs, such as a notification rule for a screen that sends no notification.
+Each rule summarizes the linked Apple guidance as this checklist reads it; open the source when a decision depends
+on exact wording. Judge a rule sentence by sentence. A sentence worded as a recommendation, with a word such as
+prefer, consider, try, aim, strive, ideally, usually, as a general rule, when possible, whenever possible, if
+possible or as much as possible, is guidance: follow it by default, and when a design departs from it, give a
+brief reason and report it as a note, not as unmet. Any other instruction, prohibition or stated limit is a
+requirement: report a design that does not follow it as unmet. A sentence that gives background, a reason or an
+option, such as one worded with you can, adds no requirement of its own. Report a rule as not applicable when the
+task has nothing it governs, such as a notification rule for a screen that sends no notification.
 
 ## Focus
 
@@ -36,7 +38,7 @@ it governs, such as a notification rule for a screen that sends no notification.
 
 ## Layout and controls
 
-- **L1** Consider the three foundational layouts Apple designed for watchOS 10: a dial for dense information at a glance, which can hold up to four corner controls; an infographic for a chart paired with text and metrics; and a list for scrolling to find an item. ([WWDC23, Design and build apps for watchOS 10](https://developer.apple.com/videos/play/wwdc2023/10138/))
+- **L1** Start from one of the three foundational layouts Apple designed for watchOS 10 when the content fits one: a dial for dense information at a glance, which can hold up to four corner controls; an infographic for a chart paired with text and metrics; and a list for scrolling to find an item. When the content fits none, use another arrangement; that meets this rule. ([WWDC23, Design and build apps for watchOS 10](https://developer.apple.com/videos/play/wwdc2023/10138/))
 - **L2** Avoid placing more than two or three controls side by side. As a general rule, show no more than three glyph buttons or two text buttons in a row. A text button usually works better at full width; two side by side with short labels can also work well when the screen does not scroll. ([HIG, Layout](https://developer.apple.com/design/human-interface-guidelines/layout))
 - **L3** Prefer buttons that span the width of the screen for primary actions. If two buttons must share a row, give them the same height and an image or a short title each. ([HIG, Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons))
 - **L4** A toolbar button placed above scrolling content stays visible. You can place toolbar buttons in the top corners or along the bottom. The bottom toolbar takes up to three buttons. With three bottom buttons, you can make the center one larger for prominence. Use a scrolling toolbar button for an important action that is not a primary app function. ([HIG, Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars); [Creating an intuitive and effective UI in watchOS 10](https://developer.apple.com/documentation/watchos-apps/creating-an-intuitive-and-effective-ui-in-watchos-10))

@@ -52,12 +52,16 @@ review of this change:
 also name Axiom files and suites that are not vendored; `SKILL.md` tells the reader to treat those pointers as
 outside the skill.
 
-The checklist keeps the strength of Apple's wording sentence by sentence. Where Apple words a sentence as a
-recommendation or an option, with prefer, consider, ideally, if possible, you can or another qualifier the
-checklist lists, the rule's sentence says so too. The checklist tells the agent to report a departure from
-such a sentence as a note, a design that does not follow any other sentence as unmet, and a rule with nothing to
-govern as not applicable. An earlier draft stated these as obligations; in its trial run
-the agent reported a one-screen design as failing the rule about complications and notifications.
+The checklist is this collection's reading of Apple's guidance, not a transcription. Each rule summarizes the
+page it links, and the introduction tells the agent to open the source when a decision depends on exact wording.
+The introduction also says how to judge a rule, sentence by sentence: a sentence worded as a recommendation is
+guidance to follow by default, and a departure is reported as a note with its reason; any other instruction,
+prohibition or stated limit is a requirement; a sentence that gives background, a reason or an option adds none;
+and a rule with nothing to govern is not applicable. Two earlier wordings were withdrawn. A draft that stated
+every rule as an obligation led its trial run to report a one-screen design as failing the rule about
+complications and notifications. A later draft said the rules keep the strength of Apple's wording; the
+independent review showed that this cannot hold for F5 and L1, whose advice is the checklist's own where the
+linked passage only describes.
 The checklist assumes watchOS 10 or later, the version in which Apple redesigned navigation around the Digital
 Crown. Its introduction says that guidance needing a later version or particular hardware applies only where the
 app's supported versions and devices have it; N8 names the version and the devices for the double-tap primary
@@ -108,14 +112,10 @@ the Axiom plugin out and checking vendored text against Apple.
 
 ## Verification and limits
 
-- Every rule has at least one supporting quote for each Apple page it links. On 2026-12-07 a script fetched
-  Apple's text for the 23 linked pages (the JSON data behind the Human Interface Guidelines and documentation
-  pages, the HTML of the two WWDC pages) and found all 95 recorded quotes; every link answered 200 and a made-up
-  HIG path answered 404.
-  The quotes show that Apple says what the rule paraphrases; they do not show that the checklist is complete.
-  Nineteen rules use one of the checklist's qualifiers. For F5 and L1 no recorded quote has it: both say consider
-  where the quoted passage describes (how often people use an app's related experiences, and the three layouts
-  Apple designed) and does not instruct.
+- On 2026-12-07 a script fetched Apple's text for the linked pages and found, for every rule, the passages
+  recorded as its support; every link answered. This shows that Apple says what a rule summarizes. It does not
+  show that the checklist is complete, and how strongly a rule is worded is the checklist's reading. L1 was
+  reworded on 2026-12-08 from the same passage.
 - The vendored files were spot-checked, not audited. In `design-for-watchos.md` seven statements were compared
   with Apple's pages: six match (large title on the root view only, toolbar placements, up to three bottom-bar
   buttons with an optional larger centre, an untitled source list with an unmistakable detail, background color
@@ -127,13 +127,13 @@ the Axiom plugin out and checking vendored text against Apple.
   minimum). The independent review found the other two differences listed above. Other statements in the two
   files were not compared.
 - [tests/test_watchos_design_skill.py](../../tests/test_watchos_design_skill.py) compares the vendored bytes with
-  the upstream git blob IDs, checks every package file against its recorded digest, checks that each place a
-  record displays the pin shows that revision and no other, and accepts a rule only as one line that ends in
-  visible links to developer.apple.com. The checklist is kept in a plain form for this: the test allows only
-  letters, digits, spaces and a few punctuation marks in the introduction and in rule text, so a code fence, a
-  code span, raw HTML or a comment cannot hide a rule or its links. It cannot tell whether a sentence of plain
-  words in the checklist's introduction is meant as a rule, and a revision written in fewer than six characters
-  outside the "pinned to" form is not recognized.
+  the upstream git blob IDs, checks the six package files other than `provenance.json` against the digests
+  recorded there, checks that each place a record displays the pin shows that revision and no other, and accepts
+  a rule only as one line that ends in visible links to developer.apple.com. The checklist is kept in a plain
+  form for this: the test allows only letters, digits, spaces and a few punctuation marks in the introduction
+  and in rule text, so a code fence, a code span, raw HTML or a comment cannot hide a rule or its links. It
+  cannot tell whether a sentence of plain words in the checklist's introduction is meant as a rule, and a
+  revision written in fewer than six characters outside the "pinned to" form is not recognized.
 - [Provenance](../../skills/watchos-design/provenance.json) records the client runs that exercised discovery.
   Output quality is not scored. Codex and Hermes model runs, a simulator and a device were not exercised.
 - Apple revises the linked pages. The rule file records its check date; refresh it when the HIG change logs move.

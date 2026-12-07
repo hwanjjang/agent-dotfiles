@@ -38,12 +38,11 @@ Connectivity, background refresh, or how to implement complications and widgets.
    navigation, toolbar, background or Always On code, and
    [the accessibility reference](references/axiom/watchos-a11y.md) when the screen has custom controls,
    icon-only buttons or dense rows.
-5. **Check every rule.** Go through [the rule checklist](references/rules.md) and fix what is unmet. The
-   checklist keeps Apple's strength of wording sentence by sentence: where a sentence is a recommendation, a
-   departure needs a stated reason and is not a failure; every other sentence must be met; and a rule with
-   nothing to govern in this task is not applicable. Where a
-   simulator or device is available, view the smallest and largest watch sizes, the largest text size the
-   watch offers and the Always On state; otherwise say that these were not run.
+5. **Check every rule.** Go through [the rule checklist](references/rules.md) and fix what is unmet; it
+   says which sentences are requirements, which are guidance to follow by default and depart from with a
+   reason, and which only give background or an option. Where a simulator or device is available, view the
+   smallest and largest watch sizes, the largest text size the watch offers and the Always On state;
+   otherwise say that these were not run.
 
 For a review of an existing screen, infer the moment and structure it implies in place of steps 1 to 3,
 skip step 4, then apply step 5 and report findings by rule ID without rebuilding the screen.

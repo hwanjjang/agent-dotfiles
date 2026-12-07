@@ -1232,7 +1232,7 @@
         "Name the wrist moment: who raises their wrist, when, and what they need in about ten seconds.",
         "Choose the navigation (one screen, vertically paged tabs, a source list with detail views or a stack) and each screen's layout, starting from the dial, infographic and list layouts.",
         "State the plan before building, then build with system text styles, toolbar placements, materials and control styles.",
-        "Check the result against 34 rules that each link an Apple source and keep its strength of wording sentence by sentence; report unmet and unchecked rules by ID, and departures from a recommendation with their reason.",
+        "Check the result against 34 rules that each link an Apple source; report unmet and unchecked rules by ID, and departures from a recommendation with their reason.",
         "Say which watch sizes, text sizes and Always On state were viewed on a simulator or device, or that none were."
       ],
       "outputs": [

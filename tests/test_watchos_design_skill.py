@@ -1,5 +1,6 @@
-"""The watchos-design package: its Axiom references are the pinned upstream files, every package file matches
-its recorded digest, the pin agrees across the repository records, and every checklist rule cites an Apple source."""
+"""The watchos-design package: its Axiom references are the pinned upstream files, every package file other than
+provenance.json matches the digest recorded there, the pin agrees across the repository records, and every checklist
+rule cites an Apple source."""
 import hashlib
 import json
 from pathlib import Path
