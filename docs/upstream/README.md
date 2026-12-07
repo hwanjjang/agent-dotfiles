@@ -108,6 +108,12 @@ Apache-2.0 LICENSE.txt with per-file digests. Impeccable, Taste Skill, UI/UX Pro
 Vercel web-design-guidelines and Addy's frontend-ui-engineering were compared and not
 adopted. Community validation is provisional.
 
+The [watchOS design skill](../decisions/watchos-design.md) is written locally from Apple's Human Interface
+Guidelines, documentation and WWDC sessions. It vendors two files from CharlesWiltgen/Axiom at `ba78722fff`
+unchanged, `design-for-watchos.md` and `watchos-a11y.md`, with the upstream MIT license text under
+`skills/watchos-design/references/axiom/` and per-file digests. The Axiom plugin and its watchOS development
+suite are not adopted. Community validation is provisional.
+
 The [PR/ticket adoption](../decisions/pr-workflow.md) combines pstack PR planning,
 Matt's ticket adapter and the original Cursor Team Kit review-preparation skill
 discovered through Denyer's port. It extends the existing Addy planning package,

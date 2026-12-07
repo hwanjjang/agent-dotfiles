@@ -322,6 +322,7 @@
         "issue-writing",
         "screenshot-manual",
         "frontend-design",
+        "watchos-design",
         "grounded-citations"
       ]
     },
@@ -433,7 +434,8 @@
     "maintain-formal-verification-skill": "A recheck was requested for a formal check whose covered code changed, or a stale formal model, proof or harness needs resyncing; separate drift from bugs.",
     "repository-formal-verifier": "You changed this repository's account transaction, undo, rollback or lock code and need its formal model and real-code interruption checks.",
     "statechart": "On an explicit request, or when a formal verify skill says so, to read a TLA+ model's TLC result as shortest bug paths and a statechart.",
-    "frontend-design": "You build or restyle a UI in code and its look should be chosen for the subject, not a template; diagrams and explainer pages stay with archify."
+    "frontend-design": "You build or restyle a UI in code and its look should be chosen for the subject, not a template; diagrams and explainer pages stay with archify.",
+    "watchos-design": "You design, restyle or review an Apple Watch screen; watchOS engineering such as Watch Connectivity stays outside it."
   },
   "category_titles": {
     "triage": [
@@ -543,6 +545,7 @@
     "maintain-formal-verification-skill": "resync formal checks with code",
     "repository-formal-verifier": "check account transactions",
     "statechart": "read TLA+ results as charts",
-    "frontend-design": "design UI built in code"
+    "frontend-design": "design UI built in code",
+    "watchos-design": "design Apple Watch screens"
   }
 }

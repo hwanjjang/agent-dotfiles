@@ -107,6 +107,9 @@ it reports the shortest path to each broken rule in a TLA+ model and draws the e
 states as a Mermaid statechart. Generated formal verify skills read TLA+ results with it.
 The [frontend-design adoption](docs/decisions/frontend-design.md) adds Anthropic's visual
 design process for UI built or reshaped in code; Archify keeps diagrams and explainer pages.
+The [watchOS design skill](docs/decisions/watchos-design.md) adds a design procedure and a rule
+checklist sourced from Apple's guidance for Apple Watch screens, with two Axiom files vendored as
+SwiftUI references; watchOS engineering topics stay outside it.
 
 ## Repository structure
 
