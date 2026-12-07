@@ -22,14 +22,18 @@ UPSTREAM_BLOBS = {
         '3ea61d532338f17b89f96f6bb90fc98e34104d15'),
 }
 LOCAL_FILES = {'LICENSE', 'SKILL.md', 'references/rules.md'}
-# A rule is one line: "- **ID** text (sources)", where the sources are visible links to developer.apple.com,
-# separated by "; ", and the text holds no link or markup that could hide one.
-APPLE_LINK = r'\[[^\s\[\]<>()][^\[\]<>()]*\]\(https://developer\.apple\.com/[^()\s<>]+\)'
-RULE = re.compile(rf'^- \*\*([A-Z]\d+)\*\* [^\[\]<>]+ \({APPLE_LINK}(?:; {APPLE_LINK})*\)$')
+# The checklist is written in a restricted plain form, so that no Markdown or HTML construct (a code fence, a code
+# span, raw HTML, a comment, an escape, a nested or renumbered list) can hide a rule or its links from a reader.
+# A rule is one line: "- **ID** text (sources)". The text is plain words; the sources are links to
+# developer.apple.com separated by "; ". Extend WORDS deliberately if a rule needs another character.
+WORDS = r"[A-Za-z0-9 ',.:;-]"
+APPLE_LINK = rf"\[[A-Za-z0-9]{WORDS}*\]\(https://developer\.apple\.com/[A-Za-z0-9./-]+\)"
+RULE = re.compile(rf"^- \*\*([A-Z]\d+)\*\* [A-Za-z0-9]{WORDS}* \({APPLE_LINK}(?:; {APPLE_LINK})*\)$")
 TITLE = '# watchOS design rules'
 # Section headings are fixed here so that a heading cannot carry a rule past the check. Update with rules.md.
 SECTIONS = {'Focus', 'Navigation', 'Layout and controls', 'Type and color', 'Always On', 'Feedback', 'Notifications'}
-NOT_PROSE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s|\*\*[A-Z]\d+\*\*|^\s*#|<!--')
+# An introduction line starts with a letter and holds plain words only.
+PROSE = re.compile(rf"^[A-Za-z]{WORDS}*$")
 REVISION_LIKE = re.compile(r'\b[0-9a-f]{6,40}\b', re.IGNORECASE)
 PINNED_TO = re.compile(r'pinned to\s+`?([^\s`)\],;]+)', re.IGNORECASE)
 
@@ -46,19 +50,22 @@ def package_files():
 def rule_problems(text):
     """Return what is wrong with a rule checklist. A rule item must be one line in the RULE form, so that every
     rule shows at least one Apple link. After the first section heading every line must be a known section
-    heading, a blank or a rule item; before it, only the title line and plain prose are allowed. A sentence of plain
-    prose in the introduction is not recognized as a rule."""
+    heading, a blank or a rule item; before it, only the title line, blanks, rule items and lines of plain words
+    (PROSE) are allowed, so that nothing opened in the introduction can swallow the rules below it. A sentence of
+    plain words in the introduction is not recognized as a rule."""
     problems, seen, in_sections = [], set(), False
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(text.split('\n'), 1):
         if line.startswith('## ') and line[3:] in SECTIONS:
             in_sections = True
             continue
-        if not line.strip() or (number == 1 and line == TITLE):
+        if not line.strip(' ') or (number == 1 and line == TITLE):
             continue
         match = RULE.match(line)
         if not match:
-            if in_sections or NOT_PROSE.search(line):
+            if in_sections:
                 problems.append(f'line {number}: not a one-line rule item with an ID and visible Apple sources')
+            elif not PROSE.match(line):
+                problems.append(f'line {number}: not plain words; markup here could hide a rule or its sources')
             continue
         if match.group(1) in seen:
             problems.append(f'line {number}: rule ID {match.group(1)} repeats')
@@ -173,6 +180,21 @@ class WatchosDesignSkillTests(unittest.TestCase):
                        f'- **A2** Dim it. ({link}) and more.\n', f'- **A2** Dim it. ({link}; [blog](https://example.com/a))\n',
                        '- **A2** Dim it. ([Always On](https://developer.apple.com.example.com/always-on))\n',
                        f'- **A2** See [this](https://example.com/a) first. ({link})\n'):
+            self.assertTrue(rule_problems(sourced + hidden), hidden)
+            self.assertTrue(rule_problems('## Focus\n' + sourced + hidden), hidden)
+        # Markup that would swallow the rules or a rule's links when the page is rendered.
+        for opener in ('```', '```text', '~~~', '   ```', '<pre>', '<details>', '<script>', '<!--', '<![CDATA[',
+                       '    indented', '\tindented', '> quoted', '---', '===', '[HIG]: https://example.com/a',
+                       'Text with `code', 'Text with <b>markup', 'Text with [a link](https://example.com/a)',
+                       'Text\x0c```', 'Text\r```', 'Text\u2028```'):
+            for before in ('', 'Introduction.\n'):
+                page = f'# watchOS design rules\n\n{before}{opener}\n\n## Focus\n\n{sourced}'
+                self.assertTrue(rule_problems(page), repr(opener))
+        apple = 'https://developer.apple.com/design/human-interface-guidelines/always-on'
+        for hidden in (f'- **A2** Dim `it. ([Always On]({apple}`x))\n', f'- **A2** Dim `it. ({link}) `\n',
+                       f'- **A2** Dim it. (\\[Always On]({apple}))\n', f'- **A2** Dim it. ([Always On]({apple} "t"))\n',
+                       f'- **A2** Dim it. (![Always On]({apple}))\n', f'- **A2** Dim *it. ([Always* On]({apple}))\n',
+                       f'- **A2** Dim it.\u2028({link})\n', f'- **A2** Dim it. ([Always On]({apple}?a=`))\n'):
             self.assertTrue(rule_problems(sourced + hidden), hidden)
             self.assertTrue(rule_problems('## Focus\n' + sourced + hidden), hidden)
 

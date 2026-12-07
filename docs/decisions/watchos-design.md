@@ -104,7 +104,7 @@ the Axiom plugin out and checking vendored text against Apple.
 ## Verification and limits
 
 - Every rule has at least one supporting quote in the linked Apple page. On 2026-12-07 a script fetched the 23
-  linked pages and found all 89 recorded quotes, which include the qualifier each rule keeps; every link answered
+  linked pages and found all 92 recorded quotes, which include the qualifier each rule keeps; every link answered
   200 and a made-up HIG path answered 404.
   The quotes show that Apple says what the rule paraphrases; they do not show that the checklist is complete.
 - The vendored files were spot-checked, not audited. In `design-for-watchos.md` seven statements were compared
@@ -120,9 +120,11 @@ the Axiom plugin out and checking vendored text against Apple.
 - [tests/test_watchos_design_skill.py](../../tests/test_watchos_design_skill.py) compares the vendored bytes with
   the upstream git blob IDs, checks every package file against its recorded digest, checks that each place a
   record displays the pin shows that revision and no other, and accepts a rule only as one line that ends in
-  visible links to developer.apple.com. It cannot tell whether a sentence of plain prose in the checklist's
-  introduction is meant as a rule, and a revision written in fewer than six characters outside the "pinned to"
-  form is not recognized.
+  visible links to developer.apple.com. The checklist is kept in a plain form for this: the test allows only
+  letters, digits, spaces and a few punctuation marks in the introduction and in rule text, so a code fence, a
+  code span, raw HTML or a comment cannot hide a rule or its links. It cannot tell whether a sentence of plain
+  words in the checklist's introduction is meant as a rule, and a revision written in fewer than six characters
+  outside the "pinned to" form is not recognized.
 - [Provenance](../../skills/watchos-design/provenance.json) records the client runs that exercised discovery.
   Output quality is not scored. Codex and Hermes model runs, a simulator and a device were not exercised.
 - Apple revises the linked pages. The rule file records its check date; refresh it when the HIG change logs move.
