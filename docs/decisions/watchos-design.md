@@ -36,11 +36,26 @@ No existing package fits unchanged, so the skill has two parts.
   implementation references. [Provenance](../../skills/watchos-design/provenance.json) records the upstream paths
   and per-file digests.
 
-The rule checklist takes precedence over the Axiom files. Two differences were found: the design file limits
-vertical tabs to five, while the Apple sources read say only "a few vertically paginated tabs"; the accessibility
-file calls 44x44 pt the minimum tappable region, while the HIG gives watchOS a 44x44 pt default and a 28x28 pt
-minimum. Both files also name Axiom files and suites that are not vendored; `SKILL.md` tells the reader to treat
-those pointers as outside the skill.
+The Axiom files show how to write the SwiftUI; a design is judged by the rule checklist alone, and the
+checklist takes precedence where the two differ. Four differences were found, the last two by the independent
+review of this change:
+
+- The design file limits vertical tabs to five; the Apple sources read say only "a few vertically paginated tabs".
+- The accessibility file calls 44x44 pt the minimum tappable region; the HIG gives watchOS a 44x44 pt default and
+  a 28x28 pt minimum.
+- The accessibility file tests Dynamic Type at `accessibility5`; the watchOS tables in HIG Typography end at AX3.
+- The design file says to design for two seconds of attention and that anything needing a third tap probably
+  belongs on iPhone; these are Axiom's heuristics, and the Apple session asks only which information you would
+  surface with ten seconds of attention.
+
+`SKILL.md` names each of these and tells the reader to treat an Axiom-only threshold as a heuristic. Both files
+also name Axiom files and suites that are not vendored; `SKILL.md` tells the reader to treat those pointers as
+outside the skill.
+
+The checklist keeps the strength of Apple's wording. Where Apple says prefer, consider, ideally or if possible,
+the rule says so too, and the checklist tells the agent to report a departure from such a rule as a note and a
+rule with nothing to govern as not applicable. An earlier draft stated these as obligations; in its trial run
+the agent reported a one-screen design as failing the rule about complications and notifications.
 
 The preference order decided nothing: pstack, Matt Pocock's skills and Addy Osmani's agent skills contain no
 watchOS or Apple-platform skill (repository trees searched 2026-12-07).
@@ -90,8 +105,16 @@ the Axiom plugin out and checking vendored text against Apple.
 - Every rule has at least one supporting quote in the linked Apple page. On 2026-12-07 a script fetched the 23
   linked pages and found all 74 recorded quotes; every link answered 200 and a made-up HIG path answered 404.
   The quotes show that Apple says what the rule paraphrases; they do not show that the checklist is complete.
-- The vendored files were spot-checked, not audited: five of six claims read in `design-for-watchos.md` and
-  nine claims in `watchos-a11y.md` match Apple's sessions or documentation, with the two differences above.
+- The vendored files were spot-checked, not audited. In `design-for-watchos.md` seven statements were compared
+  with Apple's pages: six match (large title on the root view only, toolbar placements, up to three bottom-bar
+  buttons with an optional larger centre, an untitled source list with an unmistakable detail, background color
+  that communicates, and the audit of custom styles for watchOS 26) and one differs (the tab limit). In
+  `watchos-a11y.md` eleven statements were compared with WWDC21-10223 and the HIG: ten match (text size taken
+  from iPhone at setup, eleven text styles, not capping `lineLimit` at 1, a navigation link that combines its
+  children, the adjustable action, AssistiveTouch gestures, `accessibilityRespondsToUserInteraction`,
+  `contentShape`, the first-letter action icon and spoken complication labels) and one differs (the 44x44 pt
+  minimum). The independent review found the other two differences listed above. Other statements in the two
+  files were not compared.
 - [tests/test_watchos_design_skill.py](../../tests/test_watchos_design_skill.py) compares the vendored bytes with
   the upstream git blob IDs, checks every package file against its recorded digest, checks that the pin agrees
   across the records, and rejects a rule without an Apple link.

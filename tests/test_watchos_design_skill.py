@@ -24,6 +24,8 @@ UPSTREAM_BLOBS = {
 LOCAL_FILES = {'LICENSE', 'SKILL.md', 'references/rules.md'}
 RULE = re.compile(r'^- \*\*([A-Z]\d+)\*\* \S')
 APPLE_LINK = re.compile(r'\]\(https://developer\.apple\.com/[^)\s]+\)')
+LIST_ITEM_OR_ID = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s|\*\*[A-Z]\d+\*\*')
+REVISION_LIKE = re.compile(r'\b[0-9a-f]{7,40}\b')
 
 
 def git_blob_id(data):
@@ -36,14 +38,20 @@ def package_files():
 
 
 def rule_problems(text):
-    """Return what is wrong with a rule checklist: items that are not rules, rules without an Apple link, repeated IDs."""
-    problems, seen = [], set()
+    """Return what is wrong with a rule checklist: rules without an Apple link, repeated IDs, and lines that could
+    hold a rule the check would not see. Once the first section heading appears, every line must be a heading, a
+    blank or a one-line rule item; before it, a list item or a bold ID must be a rule item too."""
+    problems, seen, in_sections = [], set(), False
     for number, line in enumerate(text.splitlines(), 1):
-        if not line.startswith('- '):
+        if line.startswith('## '):
+            in_sections = True
+            continue
+        if not line.strip():
             continue
         match = RULE.match(line)
         if not match:
-            problems.append(f'line {number}: list item is not a rule with an ID')
+            if in_sections or LIST_ITEM_OR_ID.search(line):
+                problems.append(f'line {number}: not a one-line rule item with an ID')
             continue
         if match.group(1) in seen:
             problems.append(f'line {number}: rule ID {match.group(1)} repeats')
@@ -53,6 +61,13 @@ def rule_problems(text):
     if not seen:
         problems.append('no rules found')
     return problems
+
+
+def pin_problems(text, revision, about=None):
+    """Return the revision-like tokens in text that are not a prefix of the pinned revision. With `about`, read
+    only the lines that mention it, so a record that also names other projects' revisions can be checked."""
+    lines = [line for line in text.splitlines() if about is None or about.lower() in line.lower()]
+    return sorted({token for line in lines for token in REVISION_LIKE.findall(line) if not revision.startswith(token)})
 
 
 class WatchosDesignSkillTests(unittest.TestCase):
@@ -72,10 +87,27 @@ class WatchosDesignSkillTests(unittest.TestCase):
                          {f'skills/watchos-design/{name}': provenance['files'][name]
                           for name in sorted(set(provenance['files']) - {'SKILL.md', 'LICENSE'})})
         upstream_path = UPSTREAM_BLOBS['references/axiom/design-for-watchos.md'][0]
-        self.assertIn(f'CharlesWiltgen/Axiom/blob/{revision}/{upstream_path}',
-                      (ROOT / 'docs/map/catalog.json').read_text())
-        self.assertIn(revision, (ROOT / 'docs/decisions/watchos-design.md').read_text())
-        self.assertIn(revision[:10], (ROOT / 'docs/upstream/README.md').read_text())
+        catalog = json.loads((ROOT / 'docs/map/catalog.json').read_text())['entries']
+        catalog_entry = json.dumps(next(e for e in catalog if e['id'] == 'watchos-design'), indent=1)
+        self.assertIn(f'CharlesWiltgen/Axiom/blob/{revision}/{upstream_path}', catalog_entry)
+        decision = (ROOT / 'docs/decisions/watchos-design.md').read_text()
+        upstream_record = (ROOT / 'docs/upstream/README.md').read_text()
+        self.assertIn(revision, decision)
+        self.assertIn(revision[:10], upstream_record)
+        # Every revision a record shows for this package must be the pin, not only one of them.
+        self.assertEqual(pin_problems(catalog_entry, revision), [], 'catalog entry')
+        self.assertEqual(pin_problems(json.dumps(entry, indent=1), revision), [], 'explanation entry')
+        self.assertEqual(pin_problems((SKILL / 'provenance.json').read_text(), revision), [], 'provenance')
+        self.assertEqual(pin_problems(decision, revision, about='Axiom'), [], 'decision note')
+        self.assertEqual(pin_problems(upstream_record, revision, about='Axiom'), [], 'upstream record')
+
+    def test_pin_check_rejects_a_second_revision(self):
+        revision = UPSTREAM_REVISION
+        self.assertEqual(pin_problems(f'pinned to {revision[:7]} at blob/{revision}/file', revision), [])
+        self.assertEqual(pin_problems(f'pinned to deadbee at blob/{revision}/file', revision), ['deadbee'])
+        self.assertEqual(pin_problems(f'Axiom at 1234abc\nOther project at 7654fed', revision, about='Axiom'), ['1234abc'])
+        digest = hashlib.sha256(b'').hexdigest()
+        self.assertEqual(pin_problems(f'sha256 {digest}', revision), [], 'a file digest is not a revision')
 
     def test_package_files_match_the_recorded_digests(self):
         recorded = json.loads((SKILL / 'provenance.json').read_text())['files']
@@ -103,6 +135,14 @@ class WatchosDesignSkillTests(unittest.TestCase):
         self.assertTrue(rule_problems(sourced + '- Dim it without an ID.\n'))
         self.assertTrue(rule_problems(sourced + sourced))
         self.assertTrue(rule_problems('No rules here.\n'))
+        self.assertEqual(rule_problems('# Title\n\nIntroduction.\n\n## Section\n\n' + sourced), [])
+        for hidden in ('* **A2** Dim it.\n', '+ **A2** Dim it.\n', '1. **A2** Dim it.\n', '  - **A2** Dim it.\n',
+                       '**A2** Dim it.\n'):
+            self.assertTrue(rule_problems(sourced + hidden), hidden)
+            self.assertTrue(rule_problems('## Section\n' + sourced + hidden), hidden)
+        self.assertTrue(rule_problems('## Section\n' + sourced + 'A2 Dim it, as plain text.\n'))
+        wrapped = sourced.replace(' ([', '\n  ([')
+        self.assertTrue(rule_problems('## Section\n' + wrapped), 'a rule must keep its source on its own line')
 
     def test_skill_entry_point_links_its_resources(self):
         text = (SKILL / 'SKILL.md').read_text()

@@ -36,20 +36,32 @@ Connectivity, background refresh, or how to implement complications and widgets.
    navigation, toolbar, background or Always On code, and
    [the accessibility reference](references/axiom/watchos-a11y.md) when the screen has custom controls,
    icon-only buttons or dense rows.
-5. **Check every rule.** Go through [the rule checklist](references/rules.md) and fix what fails. Where a
-   simulator or device is available, view the smallest and largest watch sizes, the largest text size and
-   the Always On state; otherwise say that these were not run.
+5. **Check every rule.** Go through [the rule checklist](references/rules.md) and fix what is unmet. The
+   checklist keeps Apple's strength of wording: where a rule is a recommendation, a departure needs a stated
+   reason and is not a failure, and a rule with nothing to govern in this task is not applicable. Where a
+   simulator or device is available, view the smallest and largest watch sizes, the largest text size the
+   watch offers and the Always On state; otherwise say that these were not run.
 
 For a review of an existing screen, infer the moment and structure it implies in place of steps 1 to 3,
-then apply step 5 and report findings by rule ID without rebuilding the screen.
+skip step 4, then apply step 5 and report findings by rule ID without rebuilding the screen.
 
 ## Done when
 
+For a design task:
+
 - The reply contains the plan from step 3, placed before the description of what was built.
-- The reply reports the rule check: each unmet rule ID with its reason or fix, and each rule that could not
-  be checked.
+- The reply reports the rule check: each unmet rule ID with its reason or fix, each departure from a
+  recommendation with its reason, and each rule that could not be checked.
 - The reply says which watch sizes, text sizes and Always On state were viewed on a simulator or device, or
   that none were.
+
+For a review of an existing screen:
+
+- The reply states the moment and structure the screen implies.
+- The reply lists findings by rule ID, each with the evidence on the screen and a suggested fix, and names
+  each rule that could not be checked.
+- The reply says what the review was based on: source, screenshots, or a simulator or device and the watch
+  sizes, text sizes and Always On state viewed there.
 
 ## References
 
@@ -60,7 +72,15 @@ date it was checked.
 The two files under `references/axiom/` are unchanged copies from the Axiom project
 ([license](references/axiom/LICENSE)). They name other Axiom files and suites, such as `platform-basics.md`,
 `modernization.md` and `axiom-swiftui`, that this package does not include; treat those pointers as outside
-this skill. Where they differ from the rule checklist, follow the checklist: the Apple sources behind it give
-no numeric limit on tabs, and they set the minimum control size at 28x28 pt, with 44x44 pt as the default.
+this skill.
+
+Use the Axiom files for how to write the SwiftUI, and judge a design by the rule checklist alone. Where the
+two differ, follow the checklist: the Apple sources behind it give no numeric limit on tabs, and they set the
+minimum control size at 28x28 pt, with 44x44 pt as the default. A number or threshold that appears only in an
+Axiom file, such as designing for two seconds of attention or moving anything that needs a third tap to
+iPhone, is that project's heuristic and is not a reason to report a rule as unmet. The accessibility
+reference tests text at `accessibility5`; watchOS Dynamic Type ends at AX3 in
+[Apple's type specifications](https://developer.apple.com/design/human-interface-guidelines/typography), so
+test at the largest size the watch's own setting offers.
 
 Source and adaptations: [provenance](provenance.json). License: [MIT](LICENSE).

@@ -1232,7 +1232,7 @@
         "Name the wrist moment: who raises their wrist, when, and what they need in about ten seconds.",
         "Choose vertically paged tabs, a source list with detail views or a stack, and a dial, infographic or list layout for each screen.",
         "State the plan before building, then build with system text styles, toolbar placements, materials and control styles.",
-        "Check the result against 34 rules that each link an Apple source, and report unmet and unchecked rules by ID.",
+        "Check the result against 34 rules that each link an Apple source and keep its strength of wording; report unmet and unchecked rules by ID, and departures from a recommendation with their reason.",
         "Say which watch sizes, text sizes and Always On state were viewed on a simulator or device, or that none were."
       ],
       "outputs": [
@@ -1266,7 +1266,7 @@
         ],
         "adaptation_notes": [
           "SKILL.md and the rule checklist are written locally; every rule links the Apple page it paraphrases, checked 2026-12-07.",
-          "Two Axiom files are vendored unchanged from ba78722 as SwiftUI references; the rule checklist wins where they differ.",
+          "Two Axiom files are vendored unchanged from ba78722 as SwiftUI references; a design is judged by the rule checklist, and Axiom-only thresholds are treated as heuristics.",
           "Selection is provisional with respect to community validation; no firsthand watchOS report was found for any candidate."
         ],
         "calls": [],
