@@ -1216,6 +1216,81 @@
       }
     },
     {
+      "id": "watchos-design",
+      "title": "watchOS design",
+      "kind": "skill",
+      "group": "content",
+      "status": "available",
+      "source": "skills/watchos-design/SKILL.md",
+      "summary": "Design or review an Apple Watch screen: name the wrist moment, choose the navigation structure and layout, state the plan, build with system components, then check the result against rules that each link to Apple's guidance.",
+      "when": [
+        "You are designing, restyling or reviewing a watchOS screen or flow, in SwiftUI or as a mockup.",
+        "A watch design needs checking for glanceability, Digital Crown navigation, type and control sizes, Always On or accessibility."
+      ],
+      "usage": "Load skills/watchos-design/SKILL.md when designing or reviewing an Apple Watch screen. Use frontend-design for web pages and other UI whose palette and typefaces you choose. Watch Connectivity, background refresh and complication implementation are outside this skill.",
+      "behavior": [
+        "Name the wrist moment: who raises their wrist, when, and what they need in about ten seconds.",
+        "Choose the navigation (one screen, vertically paged tabs, a source list with detail views or a stack) and each screen's layout, starting from the dial, infographic and list layouts.",
+        "State the plan before building, then build with system text styles, toolbar placements, materials and control styles.",
+        "Check the result against 34 rules that each link an Apple source; report unmet and unchecked rules by ID, and departures from a recommendation with their reason.",
+        "Say which watch sizes, text sizes and Always On state were viewed on a simulator or device, or that none were."
+      ],
+      "outputs": [
+        "A short design plan, the screen built or revised to it, and a rule check listing unmet and unchecked rules."
+      ],
+      "tags": [
+        "design",
+        "watchos",
+        "apple-watch",
+        "ui"
+      ],
+      "explanation": {
+        "example": {
+          "situation": "A team with an iPhone hiking app wants an Apple Watch screen that shows the next trail junction during a walk.",
+          "youType": "Use watchos-design to design the Apple Watch screen for the next trail junction.",
+          "whatHappens": [
+            "Name the moment the walker raises their wrist and what must be readable in seconds.",
+            "Choose the navigation structure and each screen's layout, starting from the dial, infographic and list layouts, and state the plan.",
+            "Build with system components, then report the rule check and what was viewed on a simulator."
+          ],
+          "youGet": "A watch screen designed around one glanceable moment, with a rule check that names anything unmet or unchecked."
+        },
+        "flows": [
+          [
+            "Name the wrist moment",
+            "Choose structure and layout",
+            "State the plan",
+            "Build with system components",
+            "Check the rules"
+          ]
+        ],
+        "adaptation_notes": [
+          "SKILL.md and the rule checklist are written locally; every rule links the Apple page it paraphrases, checked 2026-12-07.",
+          "Two Axiom files are vendored unchanged from ba78722 as SwiftUI references; a design is judged by the rule checklist, and Axiom-only thresholds are treated as heuristics.",
+          "Selection is provisional with respect to community validation; no firsthand watchOS report was found for any candidate."
+        ],
+        "calls": [],
+        "sources": [
+          {
+            "label": "Vendored SwiftUI design reference (pinned to ba78722)",
+            "url": "https://github.com/CharlesWiltgen/Axiom/blob/ba78722ffff1394f71e52d54a00477b5638d0ef5/.claude-plugin/plugins/axiom/skills/axiom-watchos/skills/design-for-watchos.md"
+          },
+          {
+            "label": "Apple: Designing for watchOS",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/designing-for-watchos"
+          },
+          {
+            "label": "Selection, candidates and community evidence",
+            "source": "docs/decisions/watchos-design.md"
+          },
+          {
+            "label": "Origin and verification limits",
+            "source": "skills/watchos-design/provenance.json"
+          }
+        ]
+      }
+    },
+    {
       "id": "sdlc",
       "title": "Sdlc",
       "kind": "skill",
@@ -4082,6 +4157,11 @@
       "from": "frontend-design",
       "to": "archify",
       "label": "Leaves diagrams and explainer pages to"
+    },
+    {
+      "from": "watchos-design",
+      "to": "frontend-design",
+      "label": "Leaves web pages and other free-palette UI to"
     }
   ]
 }

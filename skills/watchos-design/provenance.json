@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "origin": "SKILL.md and references/rules.md are written in this repository from Apple's Human Interface Guidelines, developer documentation and WWDC sessions, checked on 2026-12-07. The files under references/axiom/ are unchanged upstream copies.",
+  "upstream": "https://github.com/CharlesWiltgen/Axiom",
+  "revision": "ba78722ffff1394f71e52d54a00477b5638d0ef5",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "retrieved": "2026-12-07",
+  "upstream_files": {
+    "references/axiom/LICENSE": "LICENSE",
+    "references/axiom/design-for-watchos.md": ".claude-plugin/plugins/axiom/skills/axiom-watchos/skills/design-for-watchos.md",
+    "references/axiom/watchos-a11y.md": ".claude-plugin/plugins/axiom/skills/axiom-accessibility/skills/watchos-a11y.md"
+  },
+  "adaptations": [
+    "The entry point and the rule checklist are local; no upstream SKILL.md, router, agent, command or hook is included.",
+    "The two Axiom files are byte-identical to the pin. Their pointers to other Axiom files and suites are left as written and declared out of scope in SKILL.md.",
+    "A design is judged by the rule checklist, which takes precedence over the Axiom files. SKILL.md names the four differences found: the Apple sources read give no numeric tab limit; the HIG minimum control size on watchOS is 28x28 pt with a 44x44 pt default; watchOS Dynamic Type ends at AX3, not accessibility5; and Axiom's two-second and third-tap thresholds are that project's heuristics.",
+    "The rule checklist is this collection's reading of the linked Apple guidance. Its introduction says which sentences are guidance, which are requirements and which add none, and how to report a departure and a rule that does not apply."
+  ],
+  "skill_dependencies": [],
+  "runtime_requirements": [],
+  "selection": "Written on 2026-12-07 because no existing package fit unchanged. Axiom's axiom-watchos (ba78722, plugin 27.9.2) is a 153 KB development suite whose router covers any watchOS work and routes general HIG topics to other suites; only its design and watchOS accessibility files are vendored. rshankras/claude-code-apple-skills, ehmo/platform-design-skills, justinwetch/HIGAgentSkills, raintree-technology/hig-doctor and existential-birds/beagle were read and not adopted. Provisional with respect to community validation: no independent firsthand report of any candidate used for watchOS work was found. See docs/decisions/watchos-design.md.",
+  "validation": "On 2026-12-08 tests/test_watchos_design_skill.py passed: the three vendored files equal the upstream git blobs at the pinned revision (recorded in the test independently of this file), the six package files other than this one match the digests recorded here, each place a record displays the pin shows that revision and no other, and every rule is a one-line item in plain words that ends in visible developer.apple.com links. On 2026-12-07 a script fetched Apple's text for the linked pages and found, for every rule, the passages recorded as its support, and every link answered; L1 was reworded on 2026-12-08 from the same passage. On 2026-12-08 Claude Code 2.1.336 headless on macOS (its default model, Sonnet 5.5), with this package in scratch projects and one run for each brief, invoked watchos-design for an Apple Watch screen brief and for a review-only brief, and did not invoke it for a web landing-page brief. Not exercised: Codex and Hermes model runs, a simulator or device, scored output quality, and a line-by-line audit of the vendored files (docs/decisions/watchos-design.md names the statements compared and the four differences found).",
+  "packaging_notes": [
+    "LICENSE covers the local files; references/axiom/LICENSE is Axiom's MIT license with its copyright notice and stays beside the vendored files.",
+    "The skill names frontend-design only as the place for free-palette UI; it does not load or require it.",
+    "It names no tool or simulator command; the host decides how to view a screen, and the skill asks the agent to say when nothing was viewed."
+  ],
+  "files": {
+    "LICENSE": "51ac333c30801d809567822a19c89bd0c36bdf5d9d31e444ddb643fe8240a5cc",
+    "SKILL.md": "99dc0d5c9d90d4739269f2f497b9be3949960d64dc1a4348e0a3cf8576136c6d",
+    "references/axiom/LICENSE": "1deacd2e90d0a75c5e5472ce62bd07c18a540cc2d14cd5d004fb84b308ee4c45",
+    "references/axiom/design-for-watchos.md": "ec99f5543c051284d9fdf2930482e4798f13cbb2091906ec71a71ba1dfd751eb",
+    "references/axiom/watchos-a11y.md": "a15bcc9a8c7958b050cda65ba466288702de04b25043d03bf34decc28d165db7",
+    "references/rules.md": "79829496e78913c2bf657441757b6db78994f419c0840fc6f68377ff3e38fdd2"
+  }
+}

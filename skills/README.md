@@ -21,7 +21,7 @@ Do not copy this repository's root AGENTS.md as a shared policy.
 | Instruction authoring | writing-for-agents |
 | Research evidence | grounded-citations |
 | Diagrams and user manuals | archify, screenshot-manual |
-| Interface visual design | frontend-design |
+| Interface visual design | frontend-design, watchos-design |
 
 `grill-me` requires `grilling`; `grill-with-docs` also requires `domain-modeling`.
 `to-tickets` also consumes `to-spec`'s shared document/meeting source-extraction
@@ -37,6 +37,9 @@ that runs TLC on a TLA+ model and needs Node.js 22.18-22.x or 23.6+ (or Bun 1.1.
 or Deno 2.0+) and Java with tla2tools; see its [provenance](statechart/provenance.json).
 `frontend-design` has no runtime or dependency; it covers UI built or reshaped in code,
 while `archify` keeps diagrams and explainer pages ([boundary](../docs/decisions/frontend-design.md#boundary)).
+`watchos-design` has no runtime or dependency; it covers the design and review of Apple Watch screens with a
+rule checklist sourced from Apple and two unchanged Axiom reference files, and leaves watchOS engineering
+topics out ([boundary](../docs/decisions/watchos-design.md#boundary)).
 `architect` uses `how` and `arena`; `diagnosing-bugs` uses `tdd` for authorized
 corrections. SDLC selects methods through its
 [stage routing](sdlc/references/skill-routing.md); its provenance lists the full

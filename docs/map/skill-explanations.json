@@ -262,6 +262,18 @@
       "adopted_revision": "41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f",
       "adopted_path": "skills/frontend-design",
       "reviewed": "2026-12-03"
+    },
+    {
+      "id": "watchos-design",
+      "source_basis": "local-original",
+      "local_skill_sha256": "99dc0d5c9d90d4739269f2f497b9be3949960d64dc1a4348e0a3cf8576136c6d",
+      "supporting_sources": {
+        "skills/watchos-design/references/axiom/LICENSE": "1deacd2e90d0a75c5e5472ce62bd07c18a540cc2d14cd5d004fb84b308ee4c45",
+        "skills/watchos-design/references/axiom/design-for-watchos.md": "ec99f5543c051284d9fdf2930482e4798f13cbb2091906ec71a71ba1dfd751eb",
+        "skills/watchos-design/references/axiom/watchos-a11y.md": "a15bcc9a8c7958b050cda65ba466288702de04b25043d03bf34decc28d165db7",
+        "skills/watchos-design/references/rules.md": "79829496e78913c2bf657441757b6db78994f419c0840fc6f68377ff3e38fdd2"
+      },
+      "reviewed": "2026-12-08"
     }
   ]
 }
