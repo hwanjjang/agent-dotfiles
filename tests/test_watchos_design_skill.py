@@ -22,10 +22,16 @@ UPSTREAM_BLOBS = {
         '3ea61d532338f17b89f96f6bb90fc98e34104d15'),
 }
 LOCAL_FILES = {'LICENSE', 'SKILL.md', 'references/rules.md'}
-RULE = re.compile(r'^- \*\*([A-Z]\d+)\*\* \S')
-APPLE_LINK = re.compile(r'\]\(https://developer\.apple\.com/[^)\s]+\)')
-LIST_ITEM_OR_ID = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s|\*\*[A-Z]\d+\*\*')
-REVISION_LIKE = re.compile(r'\b[0-9a-f]{7,40}\b')
+# A rule is one line: "- **ID** text (sources)", where the sources are visible links to developer.apple.com,
+# separated by "; ", and the text holds no link or markup that could hide one.
+APPLE_LINK = r'\[[^\s\[\]<>()][^\[\]<>()]*\]\(https://developer\.apple\.com/[^()\s<>]+\)'
+RULE = re.compile(rf'^- \*\*([A-Z]\d+)\*\* [^\[\]<>]+ \({APPLE_LINK}(?:; {APPLE_LINK})*\)$')
+TITLE = '# watchOS design rules'
+# Section headings are fixed here so that a heading cannot carry a rule past the check. Update with rules.md.
+SECTIONS = {'Focus', 'Navigation', 'Layout and controls', 'Type and color', 'Always On', 'Feedback', 'Notifications'}
+NOT_PROSE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s|\*\*[A-Z]\d+\*\*|^\s*#|<!--')
+REVISION_LIKE = re.compile(r'\b[0-9a-f]{6,40}\b', re.IGNORECASE)
+PINNED_TO = re.compile(r'pinned to\s+`?([^\s`)\],;]+)', re.IGNORECASE)
 
 
 def git_blob_id(data):
@@ -38,36 +44,39 @@ def package_files():
 
 
 def rule_problems(text):
-    """Return what is wrong with a rule checklist: rules without an Apple link, repeated IDs, and lines that could
-    hold a rule the check would not see. Once the first section heading appears, every line must be a heading, a
-    blank or a one-line rule item; before it, a list item or a bold ID must be a rule item too."""
+    """Return what is wrong with a rule checklist. A rule item must be one line in the RULE form, so that every
+    rule shows at least one Apple link. After the first section heading every line must be a known section
+    heading, a blank or a rule item; before it, only the title line and plain prose are allowed. A sentence of plain
+    prose in the introduction is not recognized as a rule."""
     problems, seen, in_sections = [], set(), False
     for number, line in enumerate(text.splitlines(), 1):
-        if line.startswith('## '):
+        if line.startswith('## ') and line[3:] in SECTIONS:
             in_sections = True
             continue
-        if not line.strip():
+        if not line.strip() or (number == 1 and line == TITLE):
             continue
         match = RULE.match(line)
         if not match:
-            if in_sections or LIST_ITEM_OR_ID.search(line):
-                problems.append(f'line {number}: not a one-line rule item with an ID')
+            if in_sections or NOT_PROSE.search(line):
+                problems.append(f'line {number}: not a one-line rule item with an ID and visible Apple sources')
             continue
         if match.group(1) in seen:
             problems.append(f'line {number}: rule ID {match.group(1)} repeats')
         seen.add(match.group(1))
-        if not APPLE_LINK.search(line):
-            problems.append(f'line {number}: rule {match.group(1)} has no developer.apple.com source')
     if not seen:
         problems.append('no rules found')
     return problems
 
 
 def pin_problems(text, revision, about=None):
-    """Return the revision-like tokens in text that are not a prefix of the pinned revision. With `about`, read
-    only the lines that mention it, so a record that also names other projects' revisions can be checked."""
+    """Return the revisions a record shows that are not the pin: any hex token of six or more characters, in either
+    case, that is not a lowercase prefix of the pinned revision, and whatever follows "pinned to" if it is not a
+    prefix of at least seven characters. With `about`, the token scan reads only the lines that mention it, so a
+    record that also names other projects' revisions can be checked."""
     lines = [line for line in text.splitlines() if about is None or about.lower() in line.lower()]
-    return sorted({token for line in lines for token in REVISION_LIKE.findall(line) if not revision.startswith(token)})
+    wrong = {token for line in lines for token in REVISION_LIKE.findall(line) if not revision.startswith(token)}
+    wrong |= {shown for shown in PINNED_TO.findall(text) if len(shown) < 7 or not revision.startswith(shown)}
+    return sorted(wrong)
 
 
 class WatchosDesignSkillTests(unittest.TestCase):
@@ -89,12 +98,20 @@ class WatchosDesignSkillTests(unittest.TestCase):
         upstream_path = UPSTREAM_BLOBS['references/axiom/design-for-watchos.md'][0]
         catalog = json.loads((ROOT / 'docs/map/catalog.json').read_text())['entries']
         catalog_entry = json.dumps(next(e for e in catalog if e['id'] == 'watchos-design'), indent=1)
-        self.assertIn(f'CharlesWiltgen/Axiom/blob/{revision}/{upstream_path}', catalog_entry)
         decision = (ROOT / 'docs/decisions/watchos-design.md').read_text()
         upstream_record = (ROOT / 'docs/upstream/README.md').read_text()
-        self.assertIn(revision, decision)
-        self.assertIn(revision[:10], upstream_record)
-        # Every revision a record shows for this package must be the pin, not only one of them.
+        # Each place a record displays the pin must show it in the expected words.
+        short = revision[:7]
+        catalog_object = next(e for e in catalog if e['id'] == 'watchos-design')
+        self.assertEqual([s for s in catalog_object['explanation']['sources'] if 'github.com' in s.get('url', '') or 'pinned' in s['label'].lower()],
+                         [{'label': f'Vendored SwiftUI design reference (pinned to {short})',
+                           'url': f'{UPSTREAM}/blob/{revision}/{upstream_path}'}])
+        self.assertIn(f'vendored unchanged from {short} as', ' '.join(catalog_object['explanation']['adaptation_notes']))
+        self.assertIn(f"axiom-watchos ({short}, plugin", provenance['selection'])
+        self.assertIn(f'`{revision}`', decision)
+        self.assertIn(f'`axiom-watchos` (`{short}`, MIT)', decision)
+        self.assertIn(f'CharlesWiltgen/Axiom at `{revision[:10]}`', upstream_record)
+        # No record may show any other revision for this package beside the pin.
         self.assertEqual(pin_problems(catalog_entry, revision), [], 'catalog entry')
         self.assertEqual(pin_problems(json.dumps(entry, indent=1), revision), [], 'explanation entry')
         self.assertEqual(pin_problems((SKILL / 'provenance.json').read_text(), revision), [], 'provenance')
@@ -105,6 +122,9 @@ class WatchosDesignSkillTests(unittest.TestCase):
         revision = UPSTREAM_REVISION
         self.assertEqual(pin_problems(f'pinned to {revision[:7]} at blob/{revision}/file', revision), [])
         self.assertEqual(pin_problems(f'pinned to deadbee at blob/{revision}/file', revision), ['deadbee'])
+        for shown in ('DEADBEE', 'deadbe', revision[:7].upper(), revision[:6], 'main', 'v27'):
+            self.assertEqual(pin_problems(f'(pinned to {shown}) at blob/{revision}/file', revision), [shown], shown)
+        self.assertEqual(pin_problems(f'(pinned to `{revision[:10]}`)', revision), [])
         self.assertEqual(pin_problems(f'Axiom at 1234abc\nOther project at 7654fed', revision, about='Axiom'), ['1234abc'])
         digest = hashlib.sha256(b'').hexdigest()
         self.assertEqual(pin_problems(f'sha256 {digest}', revision), [], 'a file digest is not a revision')
@@ -135,14 +155,26 @@ class WatchosDesignSkillTests(unittest.TestCase):
         self.assertTrue(rule_problems(sourced + '- Dim it without an ID.\n'))
         self.assertTrue(rule_problems(sourced + sourced))
         self.assertTrue(rule_problems('No rules here.\n'))
-        self.assertEqual(rule_problems('# Title\n\nIntroduction.\n\n## Section\n\n' + sourced), [])
+        self.assertEqual(rule_problems('# watchOS design rules\n\nIntroduction.\n\n## Focus\n\n' + sourced), [])
         for hidden in ('* **A2** Dim it.\n', '+ **A2** Dim it.\n', '1. **A2** Dim it.\n', '  - **A2** Dim it.\n',
                        '**A2** Dim it.\n'):
             self.assertTrue(rule_problems(sourced + hidden), hidden)
-            self.assertTrue(rule_problems('## Section\n' + sourced + hidden), hidden)
-        self.assertTrue(rule_problems('## Section\n' + sourced + 'A2 Dim it, as plain text.\n'))
+            self.assertTrue(rule_problems('## Focus\n' + sourced + hidden), hidden)
+        self.assertTrue(rule_problems('## Focus\n' + sourced + 'A2 Dim it, as plain text.\n'))
         wrapped = sourced.replace(' ([', '\n  ([')
-        self.assertTrue(rule_problems('## Section\n' + wrapped), 'a rule must keep its source on its own line')
+        self.assertTrue(rule_problems('## Focus\n' + wrapped), 'a rule must keep its source on its own line')
+        link = '[Always On](https://developer.apple.com/design/human-interface-guidelines/always-on)'
+        two = f'- **A2** Dim it. ({link}; {link})\n'
+        self.assertEqual(rule_problems('# watchOS design rules\n\nIntroduction.\n\n## Always On\n\n' + sourced + two), [])
+        for hidden in ('## **A2** Dim it.\n', '## A2 Dim it.\n', '# **A2** Dim it.\n', '### A2 Dim it.\n',
+                       '## Dim nonessential content\n',
+                       f'- **A2** Dim it. <!-- ({link}) -->\n', f'- **A2** Dim it. (<!-- {link} -->)\n',
+                       '- **A2** Dim it. ([](https://developer.apple.com/design/human-interface-guidelines/always-on))\n',
+                       f'- **A2** Dim it. ({link}) and more.\n', f'- **A2** Dim it. ({link}; [blog](https://example.com/a))\n',
+                       '- **A2** Dim it. ([Always On](https://developer.apple.com.example.com/always-on))\n',
+                       f'- **A2** See [this](https://example.com/a) first. ({link})\n'):
+            self.assertTrue(rule_problems(sourced + hidden), hidden)
+            self.assertTrue(rule_problems('## Focus\n' + sourced + hidden), hidden)
 
     def test_skill_entry_point_links_its_resources(self):
         text = (SKILL / 'SKILL.md').read_text()

@@ -266,12 +266,12 @@
     {
       "id": "watchos-design",
       "source_basis": "local-original",
-      "local_skill_sha256": "edf77d1843d47d707573b85bdabb70fa9cb3de478e7735494c17c19fd62efd28",
+      "local_skill_sha256": "8b7620278641b9855201097d3f47c72223558326f4e5d757125b907c44a2bfea",
       "supporting_sources": {
         "skills/watchos-design/references/axiom/LICENSE": "1deacd2e90d0a75c5e5472ce62bd07c18a540cc2d14cd5d004fb84b308ee4c45",
         "skills/watchos-design/references/axiom/design-for-watchos.md": "ec99f5543c051284d9fdf2930482e4798f13cbb2091906ec71a71ba1dfd751eb",
         "skills/watchos-design/references/axiom/watchos-a11y.md": "a15bcc9a8c7958b050cda65ba466288702de04b25043d03bf34decc28d165db7",
-        "skills/watchos-design/references/rules.md": "f67a4c67e19d15a408b541566cd7bc92cba6049eeb68b86ac9e2f93086fe209e"
+        "skills/watchos-design/references/rules.md": "12fccaa0c63a4e194bb3eaf4e8f79f1eade9a6cc9b5f1c192ce20d35c03f5a49"
       },
       "reviewed": "2026-12-07"
     }

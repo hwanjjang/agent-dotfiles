@@ -23,8 +23,10 @@ Connectivity, background refresh, or how to implement complications and widgets.
    on iPhone or move to a complication or notification. State an assumption when the brief does not settle
    this; ask only when the answer would change the structure.
 2. **Choose the structure and the layout.** Pick the navigation that reaches the moment in the fewest
-   interactions: a few vertically paged tabs, a source list with detail views, or a stack for a real
-   hierarchy. Then pick a layout for each screen: dial, infographic or list. Rules N1 to N5 and L1 in
+   interactions. One screen may be enough; an app with several uses a few vertically paged tabs, a source
+   list with detail views, or a stack for a deeper hierarchy. Then choose each screen's layout, starting from
+   Apple's three foundational layouts: dial, infographic and list. When none of them fits the content, use
+   another and give the reason in the plan. Rules N1 to N5 and L1 in
    [the rule checklist](references/rules.md) give the conditions.
 3. **State the plan before building.** List the moment, the structure, each screen's layout and primary
    content, where the primary action sits, what any background color communicates, and what changes in
@@ -37,8 +39,9 @@ Connectivity, background refresh, or how to implement complications and widgets.
    [the accessibility reference](references/axiom/watchos-a11y.md) when the screen has custom controls,
    icon-only buttons or dense rows.
 5. **Check every rule.** Go through [the rule checklist](references/rules.md) and fix what is unmet. The
-   checklist keeps Apple's strength of wording: where a rule is a recommendation, a departure needs a stated
-   reason and is not a failure, and a rule with nothing to govern in this task is not applicable. Where a
+   checklist keeps Apple's strength of wording sentence by sentence: where a sentence is a recommendation, a
+   departure needs a stated reason and is not a failure; every other sentence must be met; and a rule with
+   nothing to govern in this task is not applicable. Where a
    simulator or device is available, view the smallest and largest watch sizes, the largest text size the
    watch offers and the Always On state; otherwise say that these were not run.
 

@@ -52,9 +52,10 @@ review of this change:
 also name Axiom files and suites that are not vendored; `SKILL.md` tells the reader to treat those pointers as
 outside the skill.
 
-The checklist keeps the strength of Apple's wording. Where Apple says prefer, consider, ideally or if possible,
-the rule says so too, and the checklist tells the agent to report a departure from such a rule as a note and a
-rule with nothing to govern as not applicable. An earlier draft stated these as obligations; in its trial run
+The checklist keeps the strength of Apple's wording sentence by sentence. Where Apple says prefer, consider,
+ideally or if possible, the sentence says so too, and the checklist tells the agent to report a departure from
+such a sentence as a note, a design that does not follow any other sentence as unmet, and a rule with nothing to
+govern as not applicable. An earlier draft stated these as obligations; in its trial run
 the agent reported a one-screen design as failing the rule about complications and notifications.
 
 The preference order decided nothing: pstack, Matt Pocock's skills and Addy Osmani's agent skills contain no
@@ -103,7 +104,8 @@ the Axiom plugin out and checking vendored text against Apple.
 ## Verification and limits
 
 - Every rule has at least one supporting quote in the linked Apple page. On 2026-12-07 a script fetched the 23
-  linked pages and found all 74 recorded quotes; every link answered 200 and a made-up HIG path answered 404.
+  linked pages and found all 89 recorded quotes, which include the qualifier each rule keeps; every link answered
+  200 and a made-up HIG path answered 404.
   The quotes show that Apple says what the rule paraphrases; they do not show that the checklist is complete.
 - The vendored files were spot-checked, not audited. In `design-for-watchos.md` seven statements were compared
   with Apple's pages: six match (large title on the root view only, toolbar placements, up to three bottom-bar
@@ -116,8 +118,11 @@ the Axiom plugin out and checking vendored text against Apple.
   minimum). The independent review found the other two differences listed above. Other statements in the two
   files were not compared.
 - [tests/test_watchos_design_skill.py](../../tests/test_watchos_design_skill.py) compares the vendored bytes with
-  the upstream git blob IDs, checks every package file against its recorded digest, checks that the pin agrees
-  across the records, and rejects a rule without an Apple link.
+  the upstream git blob IDs, checks every package file against its recorded digest, checks that each place a
+  record displays the pin shows that revision and no other, and accepts a rule only as one line that ends in
+  visible links to developer.apple.com. It cannot tell whether a sentence of plain prose in the checklist's
+  introduction is meant as a rule, and a revision written in fewer than six characters outside the "pinned to"
+  form is not recognized.
 - [Provenance](../../skills/watchos-design/provenance.json) records the client runs that exercised discovery.
   Output quality is not scored. Codex and Hermes model runs, a simulator and a device were not exercised.
 - Apple revises the linked pages. The rule file records its check date; refresh it when the HIG change logs move.
