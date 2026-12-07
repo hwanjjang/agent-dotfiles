@@ -3,6 +3,11 @@
 Checked against the linked Apple pages on 2026-12-07. Apple revises these pages, so open a rule's source when a
 decision depends on it. Each rule is one list item with a stable ID. HIG is Apple's Human Interface Guidelines.
 
+Apple redesigned the watchOS interface in watchOS 10: the Digital Crown became the primary input for navigation,
+and vertical pagination was added. These rules assume watchOS 10 or later. Some guidance needs a later version or
+particular hardware, such as the double tap in N8 and the Always On display. Apply it only where the versions and
+devices the app supports have it.
+
 Rules keep the strength of Apple's wording, sentence by sentence. A sentence that says prefer, consider, try, aim,
 strive, ideally, usually, as a general rule, when possible, whenever possible, if possible, as much as possible,
 or you can is a recommendation or an option: a design may depart from it for a stated reason, which you report as
@@ -27,7 +32,7 @@ it governs, such as a notification rule for a screen that sends no notification.
 - **N5** Consider a stack when the app does not pivot between a source list and a detail, or needs more than a few vertically paginated tabs. In a stack, keep the view hierarchy as shallow as possible, use a large title on the root view, and don't use a title on a later view that shows a back button. ([WWDC23, Design and build apps for watchOS 10](https://developer.apple.com/videos/play/wwdc2023/10138/); [Creating an intuitive and effective UI in watchOS 10](https://developer.apple.com/documentation/watchos-apps/creating-an-intuitive-and-effective-ui-in-watchos-10))
 - **N6** Don't use the app name as a title: it says nothing about the content or its place in the hierarchy. ([HIG, Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars))
 - **N7** Keep sheet interactions brief and occasional. Use a sheet only when a modal task needs a custom title or custom content. Avoid using a sheet to navigate the app's content. ([HIG, Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets))
-- **N8** For double tap, you can set a toggle or button as a view's primary action. Avoid setting a primary action in a view with a list, a scroll view or vertical tabs: it conflicts with the navigation people expect from double tap there. If you set a primary action, choose the button people use most. Double tap helps in a nonscrolling view when it performs the action people use most. ([HIG, Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures))
+- **N8** Double tap performs a primary action on Apple Watch Series 9 and later and Apple Watch Ultra 2 and later. In watchOS 11 and later, you can set a toggle or button as a view's primary action. Avoid setting a primary action in a view with a list, a scroll view or vertical tabs: it conflicts with the navigation people expect from double tap there. If you set a primary action, choose the button people use most. Double tap helps in a nonscrolling view when it performs the action people use most. ([HIG, Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures))
 
 ## Layout and controls
 
@@ -63,4 +68,4 @@ it governs, such as a notification rule for a screen that sends no notification.
 ## Notifications
 
 - **R1** Avoid using a short look as the only way to convey important information. Avoid potentially sensitive information in its title. ([HIG, Notifications](https://developer.apple.com/design/human-interface-guidelines/notifications))
-- **R2** Offer up to four custom actions on a long look. Consider putting the most used action first, because a double tap runs the first nondestructive action. ([HIG, Notifications](https://developer.apple.com/design/human-interface-guidelines/notifications))
+- **R2** Offer up to four custom actions on a long look. Consider putting the most used action first, because on supported devices a double tap runs the first nondestructive action. ([HIG, Notifications](https://developer.apple.com/design/human-interface-guidelines/notifications))

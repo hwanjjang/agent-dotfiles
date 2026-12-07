@@ -57,6 +57,9 @@ ideally or if possible, the sentence says so too, and the checklist tells the ag
 such a sentence as a note, a design that does not follow any other sentence as unmet, and a rule with nothing to
 govern as not applicable. An earlier draft stated these as obligations; in its trial run
 the agent reported a one-screen design as failing the rule about complications and notifications.
+The checklist assumes watchOS 10 or later, the version in which Apple redesigned navigation around the Digital
+Crown, and a rule names the later version or the devices its source requires, as N8 does for the double-tap
+primary action.
 
 The preference order decided nothing: pstack, Matt Pocock's skills and Addy Osmani's agent skills contain no
 watchOS or Apple-platform skill (repository trees searched 2026-12-07).
@@ -104,7 +107,7 @@ the Axiom plugin out and checking vendored text against Apple.
 ## Verification and limits
 
 - Every rule has at least one supporting quote in the linked Apple page. On 2026-12-07 a script fetched the 23
-  linked pages and found all 92 recorded quotes, which include the qualifier each rule keeps; every link answered
+  linked pages and found all 95 recorded quotes, which include the qualifier each rule keeps; every link answered
   200 and a made-up HIG path answered 404.
   The quotes show that Apple says what the rule paraphrases; they do not show that the checklist is complete.
 - The vendored files were spot-checked, not audited. In `design-for-watchos.md` seven statements were compared
