@@ -108,10 +108,14 @@ the Axiom plugin out and checking vendored text against Apple.
 
 ## Verification and limits
 
-- Every rule has at least one supporting quote in the linked Apple page. On 2026-12-07 a script fetched the 23
-  linked pages and found all 95 recorded quotes, which include the qualifier each rule keeps; every link answered
-  200 and a made-up HIG path answered 404.
+- Every rule has at least one supporting quote for each Apple page it links. On 2026-12-07 a script fetched
+  Apple's text for the 23 linked pages (the JSON data behind the Human Interface Guidelines and documentation
+  pages, the HTML of the two WWDC pages) and found all 95 recorded quotes; every link answered 200 and a made-up
+  HIG path answered 404.
   The quotes show that Apple says what the rule paraphrases; they do not show that the checklist is complete.
+  Nineteen rules use one of the checklist's qualifiers. For F5 and L1 no recorded quote has it: both say consider
+  where the quoted passage describes (how often people use an app's related experiences, and the three layouts
+  Apple designed) and does not instruct.
 - The vendored files were spot-checked, not audited. In `design-for-watchos.md` seven statements were compared
   with Apple's pages: six match (large title on the root view only, toolbar placements, up to three bottom-bar
   buttons with an optional larger centre, an untitled source list with an unmistakable detail, background color
