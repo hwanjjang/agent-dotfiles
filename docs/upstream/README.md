@@ -51,7 +51,8 @@ these files are templates and are not activated by this checkout.
   optional references. This does not change the separate architect or SDLC workflows.
 - Required diagram production: include Archify at the selected release with its
   runtime, schemas, templates, and third-party notices. The package moved from the
-  3.0.1 baseline to v3.2.0 on 2026-10-21; see the Archify update record below.
+  3.0.1 baseline to v3.2.0 on 2026-10-21 and to v3.3.5 on 2026-12-09; see the
+  Archify update records below.
 - Required screenshot manuals: include a focused source/PNG/PDF workflow with a
   reproducible generator, raster preview, and mandatory visual inspection.
 - Logging policy: combine Addy's severity and structured-event guidance with
@@ -211,6 +212,66 @@ they agree.
   session and perceptual review of generated pages.
 - **Rollback.** Restore `skills/archify` and the pins from the repository commit before this
   update; its provenance record names upstream `d5a1333`.
+
+## Archify update — 2026-12-09
+
+AK selected the update from the repository's v3.2.0 baseline (`208acba8`) and the
+local account's v3.3.4 package (`0bca221f`) to the published v3.3.5 release
+(`9045d28304f325409b5170198633bb653fc203b9`, tree `daf4c4b8f234956f3fe267b5063780040e1e1c00`)
+when unifying the account and `main`. The skill's
+[provenance.json](../../skills/archify/provenance.json) owns the exact identity,
+packaging notes and validation; the [tool registry](../../tools/registry.json) and
+the catalog entry carry the same pin, and `tests/test_archify_vendored.py` checks that
+they agree.
+
+- **Included changes.** Moves the bundled package to Apache-2.0 while preserving
+  `NOTICE`, `LICENSE-MIT` and updated `THIRD_PARTY_NOTICES.md`. Adds local repository
+  Code Analysis (`ts`, `py`, `java`, `go`, `rust`, `c`, `cpp`, embedding `three.js` r128
+  MIT for Atlas 3D, OASIS SARIF 2.1.0 schema and CodeQL-adapted line-context
+  fingerprinting MIT), guided stories/video (`parse5` 7.3.0 MIT and `entities` 6.0.1
+  BSD-2-Clause at build time), explicit PR review authoring (`pr validate`/`build`/`attach`),
+  brand marks and architecture delta comparison, and moves the update manifest URL to
+  `https://archify.si/skill-updates/archify/stable.json`. The official `archify.zip`
+  release asset (`9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277`,
+  511 files) omits repository-only `modules/code-analysis/test/` (155 files),
+  `modules/code-analysis/scripts/` (2 files), `package-lock.json` and two generator
+  scripts compared with the 671-file upstream `archify/` git tree, and strips `scripts`
+  and `devDependencies` from `package.json`.
+- **Local changes.** None to upstream instructions or runtime behavior. Trailing
+  whitespace or a trailing blank line at EOF was normalized in 4 text files
+  (`assets/template.html`, `modules/code-analysis/vendor/deps.cjs`,
+  `modules/code-analysis/vendor/typescript.cjs` and
+  `renderers/architecture/structured-subtree-candidates.mjs`) for repository
+  `git diff --check` checks; `provenance.json` records those edits and every vendored
+  file's SHA-256 digest.
+- **Behavior to know.** Viewer diagrams start in `Still` when the reader has no saved
+  preference. `finalize` and `deliver` make a bounded (1 s, cached 24 h) update check
+  and may embed a dismissible offline in-page `updateNotice` from cached state unless
+  `ARCHIFY_UPDATE_CHECK_DISABLED=1` is set (`--no-update-notice` or
+  `ARCHIFY_UPDATE_NOTICE_DISABLED=1` suppresses only the page notice); manifest summaries
+  remain untrusted data and no update is installed automatically. Explainer mode defaults
+  to `offer` and only edits a global rules file when the user explicitly requests a mode
+  change.
+- **Community evidence.** Provisional with respect to community validation. Secondary
+  summaries and aggregator posts praise typed JSON-IR rendering and PR architecture diffs
+  while warning about context/token cost on large repositories and Node/browser friction;
+  independent firsthand reports specific to `v3.3.5` were not verified in primary
+  threads, and the earlier 2026-09-30 critique (`braindetox.kr`) remains relevant that
+  automated gates check form rather than semantic truth. Upstream open issues inspected on
+  2026-12-09 include `#1668` (Chrome <=146 explainer `browser-check` `parentFrameId`),
+  `#1591` (Antigravity description length), `#1573` (clipped PR Story SVG captions),
+  `#1554` (SVG stage-heading contrast) and `#1553` (large TS monorepo Code Analysis OOM).
+- **Checks.** On macOS with Node.js v24.19.0, `archify.zip` matched its official SHA-256
+  and all 511 release files matched upstream tag `v3.3.5` (`9045d28304f325409b5170198633bb653fc203b9`)
+  except the release `package.json` packaging diff and the 4 whitespace-normalized files.
+  `ARCHIFY_UPDATE_CHECK_DISABLED=1 node skills/archify/bin/archify.mjs doctor` passed,
+  `tests/test_archify_vendored.py` validated all 11 bundled diagram/explainer types,
+  `node --check` passed on the 3 normalized JS files and `git diff --check` passed. Not
+  exercised: Linux, Windows, `browser-check`, Code Analysis, Story/PR commands,
+  model-driven authoring and perceptual review of generated pages.
+- **Rollback.** Restore `skills/archify` and the pins from repository commit
+  `f63d7afabcb1d2805954577f1e955645c60526a3`, whose provenance record names upstream
+  v3.2.0 (`208acba8d412335185b2056fedf54b3405df43fb`).
 
 ## Upstream check — 2026-11-13
 
