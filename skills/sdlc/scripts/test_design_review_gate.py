@@ -93,11 +93,13 @@ class DesignReviewGateTests(unittest.TestCase):
         path.write_bytes(value if isinstance(value, bytes) else json.dumps(value).encode())
         return dict(kind=kind or name, path=name, sha256=s.digest(path))
 
-    def receipt(self, stage, extra_outputs=(), **fields):
+    def receipt(self, stage, extra_outputs=(), include_default=True, **fields):
         state = s.load(self.root, 'task')
         number = state['stages'][stage]['iterations_started']
-        refs = [self.ref(f'{stage}-{number}.md', f'Stage {stage} #{number}'.encode(), stage), *extra_outputs]
-        return dict(
+        refs = list(extra_outputs)
+        if include_default:
+            refs.insert(0, self.ref(f'{stage}-{number}.md', f'Stage {stage} #{number}'.encode(), stage))
+        rec = dict(
             iteration=number,
             decision='PROCEED',
             reason=f'Fixture {stage} evidence checked',
@@ -107,8 +109,9 @@ class DesignReviewGateTests(unittest.TestCase):
             inputs=s.required_inputs(state, stage),
             outputs=refs,
             assessment=dict(assessor='fixture-coordinator', summary=f'Assessed {stage}', criteria=state['criteria']),
-            **fields,
         )
+        rec.update(fields)
+        return rec
 
     def scenarios_ref(self, name='scenarios.json'):
         return self.ref(
@@ -130,14 +133,34 @@ class DesignReviewGateTests(unittest.TestCase):
             'user-scenarios',
         )
 
-    def design_outputs(self, suffix=''):
-        return [
+    def design_outputs(self, suffix='', include_arena_judge=False, judge_overrides=None):
+        outputs = [
             self.ref(f'design{suffix}.json', dict(nodes=['spec', 'plan']), 'design-source'),
             self.ref(f'design{suffix}.html', b'<html><body>Fixture diagram</body></html>', 'design-html'),
             self.ref(f'design-validation{suffix}.json', dict(valid=True), 'design-validation'),
         ]
+        if include_arena_judge:
+            state = s.load(self.root, 'task')
+            spec_outputs = (state['stages']['spec']['history'][-1]['receipt']['outputs']
+                            if state['stages']['spec']['applicable'] else [])
+            judge_doc = dict(
+                record_id='arena-judge-1',
+                provider='anthropic',
+                model='fixture-model',
+                context_id='design-review-context',
+                verdict='PASS',
+                judge_skipped=False,
+                arena_candidates=['openai/cand-a', 'anthropic/cand-b'],
+                arena_synthesis_verified=True,
+                reviewed_inputs=[*spec_outputs, *outputs],
+            )
+            if judge_overrides:
+                judge_doc.update(judge_overrides)
+            outputs.append(self.ref(f'arena-judge{suffix}.json', judge_doc, 'arena-judge'))
+        return outputs
 
-    def advance_through_design(self, endpoint='pre-merge', change_kind='behavior', skip_design=False):
+    def advance_through_design(self, endpoint='pre-merge', change_kind='behavior', skip_design=False,
+                               include_arena_judge=False, judge_overrides=None):
         s.initialize(self.root, 'task', 'implementation', change_kind, endpoint, ['AC1'])
         for stage in ('triage', 'intent', 'investigation', 'spec'):
             s.begin(self.root, 'task', stage, f'Execute {stage}')
@@ -146,38 +169,50 @@ class DesignReviewGateTests(unittest.TestCase):
             s.skip(self.root, 'task', 'design', 'Single-file change without architecture impact')
         else:
             s.begin(self.root, 'task', 'design', 'Produce structural design')
-            s.finish(self.root, 'task', 'design', self.receipt('design', self.design_outputs()))
+            s.finish(
+                self.root,
+                'task',
+                'design',
+                self.receipt('design', self.design_outputs(include_arena_judge=include_arena_judge,
+                                                           judge_overrides=judge_overrides),
+                             include_default=False),
+            )
         return s.load(self.root, 'task')
 
-    def start_plan_with_outputs(self, include_design_review=True, suffix=''):
-        state = s.load(self.root, 'task')
+    def start_plan_with_outputs(self, include_design_review=True, suffix='', dr_record=None, dr_doc_overrides=None):
         s.begin(self.root, 'task', 'plan', 'Produce plan and review')
         state = s.load(self.root, 'task')
         plan_ref = self.ref(f'plan{suffix}.md', b'# Plan\n1. Build carefully\n', 'plan')
         scenarios_ref = self.scenarios_ref(f'scenarios{suffix}.json')
-        outputs = [plan_ref, scenarios_ref]
-        if include_design_review:
-            outputs.append(self.ref(f'design-review{suffix}.md', b'# Design Review PASS\n', 'design-review'))
         reviewed_inputs = []
-        for upstream in ('spec', 'design'):
-            if state['stages'][upstream]['applicable']:
-                reviewed_inputs.extend(state['stages'][upstream]['history'][-1]['receipt']['outputs'])
+        if state['stages']['spec']['applicable']:
+            reviewed_inputs.extend(state['stages']['spec']['history'][-1]['receipt']['outputs'])
+        if state['stages']['design']['applicable']:
+            reviewed_inputs.extend(
+                r for r in state['stages']['design']['history'][-1]['receipt']['outputs']
+                if r['kind'] != 'arena-judge'
+            )
         reviewed_inputs.extend([plan_ref, scenarios_ref])
-        rec = dict(
-            iteration=state['stages']['plan']['iterations_started'],
-            decision='PROCEED',
-            reason='Plan and design review passed',
-            authority_source='fixture test authority',
-            candidate='candidate',
-            next_action='Proceed to test-design',
-            inputs=s.required_inputs(state, 'plan'),
-            outputs=outputs,
-            assessment=dict(assessor='fixture-coordinator', summary='Assessed plan', criteria=['AC1']),
-        )
+        outputs = [plan_ref, scenarios_ref]
+        rec = self.receipt('plan', outputs, include_default=False)
+        if include_design_review:
+            record = dr_record if dr_record is not None else self.reviewed_record(reviewed_inputs)
+            self.attach_design_review(rec, record, name=f'design-review{suffix}.json', doc_overrides=dr_doc_overrides)
         return state, rec, reviewed_inputs
 
+    def attach_design_review(self, rec, record, name='design-review.json', doc_overrides=None):
+        rec['design_review'] = copy.deepcopy(record)
+        rec['outputs'] = [r for r in rec['outputs'] if r['kind'] != 'design-review']
+        if record.get('status') in ('reviewed', 'arena-judge'):
+            doc = copy.deepcopy(record)
+            if doc_overrides:
+                doc.update(doc_overrides)
+            rec['outputs'].append(self.ref(name, doc, 'design-review'))
+        return rec
+
     def reviewed_record(self, reviewed_inputs, **overrides):
-        record = dict(
+        template = json.loads((Path(s.__file__).parent.parent / 'assets/design-review.json').read_text())
+        template.update(
             status='reviewed',
             **reviewer_fields(),
             fresh_context_verified=True,
@@ -189,14 +224,18 @@ class DesignReviewGateTests(unittest.TestCase):
             findings=[],
             author_changes_remaining=[],
         )
-        record.update(overrides)
-        return record
+        template.update(overrides)
+        return template
 
     def arena_record(self, state, **overrides):
         reviewed_inputs = []
-        for upstream in ('spec', 'design'):
-            if state['stages'][upstream]['applicable']:
-                reviewed_inputs.extend(state['stages'][upstream]['history'][-1]['receipt']['outputs'])
+        if state['stages']['spec']['applicable']:
+            reviewed_inputs.extend(state['stages']['spec']['history'][-1]['receipt']['outputs'])
+        if state['stages']['design']['applicable']:
+            reviewed_inputs.extend(
+                r for r in state['stages']['design']['history'][-1]['receipt']['outputs']
+                if r['kind'] != 'arena-judge'
+            )
         record = dict(
             status='arena-judge',
             **reviewer_fields(),
@@ -211,6 +250,8 @@ class DesignReviewGateTests(unittest.TestCase):
             arena_candidates=['openai/cand-a', 'anthropic/cand-b'],
             arena_synthesis_verified=True,
             plan_within_arena_scope=True,
+            plan_scope_assessor='plan-coordinator',
+            plan_scope_evidence='Verified all plan steps stay within the judged arena interface boundary',
         )
         record.update(overrides)
         return record
@@ -226,17 +267,17 @@ class DesignReviewGateTests(unittest.TestCase):
                 self.assertNotIn('design_review_gate', state)
 
         # load rejects invalid values and missing review_workflow coupling
-        state = s.initialize(self.root, 'bad', 'implementation', 'pre-merge' if False else 'behavior', 'pre-merge', ['AC1'])
+        state = s.initialize(self.root, 'bad', 'implementation', 'behavior', 'pre-merge', ['AC1'])
         for bad in ('2026-01-01', True, 123):
             mutated = copy.deepcopy(state)
             mutated['design_review_gate'] = bad
             s.atomic_json(s.state_path(self.root, 'bad'), mutated)
-            with self.subTest(bad=bad), self.assertRaises(s.GateError):
+            with self.subTest(bad=bad), self.assertRaisesRegex(s.GateError, 'Unknown design review gate revision'):
                 s.load(self.root, 'bad')
         mutated = copy.deepcopy(state)
         mutated.pop('review_workflow')
         s.atomic_json(s.state_path(self.root, 'bad'), mutated)
-        with self.assertRaises(s.GateError):
+        with self.assertRaisesRegex(s.GateError, 'Design review gate requires the revised PR workflow'):
             s.load(self.root, 'bad')
 
         # Legacy task created before 2026-12-09 (no design_review_gate) remains valid without design_review
@@ -254,6 +295,7 @@ class DesignReviewGateTests(unittest.TestCase):
             if st == 'build':
                 extra = [self.ref('c.diff', b'+x', 'change-record'), self.ref('src.py', b'x=1\n', 'candidate-source')]
             if st == 'self-verification':
+                flog = self.ref('focus.log', b'focus ok', 'execution-log')
                 log = self.ref('smoke.log', b'ok', 'execution-log')
                 tr = dict(
                     candidate='candidate',
@@ -261,24 +303,19 @@ class DesignReviewGateTests(unittest.TestCase):
                                     prerequisites='p', actions='a', expected='e', failure='f', cleanup='c')],
                     runs=[
                         dict(id='r1', phase='red', candidate='candidate', command='p red', environment='l',
-                             observed='fail', evidence='smoke.log', status='passed', exit_code=1, intended_failure=True),
+                             observed='fail', evidence=flog['path'], status='passed', exit_code=1, intended_failure=True),
                         dict(id='r2', phase='green', candidate='candidate', command='p green', environment='l',
-                             observed='pass', evidence='smoke.log', status='passed', exit_code=0),
+                             observed='pass', evidence=flog['path'], status='passed', exit_code=0),
                         dict(id='r3', phase='post-refactor', candidate='candidate', command='p ref', environment='l',
-                             observed='pass', evidence='smoke.log', status='passed', exit_code=0),
+                             observed='pass', evidence=flog['path'], status='passed', exit_code=0),
                         dict(id='r4', phase='smoke', candidate='candidate', command='p smk', environment='l',
                              observed='pass', evidence=log['path'], status='passed', exit_code=0,
                              scenario_id='S1', execution_kind='real'),
                     ],
                 )
-                # Ensure distinct focused vs smoke log
-                flog = self.ref('focus.log', b'focus ok', 'execution-log')
-                for r in tr['runs'][:3]:
-                    r['evidence'] = flog['path']
                 extra = [flog, log, self.ref('results.json', tr, 'test-results'),
                          self.ref('docs.json', dict(checked=True, summary='ok', new_feature=False, ux_ui_changed=False, updates=[], manual=None), 'documentation')]
             s.finish(self.root, 'task', st, self.receipt(st, extra))
-        # Legacy state passes completion of pre-commit and pre-merge readiness without design_review
         state = s.load(self.root, 'task')
         state['stages']['pr-review']['history'] = [dict(receipt=dict(candidate='candidate', review=dict(
             author_provider='openai', provider='anthropic', author_account='builder', account='reviewer',
@@ -301,72 +338,145 @@ class DesignReviewGateTests(unittest.TestCase):
     def test_missing_or_unknown_gate_rejects_plan_and_blocks_downstream(self):
         self.advance_through_design(skip_design=False)
         state, rec, _ = self.start_plan_with_outputs(include_design_review=False)
-        with self.assertRaises(s.GateError):
+        with self.assertRaisesRegex(s.GateError, 'Plan requires design_review gate receipt'):
             s.finish(self.root, 'task', 'plan', rec)
-        for bad_dr in ({'status': 'unknown'}, 'skipped', []):
+        for bad_dr, pattern in (
+            ({'status': 'unknown'}, 'Unknown design review status'),
+            ('skipped', 'Invalid design review record'),
+            ([], 'Invalid design review record'),
+        ):
             bad_rec = copy.deepcopy(rec)
             bad_rec['design_review'] = bad_dr
-            with self.subTest(bad_dr=bad_dr), self.assertRaises(s.GateError):
+            with self.subTest(bad_dr=bad_dr), self.assertRaisesRegex(s.GateError, pattern):
                 s.finish(self.root, 'task', 'plan', bad_rec)
-        # Downstream test-design and build cannot begin while plan has not passed the gate
         for downstream in ('test-design', 'build'):
-            with self.subTest(downstream=downstream), self.assertRaises(s.GateError):
+            with self.subTest(downstream=downstream), self.assertRaisesRegex(s.GateError, 'Stage plan is not complete'):
                 s.begin(self.root, 'task', downstream, 'Attempt premature entry')
 
     def test_reviewed_gate_accepts_valid_and_rejects_violations(self):
         self.advance_through_design(skip_design=False)
         state, base_rec, reviewed_inputs = self.start_plan_with_outputs(include_design_review=True)
-        valid_rec = copy.deepcopy(base_rec)
-        valid_rec['design_review'] = self.reviewed_record(reviewed_inputs)
 
-        # Reject missing design-review output, duplicate design-review output
-        no_dr = copy.deepcopy(valid_rec)
+        # Missing or duplicate design-review output, or non-JSON deliverable
+        no_dr = copy.deepcopy(base_rec)
         no_dr['outputs'] = [r for r in no_dr['outputs'] if r['kind'] != 'design-review']
-        with self.assertRaises(s.GateError):
+        with self.assertRaisesRegex(s.GateError, 'Design review requires one design-review deliverable'):
             s.finish(self.root, 'task', 'plan', no_dr)
-        dup_dr = copy.deepcopy(valid_rec)
-        dup_dr['outputs'].append(self.ref('design-review-extra.md', b'# Extra\n', 'design-review'))
-        with self.assertRaises(s.GateError):
+
+        dup_dr = copy.deepcopy(base_rec)
+        dup_dr['outputs'].append(self.ref('design-review-extra.json', base_rec['design_review'], 'design-review'))
+        with self.assertRaisesRegex(s.GateError, 'Design review requires one design-review deliverable'):
             s.finish(self.root, 'task', 'plan', dup_dr)
 
-        # Reject reviewer config, context, model/effort, record, verdict, findings violations
+        text_dr = copy.deepcopy(base_rec)
+        text_dr['outputs'] = [r for r in text_dr['outputs'] if r['kind'] != 'design-review']
+        text_dr['outputs'].append(self.ref('design-review-text.md', b'# Design Review PASS\n', 'design-review'))
+        with self.assertRaisesRegex(s.GateError, 'Cannot read JSON'):
+            s.finish(self.root, 'task', 'plan', text_dr)
+
+        # Reviewer config, context, model/effort, record, verdict, findings, duplicate reviewed_inputs violations
         invalid_dr_cases = [
-            dict(provider='openai', reviewer_slot=1, unavailable_reviewers=[]),
-            dict(provider='codex-personal', reviewer_slot=2,
-                 unavailable_reviewers=[reviewer_fields(2)['unavailable_reviewers'][0]]),
-            dict(context_id='build-context'),
-            dict(latest_ga_model_verified=False),
-            dict(effort_verified=False),
-            dict(requested_effort='medium', effort='medium'),
-            dict(fresh_context_verified=False),
-            dict(candidate='stale-candidate'),
-            dict(verdict='CHANGES_REQUIRED'),
-            dict(record_id=''),
-            dict(record_url=''),
-            dict(author_changes_remaining=['DR-1']),
-            dict(findings=[design_finding(resolved=False)]),
-            dict(findings=[dict(design_finding(fid='DR-HIGH', classification='recommended', resolved=False), severity='HIGH')]),
-            dict(reviewed_inputs=reviewed_inputs[:-1]),
+            (dict(provider='openai', reviewer_slot=1, unavailable_reviewers=[]),
+             'First and second reviewers must differ'),
+            (dict(provider='codex-personal', reviewer_slot=2,
+                  unavailable_reviewers=[reviewer_fields(2)['unavailable_reviewers'][0]]),
+             'First and second reviewers must differ'),
+            (dict(context_id='build-context'), 'Unverified reviewer independence/model'),
+            (dict(latest_ga_model_verified=False), 'Unverified reviewer independence/model'),
+            (dict(effort_verified=False), 'Reviewer must resolve verified authorized effort'),
+            (dict(requested_effort='medium', effort='medium'), 'Reviewer must resolve verified authorized effort'),
+            (dict(fresh_context_verified=False), 'Design review requires verified fresh context'),
+            (dict(candidate='stale-candidate'), 'Design review not current PASS'),
+            (dict(verdict='CHANGES_REQUIRED'), 'Design review not current PASS'),
+            (dict(record_id=''), 'Missing design review record_id'),
+            (dict(record_url=''), 'Invalid design review record_url'),
+            (dict(author_changes_remaining=['DR-1']), 'Author-selected changes remain'),
+            (dict(findings=[design_finding(resolved=False)]), 'Unresolved Must Fix finding'),
+            (dict(findings=[dict(design_finding(fid='DR-HIGH', classification='recommended', resolved=False), severity='HIGH')]),
+             'BLOCKER/HIGH findings cannot be recommendations'),
+            (dict(reviewed_inputs=reviewed_inputs[:-1]), 'Design review must cover current spec, design and plan artifacts'),
+            (dict(reviewed_inputs=[*reviewed_inputs, reviewed_inputs[0]]), 'Duplicate reviewed input references'),
         ]
-        for idx, patch_fields in enumerate(invalid_dr_cases):
-            bad_rec = copy.deepcopy(valid_rec)
-            bad_rec['design_review'] = dict(self.reviewed_record(reviewed_inputs), **patch_fields)
-            with self.subTest(case=idx, keys=list(patch_fields)), self.assertRaises(s.GateError):
+        for idx, (patch_fields, pattern) in enumerate(invalid_dr_cases):
+            bad_rec = copy.deepcopy(base_rec)
+            record = dict(self.reviewed_record(reviewed_inputs), **patch_fields)
+            self.attach_design_review(bad_rec, record, name='design-review-bad.json')
+            with self.subTest(case=idx, keys=list(patch_fields)), self.assertRaisesRegex(s.GateError, pattern):
                 s.finish(self.root, 'task', 'plan', bad_rec)
 
-        # Valid slot-3 fallback and optional record_url=None and shared_optional_review
-        slot3_rec = copy.deepcopy(valid_rec)
-        slot3_rec['design_review'] = self.reviewed_record(
+        # Mismatched structured design-review deliverable checks (CODEX-120-2)
+        stale_plan_ref = self.ref('plan-stale.md', b'# Older plan\n', 'plan')
+        other_reviewed = [*reviewed_inputs[:-2], stale_plan_ref, reviewed_inputs[-1]]
+        mismatch_cases = [
+            (dict(record_id='other-id'), 'record_id disagrees'),
+            (dict(verdict='CHANGES_REQUIRED'), 'verdict disagrees'),
+            (dict(provider='google'), 'provider disagrees'),
+            (dict(model='other-model'), 'model disagrees'),
+            (dict(context_id='other-context'), 'context_id disagrees'),
+            (dict(reviewed_inputs=other_reviewed), 'disagrees with receipt reviewed_inputs'),
+            (dict(findings=[design_finding(fid='DR-99')]), 'findings disagree'),
+        ]
+        for idx, (doc_patch, pattern) in enumerate(mismatch_cases):
+            bad_rec = copy.deepcopy(base_rec)
+            self.attach_design_review(bad_rec, self.reviewed_record(reviewed_inputs),
+                                      name=f'design-review-mismatch-{idx}.json', doc_overrides=doc_patch)
+            with self.subTest(mismatch=idx, keys=list(doc_patch)), self.assertRaisesRegex(s.GateError, pattern):
+                s.finish(self.root, 'task', 'plan', bad_rec)
+
+        # Valid slot-3 fallback and optional record_url=None
+        slot3_rec = copy.deepcopy(base_rec)
+        slot3_record = self.reviewed_record(
             reviewed_inputs,
             **reviewer_fields(slot=3, provider='openai', author_provider='openai'),
             record_url=None,
             findings=[design_finding(fid='DR-1', classification='required', resolved=True)],
         )
+        self.attach_design_review(slot3_rec, slot3_record, name='design-review.json')
         s.finish(self.root, 'task', 'plan', slot3_rec)
-        # Mutating reviewed plan file on disk after completion must block build entry
         (self.root / 'plan.md').write_text('# Mutated after review\n')
-        with self.assertRaises(s.GateError):
+        with self.assertRaisesRegex(s.GateError, 'Stale artifact'):
             s.begin(self.root, 'task', 'test-design', 'Start test design on stale plan')
+
+    def test_extra_reviewed_inputs_immutable_snapshot_boundary(self):
+        # CLAUDE-120-1 & CLAUDE-120-5: mutable source paths rejected, frozen reports/sdlc/<task>/ snapshot allowed across build,
+        # and mutating that frozen snapshot directly breaks reviewed_inputs check_ref.
+        self.advance_through_design(skip_design=False)
+        state, base_rec, reviewed_inputs = self.start_plan_with_outputs(include_design_review=True)
+
+        # Mutable live source path outside upstream deliverables / reports/sdlc/<task>/ MUST fail
+        src_ref = self.ref('src/mod.py', b'x = 1\n', 'code-evidence')
+        bad_rec = copy.deepcopy(base_rec)
+        self.attach_design_review(
+            bad_rec,
+            self.reviewed_record([*reviewed_inputs, src_ref]),
+            name='design-review-live-src.json',
+        )
+        with self.assertRaisesRegex(s.GateError, 'Extra reviewed_inputs must be upstream stage deliverables or frozen snapshots'):
+            s.finish(self.root, 'task', 'plan', bad_rec)
+
+        # Frozen evidence snapshot under reports/sdlc/task/ PASSES plan AND remains valid when src/mod.py is edited during build!
+        snap_ref = self.ref('reports/sdlc/task/evidence/mod-baseline.txt', b'x = 1\n', 'code-evidence')
+        good_rec = copy.deepcopy(base_rec)
+        self.attach_design_review(
+            good_rec,
+            self.reviewed_record([*reviewed_inputs, snap_ref]),
+            name='design-review.json',
+        )
+        s.finish(self.root, 'task', 'plan', good_rec)
+
+        s.begin(self.root, 'task', 'test-design', 'Design tests')
+        s.finish(self.root, 'task', 'test-design', self.receipt('test-design', [self.ref('tp.md', b'# TP', 'test-plan')], include_default=False))
+        s.begin(self.root, 'task', 'build', 'Edit src/mod.py cleanly despite snapshot in reviewed_inputs')
+        (self.root / 'src/mod.py').write_text('x = 2\n')
+        s.finish(self.root, 'task', 'build', self.receipt('build', [
+            self.ref('build.diff', b'-x = 1\n+x = 2\n', 'change-record'),
+            self.ref('src/mod.py', b'x = 2\n', 'candidate-source'),
+        ]))
+
+        # Mutating the frozen snapshot itself triggers Stale artifact on reviewed_inputs during check_completed(plan)
+        (self.root / 'reports/sdlc/task/evidence/mod-baseline.txt').write_text('tampered\n')
+        with self.assertRaisesRegex(s.GateError, 'Stale artifact: .*mod-baseline\\.txt'):
+            s.begin(self.root, 'task', 'self-verification', 'Must detect mutated frozen design-review snapshot')
 
     def test_reviewed_works_with_intent_effort_authority_and_skipped_design(self):
         s.initialize(self.root, 'task', 'implementation', 'behavior', 'pre-merge', ['AC1'])
@@ -381,168 +491,213 @@ class DesignReviewGateTests(unittest.TestCase):
                 extra = [auth_ref]
             s.finish(self.root, 'task', stage, self.receipt(stage, extra))
         s.skip(self.root, 'task', 'design', 'No structural diagram needed, plan still needs review')
-        state, rec, reviewed_inputs = self.start_plan_with_outputs(include_design_review=True)
-        # Missing intent effort authority check: high must fail when medium was explicitly authorized
+        state, rec, reviewed_inputs = self.start_plan_with_outputs(include_design_review=False)
         auth_ref = s.load(self.root, 'task')['stages']['intent']['history'][-1]['receipt']['outputs'][1]
+
         rec_high = copy.deepcopy(rec)
-        rec_high['design_review'] = self.reviewed_record(reviewed_inputs, reviewer_effort_authority=auth_ref)
-        with self.assertRaises(s.GateError):
+        self.attach_design_review(rec_high, self.reviewed_record(reviewed_inputs, reviewer_effort_authority=auth_ref), name='dr-high.json')
+        with self.assertRaisesRegex(s.GateError, 'Reviewer must resolve verified authorized effort'):
             s.finish(self.root, 'task', 'plan', rec_high)
-        # Matching medium passes even with skipped design (covering spec + plan + user-scenarios)
+
         rec_med = copy.deepcopy(rec)
-        rec_med['design_review'] = self.reviewed_record(
-            reviewed_inputs,
-            requested_effort='medium',
-            effort='medium',
-            reviewer_effort_authority=auth_ref,
+        self.attach_design_review(
+            rec_med,
+            self.reviewed_record(reviewed_inputs, requested_effort='medium', effort='medium', reviewer_effort_authority=auth_ref),
+            name='dr-med.json',
         )
         s.finish(self.root, 'task', 'plan', rec_med)
         s.begin(self.root, 'task', 'test-design', 'Proceed after reviewed plan')
 
     def test_cross_attempt_finding_handoff_and_anti_evasion(self):
         self.advance_through_design(skip_design=False)
-        state, rec1, reviewed_inputs = self.start_plan_with_outputs(include_design_review=True, suffix='-1')
+        _, rec1, reviewed_inputs = self.start_plan_with_outputs(include_design_review=False, suffix='-1')
         rec1.update(
             decision='BLOCKED',
             reason='Design review requested changes',
-            design_review=self.reviewed_record(
+        )
+        self.attach_design_review(
+            rec1,
+            self.reviewed_record(
                 reviewed_inputs,
                 verdict='CHANGES_REQUIRED',
                 findings=[design_finding(fid='DR-1', classification='required', resolved=False)],
             ),
+            name='dr-1.json',
         )
         s.finish(self.root, 'task', 'plan', rec1)
 
-        # Attempt 2 cannot drop DR-1 or silently downgrade DR-1 without resolution
-        _, rec2, reviewed_inputs2 = self.start_plan_with_outputs(include_design_review=True, suffix='-2')
+        _, rec2, reviewed_inputs2 = self.start_plan_with_outputs(include_design_review=False, suffix='-2')
         dropped = copy.deepcopy(rec2)
-        dropped['design_review'] = self.reviewed_record(reviewed_inputs2, findings=[])
-        with self.assertRaises(s.GateError):
+        self.attach_design_review(dropped, self.reviewed_record(reviewed_inputs2, findings=[]), name='dr-drop.json')
+        with self.assertRaisesRegex(s.GateError, 'Reviewer handoff dropped finding DR-1'):
             s.finish(self.root, 'task', 'plan', dropped)
 
         downgraded = copy.deepcopy(rec2)
         f_down = design_finding(fid='DR-1', classification='recommended', resolved=False)
         f_down['severity'] = 'LOW'
         f_down['reviewer_resolution'] = ''
-        downgraded['design_review'] = self.reviewed_record(reviewed_inputs2, findings=[f_down])
-        with self.assertRaises(s.GateError):
+        self.attach_design_review(downgraded, self.reviewed_record(reviewed_inputs2, findings=[f_down]), name='dr-down.json')
+        with self.assertRaisesRegex(s.GateError, 'Unexplained downgrade of DR-1'):
             s.finish(self.root, 'task', 'plan', downgraded)
 
-        # Finish Attempt 2 as BLOCKED carrying DR-1 so plan is not running before upstream design re-entry
         blocked2 = copy.deepcopy(rec2)
-        blocked2.update(
-            decision='BLOCKED',
-            reason='Needs design update for DR-1',
-            design_review=self.reviewed_record(
+        blocked2.update(decision='BLOCKED', reason='Needs design update for DR-1')
+        self.attach_design_review(
+            blocked2,
+            self.reviewed_record(
                 reviewed_inputs2,
                 verdict='CHANGES_REQUIRED',
                 findings=[design_finding(fid='DR-1', classification='required', resolved=False)],
             ),
+            name='dr-2b.json',
         )
         s.finish(self.root, 'task', 'plan', blocked2)
 
-        # Design re-entry invalidates plan and requires refreshed reviewed_inputs hashes
         s.begin(self.root, 'task', 'design', 'Revise design per DR-1')
         new_design_outputs = self.design_outputs('-v2')
         s.finish(self.root, 'task', 'design', self.receipt('design', new_design_outputs))
         self.assertEqual(s.load(self.root, 'task')['stages']['plan']['status'], 'stale')
 
-        _, rec3, new_inputs = self.start_plan_with_outputs(include_design_review=True, suffix='-3')
+        _, rec3, new_inputs = self.start_plan_with_outputs(include_design_review=False, suffix='-3')
         stale_inputs_rec = copy.deepcopy(rec3)
-        stale_inputs_rec['design_review'] = self.reviewed_record(
-            reviewed_inputs, findings=[design_finding(fid='DR-1', classification='required', resolved=True)]
+        self.attach_design_review(
+            stale_inputs_rec,
+            self.reviewed_record(reviewed_inputs, findings=[design_finding(fid='DR-1', classification='required', resolved=True)]),
+            name='dr-stale.json',
         )
-        with self.assertRaises(s.GateError):
+        with self.assertRaisesRegex(s.GateError, 'Design review must cover current spec, design and plan artifacts'):
             s.finish(self.root, 'task', 'plan', stale_inputs_rec)
 
-        rec3['design_review'] = self.reviewed_record(
-            new_inputs, findings=[design_finding(fid='DR-1', classification='required', resolved=True)]
+        self.attach_design_review(
+            rec3,
+            self.reviewed_record(new_inputs, findings=[design_finding(fid='DR-1', classification='required', resolved=True)]),
+            name='dr-3.json',
         )
         s.finish(self.root, 'task', 'plan', rec3)
 
-        # Also test anti-evasion to skipped when design was skipped from start
-        self.tmp2 = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp2.cleanup)
-        root2 = Path(self.tmp2.name)
-        s.initialize(root2, 't2', 'implementation', 'behavior', 'pre-merge', ['AC1'])
-        for st in ('triage', 'intent', 'investigation', 'spec'):
-            st_obj = s.load(root2, 't2')
-            s.begin(root2, 't2', st, f'Run {st}')
-            p = root2 / f'{st}.md'
-            p.write_text('x')
-            s.finish(root2, 't2', st, dict(
-                iteration=1, decision='PROCEED', reason='ok', authority_source='t', candidate='c', next_action='n',
-                inputs=s.required_inputs(st_obj, st), outputs=[dict(kind=st, path=f'{st}.md', sha256=s.digest(p))],
-                assessment=dict(assessor='a', summary='s', criteria=['AC1']),
-            ))
-        s.skip(root2, 't2', 'design', 'Initial skip')
-        st_obj = s.load(root2, 't2')
-        s.begin(root2, 't2', 'plan', 'Attempt 1 blocked with finding')
-        p_plan = root2 / 'plan.md'
-        p_plan.write_text('plan')
-        p_sc = root2 / 'sc.json'
-        p_sc.write_text(json.dumps(dict(scenarios=[dict(id='S1', user='u', goal='g', prerequisites='p',
-                                                        steps=['s'], expected='e', failure='f', criteria=['AC1'])])))
-        r_plan = dict(kind='plan', path='plan.md', sha256=s.digest(p_plan))
-        r_sc = dict(kind='user-scenarios', path='sc.json', sha256=s.digest(p_sc))
-        spec_ref = st_obj['stages']['spec']['history'][-1]['receipt']['outputs']
-        s.finish(root2, 't2', 'plan', dict(
-            iteration=1, decision='BLOCKED', reason='Changes required', authority_source='t', candidate='c', next_action='fix',
-            design_review=dict(
-                status='reviewed', **reviewer_fields(), fresh_context_verified=True, candidate='c',
-                record_id='dr-1', reviewed_inputs=[*spec_ref, r_plan, r_sc], verdict='CHANGES_REQUIRED',
-                findings=[design_finding(fid='DR-1', resolved=False)], author_changes_remaining=[],
-            ),
-        ))
-        s.begin(root2, 't2', 'plan', 'Try to evade finding via skip')
-        with self.assertRaises(s.GateError):
-            s.finish(root2, 't2', 'plan', dict(
-                iteration=2, decision='PROCEED', reason='ok', authority_source='t', candidate='c', next_action='build',
-                inputs=s.required_inputs(s.load(root2, 't2'), 'plan'), outputs=[r_plan, r_sc],
-                assessment=dict(assessor='a', summary='s', criteria=['AC1']),
-                design_review=dict(status='skipped', skip_reason='Trying to skip after finding',
-                                   skip_criteria_checked=clean_skip_criteria()),
-            ))
+        # CODEX-120-4 & CLAUDE-120-4: test skip anti-evasion independently for (a) findings-only, (b) CHANGES_REQUIRED-only, (c) NEEDS_HUMAN-only
+        skip_cases = [
+            ('findings-only', dict(verdict='PASS', findings=[design_finding(fid='DR-1', classification='recommended', resolved=False)])),
+            ('changes-required-only', dict(verdict='CHANGES_REQUIRED', findings=[])),
+            ('needs-human-only', dict(verdict='NEEDS_HUMAN', findings=[])),
+        ]
+        for label, prior_patch in skip_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as td:
+                r = Path(td)
+                s.initialize(r, 't2', 'implementation', 'behavior', 'pre-merge', ['AC1'])
+                for st in ('triage', 'intent', 'investigation', 'spec'):
+                    st_obj = s.load(r, 't2')
+                    s.begin(r, 't2', st, f'Run {st}')
+                    p = r / f'{st}.md'
+                    p.write_text('x')
+                    s.finish(r, 't2', st, dict(
+                        iteration=1, decision='PROCEED', reason='ok', authority_source='t', candidate='c', next_action='n',
+                        inputs=s.required_inputs(st_obj, st), outputs=[dict(kind=st, path=f'{st}.md', sha256=s.digest(p))],
+                        assessment=dict(assessor='a', summary='s', criteria=['AC1']),
+                    ))
+                s.skip(r, 't2', 'design', 'Initial skip')
+                st_obj = s.load(r, 't2')
+                s.begin(r, 't2', 'plan', 'Attempt 1 blocked')
+                p_plan = r / 'plan.md'
+                p_plan.write_text('plan')
+                p_sc = r / 'sc.json'
+                p_sc.write_text(json.dumps(dict(scenarios=[dict(id='S1', user='u', goal='g', prerequisites='p',
+                                                                steps=['s'], expected='e', failure='f', criteria=['AC1'])])))
+                r_plan = dict(kind='plan', path='plan.md', sha256=s.digest(p_plan))
+                r_sc = dict(kind='user-scenarios', path='sc.json', sha256=s.digest(p_sc))
+                spec_ref = st_obj['stages']['spec']['history'][-1]['receipt']['outputs']
+                dr_prior = dict(
+                    status='reviewed', **reviewer_fields(), fresh_context_verified=True, candidate='c',
+                    record_id='dr-1', reviewed_inputs=[*spec_ref, r_plan, r_sc], author_changes_remaining=[],
+                    **prior_patch,
+                )
+                s.finish(r, 't2', 'plan', dict(
+                    iteration=1, decision='BLOCKED', reason='Prior review state', authority_source='t', candidate='c', next_action='fix',
+                    design_review=dr_prior,
+                ))
+                s.begin(r, 't2', 'plan', 'Try to evade via skip')
+                expected_err = ('Cannot skip design review after earlier review findings'
+                                if prior_patch['findings']
+                                else 'Cannot skip design review after an earlier non-PASS design review verdict')
+                with self.assertRaisesRegex(s.GateError, expected_err):
+                    s.finish(r, 't2', 'plan', dict(
+                        iteration=2, decision='PROCEED', reason='ok', authority_source='t', candidate='c', next_action='build',
+                        inputs=s.required_inputs(s.load(r, 't2'), 'plan'), outputs=[r_plan, r_sc],
+                        assessment=dict(assessor='a', summary='s', criteria=['AC1']),
+                        design_review=dict(status='skipped', skip_reason='Trying to skip after review',
+                                           skip_criteria_checked=clean_skip_criteria()),
+                    ))
 
     def test_arena_judge_gate_rules(self):
-        # Arena judge accepted when design applicable and all constraints pass
-        state = self.advance_through_design(skip_design=False)
-        state, rec, _ = self.start_plan_with_outputs(include_design_review=True)
-        valid_arena = copy.deepcopy(rec)
-        valid_arena['design_review'] = self.arena_record(state)
-        for bad_patch in (
-            dict(provider='openai', reviewer_slot=1, unavailable_reviewers=[]),
-            dict(arena_candidates=['openai/only-one']),
-            dict(arena_candidates=['openai/dup', 'openai/dup']),
-            dict(arena_candidates=['openai/a', '   ']),
-            dict(arena_synthesis_verified=False),
-            dict(plan_within_arena_scope=False),
-        ):
-            bad = copy.deepcopy(valid_arena)
-            bad['design_review'] = self.arena_record(state, **bad_patch)
-            with self.subTest(bad_patch=bad_patch), self.assertRaises(s.GateError):
+        # Arena judge accepted ONLY when design recorded valid cross-provider arena-judge deliverable
+        state = self.advance_through_design(skip_design=False, include_arena_judge=True)
+        _, rec, _ = self.start_plan_with_outputs(include_design_review=False)
+        base_arena = self.arena_record(state)
+
+        for idx, (bad_patch, pattern) in enumerate((
+            (dict(provider='openai', reviewer_slot=1, unavailable_reviewers=[]), 'First and second reviewers must differ'),
+            (reviewer_fields(slot=3, provider='openai', author_provider='openai'),
+             'Arena judge must be from a different provider than the design lead'),
+            (dict(arena_candidates=['openai/only-one']), 'Arena judge requires at least two distinct candidates'),
+            (dict(arena_candidates=['openai/dup', 'openai/dup']), 'Arena judge requires at least two distinct candidates'),
+            (dict(arena_candidates=['openai/a', '   ']), 'Arena judge requires at least two distinct candidates'),
+            (dict(arena_synthesis_verified=False), 'Arena judge requires verified synthesis'),
+            (dict(plan_within_arena_scope=False), 'Arena judge reuse requires plan_within_arena_scope with assessor and evidence'),
+            (dict(plan_scope_assessor=''), 'Arena judge reuse requires plan_within_arena_scope with assessor and evidence'),
+            (dict(plan_scope_evidence=''), 'Arena judge reuse requires plan_within_arena_scope with assessor and evidence'),
+            (dict(record_id='different-arena-id'), 'Design stage arena-judge record_id differs'),
+            (dict(arena_candidates=['openai/x', 'anthropic/y']), 'Design stage arena-judge candidates differ'),
+            (dict(model='other-model'), 'Design stage arena-judge identity differs'),
+        )):
+            bad = copy.deepcopy(rec)
+            self.attach_design_review(bad, dict(base_arena, **bad_patch), name=f'arena-bad-{idx}.json')
+            with self.subTest(bad_patch=bad_patch), self.assertRaisesRegex(s.GateError, pattern):
                 s.finish(self.root, 'task', 'plan', bad)
 
-        # Mutate design output on disk -> reviewed_inputs check fails
-        (self.root / 'design.html').write_text('<html>changed</html>')
-        with self.assertRaises(s.GateError):
-            s.finish(self.root, 'task', 'plan', valid_arena)
+        # Missing design-review deliverable fails on arena-judge too (CODEX-120-3 consistency)
+        no_dr_arena = copy.deepcopy(rec)
+        no_dr_arena['design_review'] = base_arena
+        with self.assertRaisesRegex(s.GateError, 'Design review requires one design-review deliverable'):
+            s.finish(self.root, 'task', 'plan', no_dr_arena)
 
-        # Restore design.html to match digest -> passes
-        (self.root / 'design.html').write_bytes(b'<html><body>Fixture diagram</body></html>')
-        s.finish(self.root, 'task', 'plan', valid_arena)
+        # Valid arena-judge succeeds when design-review deliverable is attached
+        good_arena = copy.deepcopy(rec)
+        self.attach_design_review(good_arena, base_arena, name='design-review.json')
+        s.finish(self.root, 'task', 'plan', good_arena)
+
+        # Negative design-stage arena-judge scenarios (CODEX-120-1)
+        for case, design_kwargs, pattern in (
+            ('missing-design-arena-judge', dict(include_arena_judge=False),
+             'Arena judge design review requires one arena-judge deliverable from the design stage'),
+            ('skipped-judge-in-design', dict(include_arena_judge=True, judge_overrides=dict(judge_skipped=True)),
+             'Design stage arena-judge record indicates judge was skipped'),
+            ('non-pass-judge-in-design', dict(include_arena_judge=True, judge_overrides=dict(verdict='CHANGES_REQUIRED')),
+             'Design stage arena-judge record is not PASS'),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as td:
+                orig_root = self.root
+                self.root = Path(td)
+                try:
+                    st = self.advance_through_design(skip_design=False, **design_kwargs)
+                    _, r2, _ = self.start_plan_with_outputs(include_design_review=False)
+                    self.attach_design_review(r2, self.arena_record(st), name='dr.json')
+                    with self.assertRaisesRegex(s.GateError, pattern):
+                        s.finish(self.root, 'task', 'plan', r2)
+                finally:
+                    self.root = orig_root
 
         # Arena judge cannot be claimed when design stage was skipped
-        tmp2 = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp2.cleanup)
-        orig_root = self.root
-        self.root = Path(tmp2.name)
-        state2 = self.advance_through_design(skip_design=True)
-        _, rec2, _ = self.start_plan_with_outputs(include_design_review=True)
-        rec2['design_review'] = self.arena_record(state2)
-        with self.assertRaises(s.GateError):
-            s.finish(self.root, 'task', 'plan', rec2)
-        self.root = orig_root
+        with tempfile.TemporaryDirectory() as td:
+            orig_root = self.root
+            self.root = Path(td)
+            try:
+                state2 = self.advance_through_design(skip_design=True)
+                _, rec2, _ = self.start_plan_with_outputs(include_design_review=False)
+                self.attach_design_review(rec2, self.arena_record(state2), name='dr.json')
+                with self.assertRaisesRegex(s.GateError, 'Arena judge design review requires an applicable design stage'):
+                    s.finish(self.root, 'task', 'plan', rec2)
+            finally:
+                self.root = orig_root
 
     def test_skipped_gate_rules(self):
         # Cannot skip design review when design stage applies
@@ -553,36 +708,86 @@ class DesignReviewGateTests(unittest.TestCase):
             skip_reason='No structural work',
             skip_criteria_checked=clean_skip_criteria(),
         )
-        with self.assertRaises(s.GateError):
+        with self.assertRaisesRegex(s.GateError, 'Cannot skip design review when design stage applies'):
             s.finish(self.root, 'task', 'plan', rec)
 
-        # When design IS skipped, test strict criteria validation
-        tmp2 = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp2.cleanup)
-        self.root = Path(tmp2.name)
-        self.advance_through_design(skip_design=True)
-        _, rec2, _ = self.start_plan_with_outputs(include_design_review=False)
-        for bad_dr in (
-            dict(status='skipped', skip_reason='', skip_criteria_checked=clean_skip_criteria()),
-            dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(architecture_or_boundary_change=True)),
-            dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(multi_slice_or_parallel_plan=0)),
-            dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(extra_flag=False)),
-            dict(status='skipped', skip_reason='ok', skip_criteria_checked={k: False for k in SKIP_CRITERIA[:-1]}),
-            dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(), verdict='PASS'),
-            dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(), findings=[design_finding()]),
-        ):
-            bad = copy.deepcopy(rec2)
-            bad['design_review'] = bad_dr
-            with self.subTest(bad_dr=bad_dr), self.assertRaises(s.GateError):
-                s.finish(self.root, 'task', 'plan', bad)
+        with tempfile.TemporaryDirectory() as td:
+            orig_root = self.root
+            self.root = Path(td)
+            try:
+                self.advance_through_design(skip_design=True)
+                _, rec2, _ = self.start_plan_with_outputs(include_design_review=False)
+                for bad_dr, pattern in (
+                    (dict(status='skipped', skip_reason='', skip_criteria_checked=clean_skip_criteria()),
+                     'Skipped design review requires skip_reason'),
+                    (dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(architecture_or_boundary_change=True)),
+                     'Skipped design review must confirm all non-trivial triggers are false'),
+                    (dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(multi_slice_or_parallel_plan=0)),
+                     'Skipped design review must confirm all non-trivial triggers are false'),
+                    (dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(extra_flag=False)),
+                     'Skipped design review must confirm all non-trivial triggers are false'),
+                    (dict(status='skipped', skip_reason='ok', skip_criteria_checked={k: False for k in SKIP_CRITERIA[:-1]}),
+                     'Skipped design review must confirm all non-trivial triggers are false'),
+                    (dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(), verdict='PASS'),
+                     'Skipped design review cannot record findings or verdict'),
+                    (dict(status='skipped', skip_reason='ok', skip_criteria_checked=clean_skip_criteria(), findings=[design_finding()]),
+                     'Skipped design review cannot record findings or verdict'),
+                ):
+                    bad = copy.deepcopy(rec2)
+                    bad['design_review'] = bad_dr
+                    with self.subTest(bad_dr=bad_dr), self.assertRaisesRegex(s.GateError, pattern):
+                        s.finish(self.root, 'task', 'plan', bad)
 
-        good = copy.deepcopy(rec2)
-        good['design_review'] = dict(
-            status='skipped',
-            skip_reason='Single-file copy fix touching none of the 5 triggers',
-            skip_criteria_checked=clean_skip_criteria(),
+                good = copy.deepcopy(rec2)
+                good['design_review'] = dict(
+                    status='skipped',
+                    skip_reason='Single-file copy fix touching none of the 5 triggers',
+                    skip_criteria_checked=clean_skip_criteria(),
+                )
+                s.finish(self.root, 'task', 'plan', good)
+            finally:
+                self.root = orig_root
+
+    def test_arena_judge_premerge_account_authorization(self):
+        # CLAUDE-120-5: ensure pre-merge account/provider authorization also enforces arena-judge accounts
+        state = self.advance_through_design(skip_design=False, include_arena_judge=True)
+        _, rec, _ = self.start_plan_with_outputs(include_design_review=False)
+        arena_rec = self.arena_record(state, account='arena-judge-account')
+        self.attach_design_review(rec, arena_rec, name='design-review.json')
+        s.finish(self.root, 'task', 'plan', rec)
+        state = s.load(self.root, 'task')
+        state['stages']['self-verification']['history'] = [dict(receipt=dict(candidate='candidate'))]
+        state['stages']['pr-review']['history'] = [dict(receipt=dict(candidate='candidate', review=dict(
+            author_provider='openai', provider='anthropic', author_account='builder', account='pr-reviewer',
+            head='h', base='b', candidate='candidate', record_url='https://example.test/pr', record_id='1',
+            verdict='PASS', findings=[], author_changes_remaining=[])))]
+        authority = json.loads((Path(s.__file__).parent.parent / 'assets/pre-merge-authority.json').read_text())
+        authority.update(
+            task_id='task', repository='fixture/repo', source='Test',
+            accounts=[dict(id='builder', provider='openai'), dict(id='pr-reviewer', provider='anthropic')],
         )
-        s.finish(self.root, 'task', 'plan', good)
+        gate = json.loads((Path(s.__file__).parent.parent / 'assets/merge-ready.json').read_text())
+        for k in ('merge_ready', 'push_verified', 'pr_verified', 'mergeable', 'required_ci_passed',
+                  'protections_satisfied', 'human_requests_resolved', 'remote_state_verified'):
+            gate[k] = True
+        gate.update(
+            head='h', base='b', candidate='candidate', repository='fixture/repo',
+            pr_url='https://example.test/pr/1', authority_source='Fixture', checked_at='2026-12-09',
+            remote_record='obs', production_trigger='none',
+            authority=self.ref('auth.json', authority, 'pre-merge-authority'),
+            evidence=[self.ref('obs.txt', b'obs', 'observation')],
+        )
+        with self.assertRaisesRegex(s.GateError, 'Execution account/provider outside authority'):
+            s.validate_premerge_readiness(self.root, state, gate)
+        # Wrong provider for arena-judge account also rejected
+        authority['accounts'].append(dict(id='arena-judge-account', provider='openai'))
+        gate['authority'] = self.ref('auth.json', authority, 'pre-merge-authority')
+        with self.assertRaisesRegex(s.GateError, 'Execution account/provider outside authority'):
+            s.validate_premerge_readiness(self.root, state, gate)
+        # Matching provider passes
+        authority['accounts'][-1] = dict(id='arena-judge-account', provider='anthropic')
+        gate['authority'] = self.ref('auth.json', authority, 'pre-merge-authority')
+        s.validate_premerge_readiness(self.root, state, gate)
 
     def cli(self, command, *args, success=True):
         result = subprocess.run(
@@ -638,22 +843,28 @@ class DesignReviewGateTests(unittest.TestCase):
             verdict='CHANGES_REQUIRED',
             findings=[design_finding(fid='DR-1', classification='required', resolved=False)],
         )
-        blocked_plan = make_receipt('plan', [plan1_ref, sc1_ref, self.ref('dr-1.md', b'# DR1 CHANGES_REQUIRED\n', 'design-review')],
-                                    include_default=False, decision='BLOCKED', reason='DR-1 must be resolved before build',
-                                    design_review=blocked_dr)
+        blocked_plan = make_receipt(
+            'plan',
+            [plan1_ref, sc1_ref, self.ref('dr-1.json', blocked_dr, 'design-review')],
+            include_default=False,
+            decision='BLOCKED',
+            reason='DR-1 must be resolved before build',
+            design_review=blocked_dr,
+        )
         finish_cli('plan', blocked_plan)
-        self.cli('begin', '--stage', 'test-design', '--objective', 'Must reject blocked plan', success=False)
+        err = self.cli('begin', '--stage', 'test-design', '--objective', 'Must reject blocked plan', success=False)
+        self.assertIn('Stage plan is not complete', err['error'])
 
         # Plan attempt 2: PROCEED with DR-1 resolved
         self.cli('begin', '--stage', 'plan', '--objective', 'Revise plan and confirm DR-1 resolution')
         plan2_ref = self.ref('plans-task-2.md', b'# Plan v2\n', 'plan')
         sc2_ref = self.scenarios_ref('sc-2.json')
-        dr2_file = self.ref('dr-2.md', b'# DR2 PASS\n', 'design-review')
         passed_dr = self.reviewed_record(
             [*spec_outputs, *design_outputs, plan2_ref, sc2_ref],
             record_id='dr-2',
             findings=[design_finding(fid='DR-1', classification='required', resolved=True)],
         )
+        dr2_file = self.ref('dr-2.json', passed_dr, 'design-review')
         finish_cli('plan', make_receipt('plan', [plan2_ref, sc2_ref, dr2_file], include_default=False, design_review=passed_dr))
 
         # Test-design, build, self-verification, pre-commit
@@ -703,7 +914,7 @@ class DesignReviewGateTests(unittest.TestCase):
         )
         finish_cli('pr-review', make_receipt('pr-review', review=pr_rev))
 
-        # Pre-merge readiness must verify BOTH pr-reviewer AND design-reviewer accounts!
+        # Pre-merge readiness must verify BOTH pr-reviewer AND design-reviewer accounts & providers!
         authority = json.loads((Path(s.__file__).parent.parent / 'assets/pre-merge-authority.json').read_text())
         authority.update(
             task_id='task', repository='fixture/repo', source='Test fixture authority',
@@ -721,11 +932,18 @@ class DesignReviewGateTests(unittest.TestCase):
             evidence=[self.ref('obs.txt', b'obs', 'observation')],
         )
         self.ref('ready.json', gate, 'merge-ready')
-        # Missing design-reviewer in authority accounts must FAIL!
-        self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(self.root / 'ready.json'), success=False)
+        err = self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(self.root / 'ready.json'), success=False)
+        self.assertIn('Execution account/provider outside authority', err['error'])
 
-        # Adding design-reviewer to authority accounts PASSES pre-merge & completion!
-        authority['accounts'].append(dict(id='design-reviewer', provider='anthropic'))
+        # Account with wrong provider also fails (CODEX-120-4)
+        authority['accounts'].append(dict(id='design-reviewer', provider='openai'))
+        gate['authority'] = self.ref('authority.json', authority, 'pre-merge-authority')
+        self.ref('ready.json', gate, 'merge-ready')
+        err2 = self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(self.root / 'ready.json'), success=False)
+        self.assertIn('Execution account/provider outside authority', err2['error'])
+
+        # Adding matching design-reviewer provider PASSES pre-merge & completion!
+        authority['accounts'][-1] = dict(id='design-reviewer', provider='anthropic')
         gate['authority'] = self.ref('authority.json', authority, 'pre-merge-authority')
         gate_ref = self.ref('ready.json', gate, 'merge-ready')
         self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(self.root / 'ready.json'))

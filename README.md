@@ -84,7 +84,7 @@ SDLC [shares matching required and additional reviewers](skills/sdlc/references/
 through one assignment and result; distinct reviewers remain independent. Each
 selected reviewer uses [code-review-and-quality](skills/code-review-and-quality/SKILL.md)
 inside that context; the method also works standalone. Non-trivial PR designs and plans
-also pass an independent cross-provider [design review gate](docs/decisions/design-review-gate.md)
+also pass an independent AI [design review gate](docs/decisions/design-review-gate.md)
 before implementation starts. Before dispatch, SDLC
 [prepares each reviewer's execution](docs/decisions/reviewer-execution.md) so it can run
 the checks the review needs without coordinator approvals, then checks the reviewer's

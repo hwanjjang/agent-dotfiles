@@ -65,7 +65,7 @@ revisions, unresolved decisions and readiness under the existing receipt contrac
 
 ## Design: reports/sdlc/TASK/design/
 
-- Selected design and rationale; record architect/arena use or a justified exclusion under [skill routing](../references/skill-routing.md).
+- Selected design and rationale; record architect/arena use or a justified exclusion under [skill routing](../references/skill-routing.md). If using `arena` to satisfy downstream `arena-judge` reuse, also retain the `kind: "arena-judge"` JSON deliverable (`record_id`, `provider`, `model`, `context_id`, `judge_skipped: false`, `verdict: "PASS"`, `arena_candidates`, `arena_synthesis_verified: true`, and `reviewed_inputs`).
 - Diagram type and decision it supports; source JSON and delivered HTML identities.
 - Mapping from diagram elements to spec requirements and actual code evidence.
 - Resolved Archify contract/version and commands used.
@@ -86,19 +86,22 @@ revisions, unresolved decisions and readiness under the existing receipt contrac
   ignored output paths, selected evidence and CI retention/retrieval plan.
 - Shared read-only checker path, staged/outgoing/CI commands and range selection;
   missing wiring and whether implementation is in scope.
-- Remaining decisions, risks and stage gate (including [design-review.json](design-review.json) `design_review` receipt for PR routes).
+- Remaining decisions, risks and stage gate (including the `design_review` receipt and structured `design-review.json` deliverable unless skipped with all 5 non-trivial triggers `false` under [state-contract.md](../references/state-contract.md#design-and-plan-review-gate-2026-12-09)).
 
-## Design review: reports/sdlc/TASK/design-review.md
+## Design review: reports/sdlc/TASK/design-review.json
 
-Required as `kind: "design-review"` in `plan` outputs when `design_review.status` is `reviewed` or `arena-judge`:
+Required as structured JSON (`kind: "design-review"`) in `plan` outputs when `design_review.status` is `reviewed` or `arena-judge` (based on [design-review.json](design-review.json), optionally accompanied by prose notes):
 
-- Fresh-context reviewer/judge identity, actual provider/model/effort, 3-slot fallback observations, and optional isolation record (based on [design-review.json](design-review.json)).
-- Exact `reviewed_inputs` manifest with repository paths and SHA-256 digests covering current `spec`, applicable `design`, `plan` and `user-scenarios` (plus relevant contradicting code/caller evidence).
-- Assessment against pre-build lenses (unstated assumptions, boundaries/ownership, failure/concurrency/security invariants, spec-to-plan DAG/migration/rollback, testability/proportionality) with likelihood-filtered Required (`DR-*`) / Recommended findings:
+- Fresh-context reviewer/judge identity, actual provider/model/effort, 3-slot fallback observations (slot 1 or 2 cross-provider required for `arena-judge`), and optional isolation record matching `plan`'s `design_review` receipt (`status`, `record_id`, `candidate`, `verdict`, `provider`, `model`, `context_id`, `reviewed_inputs`, `findings`; plus `arena_candidates`, `arena_synthesis_verified: true` for `arena-judge`).
+- Exact `reviewed_inputs` manifest with repository paths and SHA-256 digests:
+  - For `reviewed`: covers current `spec` (if applicable), `design` (if applicable), `plan`, and `user-scenarios` deliverables.
+  - For `arena-judge`: covers current `spec` (if applicable) and non-`arena-judge` `design` outputs matching `design`'s persisted `arena-judge.json`, while `design_review` also records `plan_within_arena_scope: true`, `plan_scope_assessor`, and `plan_scope_evidence`.
+  - Any extra contradicting code, caller or test evidence included in `reviewed_inputs` must be a frozen snapshot stored under `reports/sdlc/TASK/` (never a live mutable source file).
+- Assessment against pre-build lenses (unstated assumptions, boundaries/ownership, failure/concurrency/security invariants, spec-to-plan DAG/migration/rollback, testability/proportionality) with likelihood-filtered Required (`DR-*`) / Recommended findings (`findings` also preserved in `design-review.json`):
 
 `ID | Required/Recommended | Severity | Category | Location | Finding | Evidence | Impact | Reproduction/Verification | Related requirement/policy | Confidence | Author response/selection | Reviewer resolution`
 
-- Verdict (`PASS`, `CHANGES_REQUIRED`, or `NEEDS_HUMAN`) and confirmation that `author_changes_remaining` is empty; escalate unresolved findings to `NEEDS_HUMAN` after two corrective rounds.
+- Verdict (`PASS`, `CHANGES_REQUIRED`, or `NEEDS_HUMAN`) and confirmation that `author_changes_remaining` is empty; escalate unresolved findings to `NEEDS_HUMAN` after the initial review plus two corrective rounds (three total review passes).
 
 ## Test design: reports/sdlc/TASK/test-plan.md
 

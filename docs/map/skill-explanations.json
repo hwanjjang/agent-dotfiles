@@ -209,10 +209,10 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "563d5cb223ae24b1b94d39f43a13781fb14455a871a77333d27528842d6585cb",
+      "local_skill_sha256": "ca22c6ae10f86379f12aae023a3934969e75c84e9121f4a3fb305dcd7fdbb9e5",
       "supporting_sources": {
-        "skills/sdlc/references/skill-routing.md": "7a5e8a7560308e337877779df1d061c2dac874642bd33e99d5a013845a53f143",
-        "skills/sdlc/references/verification.md": "c4cf425637d5aa4d8e0356f286b573b96a64618e3db1e06279f47d8db0e70aa3",
+        "skills/sdlc/references/skill-routing.md": "80e721ff86fde324e22c495afc2a717696d6a050629fbb7f33ee6223400ad1a1",
+        "skills/sdlc/references/verification.md": "452d095b54177d0f1ebfcfb94e79cc8c28b8cb9bc1da9c18aac260037420632c",
         "skills/sdlc/references/optional-reviewers.md": "378834096b8976ba510750fe698b9793b9616a43fee2c012ada4436efed989b2",
         "skills/sdlc/references/host-adapters.md": "5e496a3086b6a16f64a8c8c8ff741386b548446fce5b4affad4cf5a22c761548",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",

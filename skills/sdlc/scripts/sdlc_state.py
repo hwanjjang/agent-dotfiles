@@ -503,28 +503,114 @@ def validate_review_handoff(state, review, stage='pr-review', field='review'):
                 require(nonempty(current[fid].get('reviewer_resolution')), f'Unexplained downgrade of {fid}')
 
 
+def _validate_design_review_skip(state, design_review):
+    require(not state['stages']['design']['applicable'], 'Cannot skip design review when design stage applies')
+    for attempt in state['stages']['plan']['history']:
+        prior = (attempt.get('receipt') or {}).get('design_review')
+        if isinstance(prior, dict):
+            require(not prior.get('findings'), 'Cannot skip design review after earlier review findings')
+            require(prior.get('verdict') in (None, '', 'PASS'),
+                    'Cannot skip design review after an earlier non-PASS design review verdict')
+    require(nonempty(design_review.get('skip_reason')), 'Skipped design review requires skip_reason')
+    checked = design_review.get('skip_criteria_checked')
+    require(isinstance(checked, dict) and set(checked) == set(DESIGN_REVIEW_SKIP_CRITERIA)
+            and all(checked[k] is False for k in DESIGN_REVIEW_SKIP_CRITERIA),
+            'Skipped design review must confirm all non-trivial triggers are false')
+    require(not design_review.get('findings') and design_review.get('verdict') in (None, ''),
+            'Skipped design review cannot record findings or verdict')
+
+
+def _check_reviewed_inputs(root, items, expected_keys, allowed_keys, snapshot_dir, missing_msg, dup_msg, cover_msg):
+    require(isinstance(items, list) and items, missing_msg)
+    paths = [check_ref(root, ref) for ref in items]
+    keys = {reference_key(r) for r in items}
+    require(len(keys) == len(items), dup_msg)
+    require(expected_keys <= keys, cover_msg)
+    for ref, path in zip(items, paths):
+        if reference_key(ref) not in allowed_keys:
+            require(path.is_relative_to(snapshot_dir),
+                    'Extra reviewed_inputs must be upstream stage deliverables or frozen snapshots under reports/sdlc/<task>/')
+    return keys
+
+
+def _validate_arena_judge_record(root, design_outputs, design_review, expected_keys, allowed_keys, snapshot_dir):
+    arena_refs = [ref for ref in design_outputs if ref['kind'] == 'arena-judge']
+    require(len(arena_refs) == 1,
+            'Arena judge design review requires one arena-judge deliverable from the design stage')
+    arena_doc = read_json(check_ref(root, arena_refs[0]))
+    require(isinstance(arena_doc, dict), 'Invalid design stage arena-judge record')
+    require(arena_doc.get('judge_skipped', False) is False,
+            'Design stage arena-judge record indicates judge was skipped')
+    require(arena_doc.get('verdict') == 'PASS', 'Design stage arena-judge record is not PASS')
+    require(arena_doc.get('record_id') == design_review['record_id'],
+            'Design stage arena-judge record_id differs')
+    require(nonempty(arena_doc.get('provider'))
+            and provider_identity(arena_doc['provider']) == provider_identity(design_review['provider'])
+            and arena_doc.get('model') == design_review['model']
+            and arena_doc.get('context_id') == design_review['context_id'],
+            'Design stage arena-judge identity differs')
+    require(arena_doc.get('arena_candidates') == design_review['arena_candidates'],
+            'Design stage arena-judge candidates differ')
+    require(arena_doc.get('arena_synthesis_verified') is True,
+            'Design stage arena-judge synthesis not verified')
+    _check_reviewed_inputs(
+        root,
+        arena_doc.get('reviewed_inputs'),
+        expected_keys,
+        allowed_keys,
+        snapshot_dir,
+        'Design stage arena-judge requires reviewed_inputs',
+        'Duplicate design stage arena-judge reviewed_inputs',
+        'Design stage arena-judge must cover current spec and design artifacts',
+    )
+
+
+def _validate_design_review_artifact(root, dr_ref, status, design_review, reviewed_inputs, reviewed_keys):
+    dr_doc = read_json(check_ref(root, dr_ref))
+    require(isinstance(dr_doc, dict), 'Invalid design-review deliverable')
+    require(dr_doc.get('status') == status, 'Design review deliverable status disagrees with receipt')
+    require(dr_doc.get('record_id') == design_review['record_id'],
+            'Design review deliverable record_id disagrees with receipt')
+    require(dr_doc.get('candidate') == design_review['candidate'],
+            'Design review deliverable candidate disagrees with receipt')
+    require(dr_doc.get('verdict') == design_review['verdict'],
+            'Design review deliverable verdict disagrees with receipt')
+    require(nonempty(dr_doc.get('provider'))
+            and provider_identity(dr_doc['provider']) == provider_identity(design_review['provider']),
+            'Design review deliverable provider disagrees with receipt')
+    require(dr_doc.get('model') == design_review['model'],
+            'Design review deliverable model disagrees with receipt')
+    require(dr_doc.get('context_id') == design_review['context_id'],
+            'Design review deliverable context_id disagrees with receipt')
+    doc_inputs = dr_doc.get('reviewed_inputs')
+    require(isinstance(doc_inputs, list) and all(isinstance(r, dict) for r in doc_inputs)
+            and len(doc_inputs) == len(reviewed_inputs)
+            and {reference_key(r) for r in doc_inputs} == reviewed_keys,
+            'Design review deliverable disagrees with receipt reviewed_inputs')
+    require(dr_doc.get('findings') == design_review.get('findings'),
+            'Design review deliverable findings disagree with receipt')
+    if status == 'arena-judge':
+        require(dr_doc.get('arena_candidates') == design_review['arena_candidates']
+                and dr_doc.get('arena_synthesis_verified') is True,
+                'Design review deliverable disagrees with arena-judge receipt')
+
+
 def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT_DEFAULT, effort_authority=None):
     design_review = receipt.get('design_review')
     require(isinstance(design_review, dict), 'Plan requires design_review gate receipt')
     status = design_review.get('status')
     require(status in ('reviewed', 'arena-judge', 'skipped'), 'Unknown design review status')
     if status == 'skipped':
-        require(not state['stages']['design']['applicable'], 'Cannot skip design review when design stage applies')
-        for attempt in state['stages']['plan']['history']:
-            prior = (attempt.get('receipt') or {}).get('design_review')
-            if isinstance(prior, dict):
-                require(not prior.get('findings') and prior.get('verdict') != 'CHANGES_REQUIRED',
-                        'Cannot skip design review after earlier review findings or CHANGES_REQUIRED')
-        require(nonempty(design_review.get('skip_reason')), 'Skipped design review requires skip_reason')
-        checked = design_review.get('skip_criteria_checked')
-        require(isinstance(checked, dict) and set(checked) == set(DESIGN_REVIEW_SKIP_CRITERIA)
-                and all(checked[k] is False for k in DESIGN_REVIEW_SKIP_CRITERIA),
-                'Skipped design review must confirm all non-trivial triggers are false')
-        require(not design_review.get('findings') and design_review.get('verdict') in (None, ''),
-                'Skipped design review cannot record findings or verdict')
+        _validate_design_review_skip(state, design_review)
         return
     validate_reviewer_configuration(design_review, revised=True, expected_effort=expected_effort,
                                     effort_authority=effort_authority)
+    if status == 'arena-judge':
+        require(state['stages']['design']['applicable'],
+                'Arena judge design review requires an applicable design stage')
+        require(design_review.get('reviewer_slot') in (1, 2)
+                and provider_identity(design_review['provider']) != provider_identity(design_review['author_provider']),
+                'Arena judge must be from a different provider than the design lead')
     require(design_review.get('fresh_context_verified') is True, 'Design review requires verified fresh context')
     require(nonempty(design_review.get('record_id')), 'Missing design review record_id')
     if 'record_url' in design_review and design_review['record_url'] is not None:
@@ -532,32 +618,45 @@ def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT
     require(design_review.get('candidate') == receipt['candidate'] and design_review.get('verdict') == 'PASS',
             'Design review not current PASS')
     refs = receipt['outputs']
-    require(len([ref for ref in refs if ref['kind'] == 'design-review']) == 1,
-            'Design review requires one design-review deliverable')
-    reviewed_inputs = design_review.get('reviewed_inputs')
-    require(isinstance(reviewed_inputs, list) and reviewed_inputs, 'Design review requires reviewed_inputs')
-    for ref in reviewed_inputs:
-        check_ref(root, ref)
-    reviewed_keys = {reference_key(r) for r in reviewed_inputs}
-    require(len(reviewed_keys) == len(reviewed_inputs), 'Duplicate reviewed input references')
+    dr_outputs = [ref for ref in refs if ref['kind'] == 'design-review']
+    require(len(dr_outputs) == 1, 'Design review requires one design-review deliverable')
     expected_reviewed = []
-    for upstream in ('spec', 'design'):
-        if state['stages'][upstream]['applicable']:
-            expected_reviewed.extend(state['stages'][upstream]['history'][-1]['receipt']['outputs'])
+    if state['stages']['spec']['applicable']:
+        expected_reviewed.extend(state['stages']['spec']['history'][-1]['receipt']['outputs'])
+    design_outputs = (state['stages']['design']['history'][-1]['receipt']['outputs']
+                      if state['stages']['design']['applicable'] else [])
     if status == 'reviewed':
+        expected_reviewed.extend(design_outputs)
         expected_reviewed.extend(ref for ref in refs if ref['kind'] in ('plan', 'user-scenarios'))
     else:
-        require(state['stages']['design']['applicable'], 'Arena judge design review requires an applicable design stage')
+        expected_reviewed.extend(ref for ref in design_outputs if ref['kind'] != 'arena-judge')
         candidates = design_review.get('arena_candidates')
         require(isinstance(candidates, list) and len(candidates) >= 2 and all(nonempty(c) for c in candidates)
                 and len(set(candidates)) == len(candidates),
                 'Arena judge requires at least two distinct candidates')
         require(design_review.get('arena_synthesis_verified') is True, 'Arena judge requires verified synthesis')
-        require(design_review.get('plan_within_arena_scope') is True,
-                'Arena judge reuse requires plan to stay within judged design scope')
-    require({reference_key(r) for r in expected_reviewed} <= reviewed_keys,
-            'Design review must cover current spec, design and plan artifacts')
+        require(design_review.get('plan_within_arena_scope') is True
+                and nonempty(design_review.get('plan_scope_assessor'))
+                and nonempty(design_review.get('plan_scope_evidence')),
+                'Arena judge reuse requires plan_within_arena_scope with assessor and evidence')
+    expected_keys = {reference_key(r) for r in expected_reviewed}
+    allowed_keys = expected_keys | {reference_key(r) for r in required_inputs(state, 'plan')}
+    snapshot_dir = located(root, f"reports/sdlc/{state['task_id']}")
+    reviewed_inputs = design_review.get('reviewed_inputs')
+    reviewed_keys = _check_reviewed_inputs(
+        root,
+        reviewed_inputs,
+        expected_keys,
+        allowed_keys,
+        snapshot_dir,
+        'Design review requires reviewed_inputs',
+        'Duplicate reviewed input references',
+        'Design review must cover current spec, design and plan artifacts',
+    )
+    if status == 'arena-judge':
+        _validate_arena_judge_record(root, design_outputs, design_review, expected_keys, allowed_keys, snapshot_dir)
     validate_review_findings(design_review, revised=True)
+    _validate_design_review_artifact(root, dr_outputs[0], status, design_review, reviewed_inputs, reviewed_keys)
     validate_review_handoff(state, design_review, stage='plan', field='design_review')
 
 
