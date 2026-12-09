@@ -1,3 +1,4 @@
+// Modified by agent-dotfiles (2026-12-09): removed 1 trailing blank line at EOF for repository git diff --check; no other changes.
 import { rectsOverlap } from '../shared/geometry.mjs';
 import { horizontalLabelClearance } from './routing.mjs';
 

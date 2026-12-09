@@ -175,11 +175,12 @@ SDLC behavioral evaluation was performed by this import.
 ## Archify update — 2026-10-21
 
 AK selected the update from the 3.0.1 baseline (`d5a1333`) to the published v3.2.0
-release (`208acba8d412335185b2056fedf54b3405df43fb`, tree `39069dd`). The skill's
-[provenance.json](../../skills/archify/provenance.json) owns the exact identity,
-packaging changes and validation; the [tool registry](../../tools/registry.json) and
-the catalog entry carry the same pin, and `tests/test_archify_vendored.py` checks that
-they agree.
+release (`208acba8d412335185b2056fedf54b3405df43fb`, tree `39069dd`). Superseded by
+the 2026-12-09 v3.3.5 update below; at that baseline,
+[provenance.json](https://github.com/hwanjjang/agent-dotfiles/blob/f63d7afabcb1d2805954577f1e955645c60526a3/skills/archify/provenance.json)
+owned the exact identity, packaging changes and validation, and the
+[tool registry](https://github.com/hwanjjang/agent-dotfiles/blob/f63d7afabcb1d2805954577f1e955645c60526a3/tools/registry.json)
+and catalog entry carried the same pin, checked by `tests/test_archify_vendored.py`.
 
 - **Included changes.** Ten diagram types (ERD, class, tree, timeline and waterfall
   join the original five), reader-controlled Live/Still motion built into every diagram
@@ -224,26 +225,37 @@ packaging notes and validation; the [tool registry](../../tools/registry.json) a
 the catalog entry carry the same pin, and `tests/test_archify_vendored.py` checks that
 they agree.
 
-- **Included changes.** Moves the bundled package to Apache-2.0 while preserving
+- **Included changes.** Moves the root skill/package to Apache-2.0 while preserving
   `NOTICE`, `LICENSE-MIT` and updated `THIRD_PARTY_NOTICES.md`. Adds local repository
-  Code Analysis (`ts`, `py`, `java`, `go`, `rust`, `c`, `cpp`, embedding `three.js` r128
-  MIT for Atlas 3D, OASIS SARIF 2.1.0 schema and CodeQL-adapted line-context
-  fingerprinting MIT), guided stories/video (`parse5` 7.3.0 MIT and `entities` 6.0.1
-  BSD-2-Clause at build time), explicit PR review authoring (`pr validate`/`build`/`attach`),
-  brand marks and architecture delta comparison, and moves the update manifest URL to
+  Code Analysis (`modules/code-analysis`, separately MIT-licensed by `theshyfan`,
+  supporting `ts`, `py`, `java`, `go`, `rust`, `c`, `cpp`), which bundles `typescript@5.9.3`
+  (Apache-2.0), Pyright `1.1.414` parser portions (MIT), `vendor/deps.cjs`
+  (`@chevrotain/*@11.0.3`, `chevrotain@11.0.3`, `java-parser@3.0.1` Apache-2.0;
+  `ajv@8.20.0`, `ajv-draft-04@1.0.0`, `ajv-formats@3.0.1`, `@xmldom/xmldom@0.9.12`,
+  `chevrotain-allstar@0.3.1`, `fast-deep-equal@3.1.3`, `json-schema-traverse@1.0.0`,
+  `lodash@4.17.21`, `lodash-es@4.17.21` MIT; `fast-uri@3.1.9` BSD-3-Clause; full texts
+  in `modules/code-analysis/vendor/LICENSES.txt`), `three.js` r128 (MIT) for Atlas 3D,
+  OASIS SARIF 2.1.0 schema and CodeQL-adapted line-context fingerprinting (MIT). Also adds
+  guided stories/video (`parse5` 7.3.0 MIT and `entities` 6.0.1 BSD-2-Clause at build time),
+  explicit PR review authoring (`pr validate`/`build`/`attach`), brand marks and
+  architecture delta comparison, and moves the update manifest URL to
   `https://archify.si/skill-updates/archify/stable.json`. The official `archify.zip`
   release asset (`9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277`,
   511 files) omits repository-only `modules/code-analysis/test/` (155 files),
   `modules/code-analysis/scripts/` (2 files), `package-lock.json` and two generator
   scripts compared with the 671-file upstream `archify/` git tree, and strips `scripts`
   and `devDependencies` from `package.json`.
-- **Local changes.** None to upstream instructions or runtime behavior. Trailing
-  whitespace or a trailing blank line at EOF was normalized in 4 text files
-  (`assets/template.html`, `modules/code-analysis/vendor/deps.cjs`,
-  `modules/code-analysis/vendor/typescript.cjs` and
-  `renderers/architecture/structured-subtree-candidates.mjs`) for repository
-  `git diff --check` checks; `provenance.json` records those edits and every vendored
-  file's SHA-256 digest.
+- **Local changes.** None to upstream instructions or diagram/parser logic. Trailing
+  whitespace or a trailing blank line at EOF was normalized in 4 text files for
+  repository `git diff --check` checks, and each modified file carries an Apache-2.0
+  §4(b) modification notice inside the file: `assets/template.html` (15 blank lines;
+  comment inside `<head>`), `modules/code-analysis/vendor/deps.cjs` (3 Chevrotain
+  error-message template lines and 1 JSDoc blank line, trimming trailing spaces from
+  those error strings without altering parser logic; comment on line 2),
+  `modules/code-analysis/vendor/typescript.cjs` (2 license-header blank lines; comment on
+  line 2) and `renderers/architecture/structured-subtree-candidates.mjs` (1 trailing EOF
+  blank line; comment on line 1). `provenance.json` records these edits and every
+  vendored file's SHA-256 digest.
 - **Behavior to know.** Viewer diagrams start in `Still` when the reader has no saved
   preference. `finalize` and `deliver` make a bounded (1 s, cached 24 h) update check
   and may embed a dismissible offline in-page `updateNotice` from cached state unless
@@ -252,23 +264,28 @@ they agree.
   remain untrusted data and no update is installed automatically. Explainer mode defaults
   to `offer` and only edits a global rules file when the user explicitly requests a mode
   change.
-- **Community evidence.** Provisional with respect to community validation. Secondary
-  summaries and aggregator posts praise typed JSON-IR rendering and PR architecture diffs
-  while warning about context/token cost on large repositories and Node/browser friction;
-  independent firsthand reports specific to `v3.3.5` were not verified in primary
-  threads, and the earlier 2026-09-30 critique (`braindetox.kr`) remains relevant that
-  automated gates check form rather than semantic truth. Upstream open issues inspected on
-  2026-12-09 include `#1668` (Chrome <=146 explainer `browser-check` `parentFrameId`),
-  `#1591` (Antigravity description length), `#1573` (clipped PR Story SVG captions),
-  `#1554` (SVG stage-heading contrast) and `#1553` (large TS monorepo Code Analysis OOM).
+- **Community evidence.** Provisional with respect to community validation. Verified
+  independent firsthand community reports specific to `v3.3.5` (published 2026-12-06)
+  were unavailable as of 2026-12-09 (web searches returned unverified secondary summaries
+  and aggregator pages, which are not counted as firsthand experience). Traceable sources
+  reviewed:
+  - [BrainDetox](https://braindetox.kr/en/posts/archify_code_to_system_diagram_agent_skill_2026.html) (2026-09-30, analyzing v3.0.1 docs rather than `v3.3.5` runtime): notes that automated gates validate schema and structure rather than factual truth.
+  - Upstream open issues inspected on 2026-12-09:
+    [#1668](https://github.com/tt-a1i/archify/issues/1668) (2026-12-08, Chrome <=146 explainer `browser-check` `parentFrameId`),
+    [#1591](https://github.com/tt-a1i/archify/issues/1591) (2026-12-05/06, Antigravity description length),
+    [#1573](https://github.com/tt-a1i/archify/issues/1573) (2026-12-04, clipped PR Story SVG captions),
+    [#1554](https://github.com/tt-a1i/archify/issues/1554) (2026-12-01/07, SVG stage-heading contrast) and
+    [#1553](https://github.com/tt-a1i/archify/issues/1553) (2026-12-01/08, large TS monorepo Code Analysis OOM).
 - **Checks.** On macOS with Node.js v24.19.0, `archify.zip` matched its official SHA-256
   and all 511 release files matched upstream tag `v3.3.5` (`9045d28304f325409b5170198633bb653fc203b9`)
   except the release `package.json` packaging diff and the 4 whitespace-normalized files.
   `ARCHIFY_UPDATE_CHECK_DISABLED=1 node skills/archify/bin/archify.mjs doctor` passed,
   `tests/test_archify_vendored.py` validated all 11 bundled diagram/explainer types,
-  `node --check` passed on the 3 normalized JS files and `git diff --check` passed. Not
-  exercised: Linux, Windows, `browser-check`, Code Analysis, Story/PR commands,
-  model-driven authoring and perceptual review of generated pages.
+  `node --check` passed on the 3 normalized JS files, runtime loading of `deps.cjs` and
+  `typescript.cjs` succeeded, `archify.mjs demo` rendered HTML cleanly with the template
+  notice comment and `git diff --check` passed. Not exercised: Linux, Windows,
+  `browser-check`, Code Analysis, Story/PR commands, model-driven authoring and
+  perceptual review of generated pages.
 - **Rollback.** Restore `skills/archify` and the pins from repository commit
   `f63d7afabcb1d2805954577f1e955645c60526a3`, whose provenance record names upstream
   v3.2.0 (`208acba8d412335185b2056fedf54b3405df43fb`).

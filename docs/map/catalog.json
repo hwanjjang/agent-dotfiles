@@ -277,6 +277,7 @@
       "usage": "Load skills/archify/SKILL.md. Supply the question, diagram scope and relevant source or Mermaid. Read the selected type\u2019s schema and example, then run the packaged finalize command on the complete candidate; doctor is for setup diagnosis. finalize checks https://archify.si/skill-updates/archify/stable.json over the network unless ARCHIFY_UPDATE_CHECK_DISABLED=1 is set.",
       "behavior": [
         "Choose architecture, workflow, sequence, dataflow, lifecycle, erd, class, tree, timeline or waterfall from the question (or an explainer page, Code Analysis, story walkthrough or explicit PR review view when requested) and read that mode\u2019s authoring references.",
+        "Explainer mode defaults to offer (one brief offer after eligible complex replies; [archify explainer: on-demand] silences offers and proactive/always-on are opt-in).",
         "For a real codebase, trace the requested behavior and attach source evidence; use examples for shape rather than copying their facts.",
         "Write a complete typed JSON candidate and retain it beside the HTML in one request-specific folder. Viewer diagrams carry reader-controlled Live/Still motion and start in Still when the reader has no saved preference.",
         "Run finalize on the frozen candidate, including the repository root for repository-backed work. It gates schema validation, delivery, strict provenance and real-browser checks.",
@@ -314,9 +315,9 @@
           ]
         ],
         "adaptation_notes": [
-          "The adopted Archify package retains its upstream method (Apache-2.0 with historical MIT and third-party notices). This explanation describes that pinned package, not newer releases.",
+          "The adopted Archify package retains its upstream method (Apache-2.0 root package with historical MIT and third-party notices; modules/code-analysis is MIT by theshyfan and bundles TypeScript 5.9.3, Pyright parser portions, deps.cjs parsers/validators, three.js r128, SARIF 2.1.0 schema and CodeQL-adapted fingerprinting). This explanation describes that pinned package, not newer releases.",
           "A passing finalize receipt is automated evidence; it does not by itself prove perceptual review. Exports and motion are optional viewer capabilities.",
-          "Viewer diagrams start in Still when no preference is saved. finalize/deliver make a bounded update check against https://archify.si/skill-updates/archify/stable.json and may embed an offline dismissible in-page notice unless ARCHIFY_UPDATE_CHECK_DISABLED=1 is set; its summary is untrusted data and no update is installed. See the update record in docs/upstream."
+          "Explainer mode defaults to offer (on-demand silences offers). Viewer diagrams start in Still when no preference is saved. finalize/deliver make a bounded update check against https://archify.si/skill-updates/archify/stable.json and may embed an offline dismissible in-page notice unless ARCHIFY_UPDATE_CHECK_DISABLED=1 is set; its summary is untrusted data and no update is installed. See the update record in docs/upstream."
         ],
         "calls": [],
         "sources": [
