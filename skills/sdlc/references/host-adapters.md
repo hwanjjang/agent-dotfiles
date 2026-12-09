@@ -14,7 +14,7 @@ If explicitly required file/tool boundaries cannot be represented, report the ga
 
 ## Required PR reviewer selection
 
-The required pre-build [design and plan review gate](verification.md#pre-build-design-and-plan-review-gate) reuses the exact same cross-provider eligibility, 3-slot fallback chain, latest-GA model verification, authorized effort, optional isolation and execution readiness rules defined here for required PR reviewers.
+The required pre-build [design and plan review gate](verification.md#pre-build-design-and-plan-review-gate) reuses the exact same cross-provider eligibility, latest-GA model verification, authorized effort, optional isolation and execution readiness rules defined here for required PR reviewers: `reviewed` uses the full 3-slot fallback chain, while `arena-judge` requires a different-provider judge in slot 1 or 2 (no slot-3 same-provider fallback).
 
 The additional Grok/Gemini list has its own [optional-review contract](optional-reviewers.md),
 including shared-assignment selection, model/effort defaults and non-blocking skip behavior. The selection

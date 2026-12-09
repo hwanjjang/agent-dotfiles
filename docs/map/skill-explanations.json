@@ -212,9 +212,9 @@
       "local_skill_sha256": "ca22c6ae10f86379f12aae023a3934969e75c84e9121f4a3fb305dcd7fdbb9e5",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "80e721ff86fde324e22c495afc2a717696d6a050629fbb7f33ee6223400ad1a1",
-        "skills/sdlc/references/verification.md": "452d095b54177d0f1ebfcfb94e79cc8c28b8cb9bc1da9c18aac260037420632c",
+        "skills/sdlc/references/verification.md": "479cabe8794708657743db9d62ccdf4009689e11c148a52816df9b9ae9f2e1a8",
         "skills/sdlc/references/optional-reviewers.md": "378834096b8976ba510750fe698b9793b9616a43fee2c012ada4436efed989b2",
-        "skills/sdlc/references/host-adapters.md": "5e496a3086b6a16f64a8c8c8ff741386b548446fce5b4affad4cf5a22c761548",
+        "skills/sdlc/references/host-adapters.md": "4115877fa797d06fa9a8da1e6f128b2a53ed8180cd44632e3bd7dc9b4879f0fe",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "96caa5a18310ebee919a57653d9aaf56f7568da6b056f21275a99df36bce2961"
       }

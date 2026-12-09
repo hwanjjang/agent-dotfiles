@@ -9,6 +9,8 @@ import unittest
 
 import sdlc_state as s
 
+OMIT = object()
+
 SKIP_CRITERIA = (
     'architecture_or_boundary_change',
     'public_interface_or_schema_change',
@@ -145,6 +147,7 @@ class DesignReviewGateTests(unittest.TestCase):
                             if state['stages']['spec']['applicable'] else [])
             judge_doc = dict(
                 record_id='arena-judge-1',
+                author_provider='openai',
                 provider='anthropic',
                 model='fixture-model',
                 context_id='design-review-context',
@@ -155,7 +158,11 @@ class DesignReviewGateTests(unittest.TestCase):
                 reviewed_inputs=[*spec_outputs, *outputs],
             )
             if judge_overrides:
-                judge_doc.update(judge_overrides)
+                for key, val in judge_overrides.items():
+                    if val is OMIT:
+                        judge_doc.pop(key, None)
+                    else:
+                        judge_doc[key] = val
             outputs.append(self.ref(f'arena-judge{suffix}.json', judge_doc, 'arena-judge'))
         return outputs
 
@@ -404,13 +411,17 @@ class DesignReviewGateTests(unittest.TestCase):
             with self.subTest(case=idx, keys=list(patch_fields)), self.assertRaisesRegex(s.GateError, pattern):
                 s.finish(self.root, 'task', 'plan', bad_rec)
 
-        # Mismatched structured design-review deliverable checks (CODEX-120-2)
+        # Mismatched structured design-review deliverable checks (CODEX-120-2, CLAUDE-120-9)
         stale_plan_ref = self.ref('plan-stale.md', b'# Older plan\n', 'plan')
         other_reviewed = [*reviewed_inputs[:-2], stale_plan_ref, reviewed_inputs[-1]]
         mismatch_cases = [
+            (dict(status='arena-judge'), 'status disagrees'),
+            (dict(candidate='other-candidate'), 'candidate disagrees'),
             (dict(record_id='other-id'), 'record_id disagrees'),
             (dict(verdict='CHANGES_REQUIRED'), 'verdict disagrees'),
+            (dict(author_provider='codex'), 'author_provider disagrees'),
             (dict(provider='google'), 'provider disagrees'),
+            (dict(provider='claude'), 'provider disagrees'),
             (dict(model='other-model'), 'model disagrees'),
             (dict(context_id='other-context'), 'context_id disagrees'),
             (dict(reviewed_inputs=other_reviewed), 'disagrees with receipt reviewed_inputs'),
@@ -454,12 +465,39 @@ class DesignReviewGateTests(unittest.TestCase):
         with self.assertRaisesRegex(s.GateError, 'Extra reviewed_inputs must be upstream stage deliverables or frozen snapshots'):
             s.finish(self.root, 'task', 'plan', bad_rec)
 
-        # Frozen evidence snapshot under reports/sdlc/task/ PASSES plan AND remains valid when src/mod.py is edited during build!
+        # Live task state files under reports/sdlc/<task>/ MUST also fail (including symlinks and .state.lock)
+        state_file = s.state_path(self.root, 'task')
+        symlink_ref_path = self.root / 'reports/sdlc/task/evidence/link-state.json'
+        symlink_ref_path.parent.mkdir(parents=True, exist_ok=True)
+        symlink_ref_path.symlink_to(state_file)
+        temp_state_ref = self.ref('reports/sdlc/task/.sdlc-temp.json', b'{}', 'state-temp')
+        live_state_refs = [
+            ('artifacts.json', dict(kind='state', path='reports/sdlc/task/artifacts.json', sha256=s.digest(state_file))),
+            ('.state.lock', dict(kind='state-lock', path='reports/sdlc/task/.state.lock', sha256='0' * 64)),
+            ('.sdlc-temp', temp_state_ref),
+            ('symlink-artifacts.json', dict(kind='state-link', path='reports/sdlc/task/evidence/link-state.json', sha256=s.digest(state_file))),
+        ]
+        for label, bad_ref in live_state_refs:
+            bad_live = copy.deepcopy(base_rec)
+            self.attach_design_review(
+                bad_live,
+                self.reviewed_record([*reviewed_inputs, bad_ref]),
+                name=f'design-review-{label}.json',
+            )
+            with self.subTest(live_ref=label), self.assertRaisesRegex(
+                s.GateError, 'Live task state files cannot be used as reviewed_inputs'
+            ):
+                s.finish(self.root, 'task', 'plan', bad_live)
+        symlink_ref_path.unlink()
+
+        # Frozen evidence snapshot (including a copied state snapshot) under reports/sdlc/task/ PASSES plan
+        # and remains valid when artifacts.json and src/mod.py change downstream!
         snap_ref = self.ref('reports/sdlc/task/evidence/mod-baseline.txt', b'x = 1\n', 'code-evidence')
+        state_snap_ref = self.ref('reports/sdlc/task/evidence/state-snapshot.json', state_file.read_bytes(), 'state-snapshot')
         good_rec = copy.deepcopy(base_rec)
         self.attach_design_review(
             good_rec,
-            self.reviewed_record([*reviewed_inputs, snap_ref]),
+            self.reviewed_record([*reviewed_inputs, snap_ref, state_snap_ref]),
             name='design-review.json',
         )
         s.finish(self.root, 'task', 'plan', good_rec)
@@ -654,6 +692,20 @@ class DesignReviewGateTests(unittest.TestCase):
             with self.subTest(bad_patch=bad_patch), self.assertRaisesRegex(s.GateError, pattern):
                 s.finish(self.root, 'task', 'plan', bad)
 
+        # Mismatched structured design-review deliverable on arena-judge (CODEX-120-2, CLAUDE-120-9)
+        for doc_patch, pattern in (
+            (dict(status='reviewed'), 'status disagrees'),
+            (dict(candidate='other-candidate'), 'candidate disagrees'),
+            (dict(author_provider='codex'), 'author_provider disagrees'),
+            (dict(provider='claude'), 'provider disagrees'),
+            (dict(arena_candidates=['openai/z', 'anthropic/y']), 'disagrees with arena-judge receipt'),
+            (dict(arena_synthesis_verified=False), 'disagrees with arena-judge receipt'),
+        ):
+            bad_doc = copy.deepcopy(rec)
+            self.attach_design_review(bad_doc, base_arena, name='arena-doc-mismatch.json', doc_overrides=doc_patch)
+            with self.subTest(arena_doc_patch=doc_patch), self.assertRaisesRegex(s.GateError, pattern):
+                s.finish(self.root, 'task', 'plan', bad_doc)
+
         # Missing design-review deliverable fails on arena-judge too (CODEX-120-3 consistency)
         no_dr_arena = copy.deepcopy(rec)
         no_dr_arena['design_review'] = base_arena
@@ -665,14 +717,58 @@ class DesignReviewGateTests(unittest.TestCase):
         self.attach_design_review(good_arena, base_arena, name='design-review.json')
         s.finish(self.root, 'task', 'plan', good_arena)
 
-        # Negative design-stage arena-judge scenarios (CODEX-120-1)
-        for case, design_kwargs, pattern in (
-            ('missing-design-arena-judge', dict(include_arena_judge=False),
+        # Valid slot-2 different-provider arena-judge succeeds (CLAUDE-120-9)
+        with tempfile.TemporaryDirectory() as td:
+            orig_root = self.root
+            self.root = Path(td)
+            try:
+                st2 = self.advance_through_design(
+                    skip_design=False,
+                    include_arena_judge=True,
+                    judge_overrides=dict(provider='google', author_provider='openai'),
+                )
+                _, slot2_rec, _ = self.start_plan_with_outputs(include_design_review=False)
+                slot2_arena = self.arena_record(
+                    st2,
+                    **reviewer_fields(slot=2, provider='google', author_provider='openai', account='google-judge'),
+                )
+                self.attach_design_review(slot2_rec, slot2_arena, name='design-review.json')
+                s.finish(self.root, 'task', 'plan', slot2_rec)
+                s.begin(self.root, 'task', 'test-design', 'Slot-2 different-provider arena judge proceeds')
+            finally:
+                self.root = orig_root
+
+        # Negative design-stage arena-judge scenarios (CODEX-120-1, CODEX-120-2)
+        for case, design_kwargs, extra_plan_snapshot, pattern in (
+            ('missing-design-arena-judge', dict(include_arena_judge=False), False,
              'Arena judge design review requires one arena-judge deliverable from the design stage'),
-            ('skipped-judge-in-design', dict(include_arena_judge=True, judge_overrides=dict(judge_skipped=True)),
-             'Design stage arena-judge record indicates judge was skipped'),
-            ('non-pass-judge-in-design', dict(include_arena_judge=True, judge_overrides=dict(verdict='CHANGES_REQUIRED')),
+            ('missing-judge-skipped-key', dict(include_arena_judge=True, judge_overrides={'judge_skipped': OMIT}), False,
+             'Design stage arena-judge record must explicitly record judge_skipped: false'),
+            ('skipped-judge-in-design', dict(include_arena_judge=True, judge_overrides=dict(judge_skipped=True)), False,
+             'Design stage arena-judge record must explicitly record judge_skipped: false'),
+            ('non-pass-judge-in-design', dict(include_arena_judge=True, judge_overrides=dict(verdict='CHANGES_REQUIRED')), False,
              'Design stage arena-judge record is not PASS'),
+            ('same-provider-in-design-arena-judge',
+             dict(include_arena_judge=True, judge_overrides=dict(author_provider='anthropic', provider='anthropic')), False,
+             'Design stage arena-judge record must show a different provider than the design lead'),
+            ('missing-author-provider-in-design-arena-judge',
+             dict(include_arena_judge=True, judge_overrides={'author_provider': OMIT}), False,
+             'Design stage arena-judge record must show a different provider than the design lead'),
+            ('author-provider-mismatch-in-design-arena-judge',
+             dict(include_arena_judge=True, judge_overrides=dict(author_provider='google', provider='anthropic')), False,
+             'Design stage arena-judge identity differs'),
+            ('provider-alias-mismatch-in-design-arena-judge',
+             dict(include_arena_judge=True, judge_overrides=dict(provider='claude')), False,
+             'Design stage arena-judge identity differs'),
+            ('arena-candidates-mismatch-in-design',
+             dict(include_arena_judge=True, judge_overrides=dict(arena_candidates=['openai/other', 'anthropic/cand-b'])), False,
+             'Design stage arena-judge candidates differ'),
+            ('arena-synthesis-false-in-design',
+             dict(include_arena_judge=True, judge_overrides=dict(arena_synthesis_verified=False)), False,
+             'Design stage arena-judge synthesis not verified'),
+            ('reviewed-inputs-mismatch-between-plan-and-design',
+             dict(include_arena_judge=True), True,
+             'Design stage arena-judge reviewed_inputs differ from receipt'),
         ):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as td:
                 orig_root = self.root
@@ -680,7 +776,11 @@ class DesignReviewGateTests(unittest.TestCase):
                 try:
                     st = self.advance_through_design(skip_design=False, **design_kwargs)
                     _, r2, _ = self.start_plan_with_outputs(include_design_review=False)
-                    self.attach_design_review(r2, self.arena_record(st), name='dr.json')
+                    arena_rec = self.arena_record(st)
+                    if extra_plan_snapshot:
+                        snap = self.ref('reports/sdlc/task/evidence/plan-extra.txt', b'extra\n', 'code-evidence')
+                        arena_rec['reviewed_inputs'].append(snap)
+                    self.attach_design_review(r2, arena_rec, name='dr.json')
                     with self.assertRaisesRegex(s.GateError, pattern):
                         s.finish(self.root, 'task', 'plan', r2)
                 finally:
