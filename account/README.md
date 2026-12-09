@@ -290,6 +290,9 @@ the old updater. Every step previews first; applying needs the exact saved plan.
   state, skill or hook trees. Those trees are matched ignoring case and Unicode normalization,
   because a macOS file system treats `.Agents` as `.agents`. Status and doctor report a retargeted
   link as drift, and update and uninstall stop until you reconcile it.
+- **After installation.** Update and uninstall match the exact instruction block recorded for each
+  file. Independently marked instructions alongside it stay intact. When enabling a client adds
+  a new instruction destination, reconcile existing marked owners there before updating.
 - **Old fragments.** `--legacy-receipt` may repeat. Each receipt is JSON with `"version": 1`,
   `"home"` set to this account, and the fields below; other keys are ignored.
   `instructions` maps an instruction entry, or the shared file it links to, to one exact marked

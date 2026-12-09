@@ -98,6 +98,10 @@ def load_receipt(home):
     return data
 
 
+def matches_instruction_block(raw, block):
+    return raw.count(BEGIN) == 1 and raw.count(END) == 1 and raw.count(block) == 1
+
+
 def replace_block(raw, old, new, begin, end):
     if old:
         require(raw.count(old) == 1, 'Managed instruction/config block changed; reconcile first')
@@ -201,7 +205,7 @@ def status(home):
              if observed(safe(home, name)) != value]
     for name, block in receipt.get('instructions', {}).items():
         try:
-            if read(safe(home, name)).decode().count(block) != 1:
+            if not matches_instruction_block(read(safe(home, name)).decode(), block):
                 drift.append(name)
         except ValueError:
             drift.append(name)
@@ -341,16 +345,23 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
         for retired in retiring['instructions'].get(storage, []):
             require(raw.count(retired) == 1, 'Legacy instruction changed; reconcile first')
             raw = raw.replace(retired, '', 1)
-        # Detect an old marked owner instead of layering a second set of instructions silently.
-        owners = sorted(set(re.findall(r'<!--\s*(?!agent-dotfiles:)([\w-]+):begin', raw)))
-        require(not owners, 'Existing managed instructions need --legacy-receipt ownership transfer '
-                            f'({storage}: {", ".join(owners)})')
+        previous_block = old.get('instructions', {}).get(storage, '')
+        if previous_block:
+            require(matches_instruction_block(raw, previous_block),
+                    'Managed instruction/config block changed; reconcile first')
+        else:
+            # A new destination may still belong to a previous installer.
+            owners = sorted(set(re.findall(r'<!--\s*(?!agent-dotfiles:)([\w-]+):begin', raw)))
+            if owners and old:
+                raise ValueError(f'Reconcile existing managed instructions before adding {storage}: {", ".join(owners)}')
+            require(not owners, 'Existing managed instructions need --legacy-receipt ownership transfer '
+                                f'({storage}: {", ".join(owners)})')
         target = str(home / BUNDLE / 'account/instructions.md')
         # The import form is Claude's and needs a path without whitespace; a linked file may be read by other clients.
         content = ('@' + target if storage == '.claude/CLAUDE.md' and entries[storage] == {storage} and not re.search(r'\s', target)
                    else 'Read and follow ' + json.dumps(target) + ' for shared account instructions.')
         block = BEGIN + '\n' + content + '\n' + END + '\n' if entries[storage] else ''
-        updated = replace_block(raw, old.get('instructions', {}).get(storage, ''), block, BEGIN, END)
+        updated = replace_block(raw, previous_block, block, BEGIN, END)
         mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
         # A file that links point at stays, even when it becomes empty; the links must not dangle.
         change(storage, {'data': updated.encode(), 'mode': mode} if updated or storage in keep_empty else None)

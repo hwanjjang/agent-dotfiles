@@ -18,7 +18,7 @@ links, and implementation status. Open the HTML from a local checkout; GitHub's
 file view shows source. See the [map guide](docs/map/README.md) for upkeep and
 the [screenshot walkthrough](docs/manual/catalog.pdf) for a usage example.
 
-**Status:** Initial content collection: 26 skill packages, ten portable policies,
+**Status:** Initial content collection: 28 skill packages, ten portable policies,
 three opt-in Claude Code MCP templates, and an external tool registry. Diagram
 production and screenshot-based PDF manuals are included. Source adoption and
 focused checks are documented. Codex 0.159.2 previously discovered the initial 18 packages in a
@@ -52,6 +52,9 @@ and [verification recipe](docs/verification/verify-repository/features/task-feed
 [Reviewed synthetic case export](account/observation/README.md#prepare-and-export-a-reviewed-synthetic-case)
 is available with an [exact-digest review walkthrough](docs/manual/reviewed-cases.pdf).
 Evidence-bound caller triage is available; automatic diagnosis and promotion-eligible held-out evaluation remain planned.
+
+The [Paseo builder selection guide](docs/guides/paseo-builder-quota.md) describes
+quota-based delegation from a saved coordinator profile.
 
 The shared [logging policy](policies/logging.md) combines Addy Osmani's severity
 and structured-event rules with Matt Pocock's temporary debug-log cleanup rules.
@@ -102,6 +105,11 @@ checks the account transaction journal with a pinned TLA+ model and a real-code 
 The [statechart adoption](docs/decisions/statechart.md) adds pstack's TLC result reader:
 it reports the shortest path to each broken rule in a TLA+ model and draws the explored
 states as a Mermaid statechart. Generated formal verify skills read TLA+ results with it.
+The [frontend-design adoption](docs/decisions/frontend-design.md) adds Anthropic's visual
+design process for UI built or reshaped in code; Archify keeps diagrams and explainer pages.
+The [watchOS design skill](docs/decisions/watchos-design.md) adds a design procedure and a rule
+checklist sourced from Apple's guidance for Apple Watch screens, with two Axiom files vendored as
+SwiftUI references; watchOS engineering topics stay outside it.
 
 ## Repository structure
 

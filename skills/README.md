@@ -1,7 +1,8 @@
 # Skill source catalog
 
 This checkout contains selected upstream skill packages and AK-authored workflows.
-Each package has SKILL.md, its required resources, LICENSE, and provenance.json.
+Each package has SKILL.md, its required resources, LICENSE (or the upstream license
+file its SKILL.md cites), and provenance.json.
 Use the interactive map to inspect invocation, dependencies, outputs, and status.
 
 The files are source packages, not an account installation. Load a SKILL.md from
@@ -20,6 +21,7 @@ Do not copy this repository's root AGENTS.md as a shared policy.
 | Instruction authoring | writing-for-agents |
 | Research evidence | grounded-citations |
 | Diagrams and user manuals | archify, screenshot-manual |
+| Interface visual design | frontend-design, watchos-design |
 
 `grill-me` requires `grilling`; `grill-with-docs` also requires `domain-modeling`.
 `to-tickets` also consumes `to-spec`'s shared document/meeting source-extraction
@@ -33,6 +35,11 @@ it has no Hermes runtime or automatic retrieval dependency.
 Neither bundles or installs a verifier. `statechart` bundles a TypeScript compiler
 that runs TLC on a TLA+ model and needs Node.js 22.18-22.x or 23.6+ (or Bun 1.1.5+
 or Deno 2.0+) and Java with tla2tools; see its [provenance](statechart/provenance.json).
+`frontend-design` has no runtime or dependency; it covers UI built or reshaped in code,
+while `archify` keeps diagrams and explainer pages ([boundary](../docs/decisions/frontend-design.md#boundary)).
+`watchos-design` has no runtime or dependency; it covers the design and review of Apple Watch screens with a
+rule checklist sourced from Apple and two unchanged Axiom reference files, and leaves watchOS engineering
+topics out ([boundary](../docs/decisions/watchos-design.md#boundary)).
 `architect` uses `how` and `arena`; `diagnosing-bugs` uses `tdd` for authorized
 corrections. SDLC selects methods through its
 [stage routing](sdlc/references/skill-routing.md); its provenance lists the full
@@ -84,7 +91,7 @@ independent result. The AK SDLC now routes stages to these methods and validates
 End-to-end provider execution remains a separate target-host check.
 
 planning-with-files retains its existing selected baseline revision. Archify moved to
-v3.2.0 on 2026-10-21; see its update record in [docs/upstream](../docs/upstream/README.md).
+v3.3.5 on 2026-12-09; see its update record in [docs/upstream](../docs/upstream/README.md).
 Newer upstream revisions are not silently substituted. Hooks
 and installers included in upstream packages are source assets; importing them
 does not authorize running them or modifying account settings.
