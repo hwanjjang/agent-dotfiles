@@ -24,8 +24,16 @@ KINDS = ('behavior', 'refactor', 'non-executable', 'configuration')
 ENDPOINTS = ('local', 'pr', 'pre-merge', 'main')
 LIMIT = 10
 REVIEW_WORKFLOW = '2026-10-01'
+DESIGN_REVIEW_GATE = '2026-12-09'
 # New tasks record this; tasks initialized before 2026-10-30 have no field and keep medium.
 REVIEWER_EFFORT_DEFAULT = 'high'
+DESIGN_REVIEW_SKIP_CRITERIA = (
+    'architecture_or_boundary_change',
+    'public_interface_or_schema_change',
+    'concurrency_state_or_security_invariant',
+    'migration_or_irreversible_blast_radius',
+    'multi_slice_or_parallel_plan',
+)
 
 
 class GateError(ValueError):
@@ -47,6 +55,10 @@ def timestamp():
 
 def revised_review(state):
     return state.get('review_workflow') == REVIEW_WORKFLOW
+
+
+def has_design_review_gate(state):
+    return state.get('design_review_gate') == DESIGN_REVIEW_GATE
 
 
 def verification_stages(state):
@@ -98,6 +110,9 @@ def load(root, task):
     require(state.get('mode') in MODES and state.get('change_kind') in KINDS
             and state.get('endpoint') in ENDPOINTS, 'Invalid task routing')
     require(state.get('review_workflow') in (None, REVIEW_WORKFLOW), 'Unknown review workflow revision')
+    require(state.get('design_review_gate') in (None, DESIGN_REVIEW_GATE), 'Unknown design review gate revision')
+    if has_design_review_gate(state):
+        require(revised_review(state), 'Design review gate requires the revised PR workflow')
     if revised_review(state):
         require(state['mode'] == 'implementation' and state['endpoint'] != 'local',
                 'PR review workflow requires a PR implementation route')
@@ -167,6 +182,7 @@ def initialize(root, task, mode, change_kind, endpoint, criteria):
                      'iteration_limit': LIMIT, 'iterations_started': 0, 'history': []} for s in STAGES}}
         if mode == 'implementation' and endpoint != 'local':
             state['review_workflow'] = REVIEW_WORKFLOW
+            state['design_review_gate'] = DESIGN_REVIEW_GATE
         event(state, 'initialized')
         atomic_json(path, state)
     return state
@@ -415,19 +431,14 @@ def validate_reviewer_configuration(review, revised=False, expected_effort=REVIE
         require(read_only, 'This assignment requires verified read-only isolation')
 
 
-def validate_review(review, candidate, revised=False, expected_effort=REVIEWER_EFFORT_DEFAULT,
-                    effort_authority=None):
-    validate_reviewer_configuration(review, revised, expected_effort, effort_authority)
-    for key in ('head', 'base', 'record_url', 'record_id'):
-        require(nonempty(review.get(key)), f'Missing review {key}')
-    require(review.get('candidate', review.get('head')) == candidate and review.get('verdict') == 'PASS',
-            'Review not current PASS')
+def validate_review_findings(review, revised=False):
     require(isinstance(review.get('findings'), list), 'Missing finding dispositions')
     if revised:
-        ids = [f.get('id') for f in review['findings']]
+        ids = [f.get('id') if isinstance(f, dict) else None for f in review['findings']]
         require(all(nonempty(i) for i in ids) and len(ids) == len(set(ids)), 'Unique stable finding IDs required')
         require(review.get('author_changes_remaining') == [], 'Author-selected changes remain or were not assessed')
     for finding in review['findings']:
+        require(isinstance(finding, dict), 'Invalid review finding')
         require(all(nonempty(finding.get(k)) for k in ('severity', 'category', 'location', 'finding', 'evidence',
                 'impact', 'verification', 'requirement', 'confidence', 'disposition')), 'Incomplete review finding')
         if revised:
@@ -447,22 +458,36 @@ def validate_review(review, candidate, revised=False, expected_effort=REVIEWER_E
                 'Unresolved Must Fix finding')
 
 
-def validate_review_handoff(state, review):
+def validate_review(review, candidate, revised=False, expected_effort=REVIEWER_EFFORT_DEFAULT,
+                    effort_authority=None):
+    validate_reviewer_configuration(review, revised, expected_effort, effort_authority)
+    for key in ('head', 'base', 'record_url', 'record_id'):
+        require(nonempty(review.get(key)), f'Missing review {key}')
+    require(review.get('candidate', review.get('head')) == candidate and review.get('verdict') == 'PASS',
+            'Review not current PASS')
+    validate_review_findings(review, revised)
+
+
+def validate_review_handoff(state, review, stage='pr-review', field='review'):
     """Keep findings across retries/replacements, including blocked reviewer returns."""
-    current = {f.get('id'): f for f in review.get('findings', [])}
+    findings = review.get('findings')
+    require(isinstance(findings, list) and all(isinstance(f, dict) for f in findings), 'Missing review findings')
+    current = {f.get('id'): f for f in findings}
     mapping = review.get('legacy_finding_mapping', {})
     require(isinstance(mapping, dict) and all(nonempty(k) and nonempty(v) for k, v in mapping.items()),
             'Map legacy findings to stable IDs with an object of history:position keys')
-    for history_index, attempt in enumerate(state['stages']['pr-review']['history'], 1):
-        previous_review = attempt.get('receipt', {}).get('review', {})
-        previous = previous_review.get('findings', [])
+    for history_index, attempt in enumerate(state['stages'][stage]['history'], 1):
+        previous_review = (attempt.get('receipt') or {}).get(field) or {}
+        if not isinstance(previous_review, dict):
+            continue
+        previous = previous_review.get('findings') or []
         previous_mapping = previous_review.get('legacy_finding_mapping', {})
         if isinstance(previous_mapping, dict):
             for key, fid in previous_mapping.items():
                 require(mapping.get(key) == fid, f'Reviewer handoff changed legacy mapping {key}')
         mapped_ids = set()
         for finding_index, finding in enumerate(previous, 1):
-            fid = finding.get('id')
+            fid = finding.get('id') if isinstance(finding, dict) else None
             if not nonempty(fid):
                 # History is append-only; one-based positions identify the original record.
                 key = f'{history_index}:{finding_index}'
@@ -476,6 +501,64 @@ def validate_review_handoff(state, review):
                          or finding.get('severity') in ('BLOCKER', 'HIGH'))
             if mandatory and current[fid].get('classification') != 'required':
                 require(nonempty(current[fid].get('reviewer_resolution')), f'Unexplained downgrade of {fid}')
+
+
+def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT_DEFAULT, effort_authority=None):
+    design_review = receipt.get('design_review')
+    require(isinstance(design_review, dict), 'Plan requires design_review gate receipt')
+    status = design_review.get('status')
+    require(status in ('reviewed', 'arena-judge', 'skipped'), 'Unknown design review status')
+    if status == 'skipped':
+        require(not state['stages']['design']['applicable'], 'Cannot skip design review when design stage applies')
+        for attempt in state['stages']['plan']['history']:
+            prior = (attempt.get('receipt') or {}).get('design_review')
+            if isinstance(prior, dict):
+                require(not prior.get('findings') and prior.get('verdict') != 'CHANGES_REQUIRED',
+                        'Cannot skip design review after earlier review findings or CHANGES_REQUIRED')
+        require(nonempty(design_review.get('skip_reason')), 'Skipped design review requires skip_reason')
+        checked = design_review.get('skip_criteria_checked')
+        require(isinstance(checked, dict) and set(checked) == set(DESIGN_REVIEW_SKIP_CRITERIA)
+                and all(checked[k] is False for k in DESIGN_REVIEW_SKIP_CRITERIA),
+                'Skipped design review must confirm all non-trivial triggers are false')
+        require(not design_review.get('findings') and design_review.get('verdict') in (None, ''),
+                'Skipped design review cannot record findings or verdict')
+        return
+    validate_reviewer_configuration(design_review, revised=True, expected_effort=expected_effort,
+                                    effort_authority=effort_authority)
+    require(design_review.get('fresh_context_verified') is True, 'Design review requires verified fresh context')
+    require(nonempty(design_review.get('record_id')), 'Missing design review record_id')
+    if 'record_url' in design_review and design_review['record_url'] is not None:
+        require(nonempty(design_review['record_url']), 'Invalid design review record_url')
+    require(design_review.get('candidate') == receipt['candidate'] and design_review.get('verdict') == 'PASS',
+            'Design review not current PASS')
+    refs = receipt['outputs']
+    require(len([ref for ref in refs if ref['kind'] == 'design-review']) == 1,
+            'Design review requires one design-review deliverable')
+    reviewed_inputs = design_review.get('reviewed_inputs')
+    require(isinstance(reviewed_inputs, list) and reviewed_inputs, 'Design review requires reviewed_inputs')
+    for ref in reviewed_inputs:
+        check_ref(root, ref)
+    reviewed_keys = {reference_key(r) for r in reviewed_inputs}
+    require(len(reviewed_keys) == len(reviewed_inputs), 'Duplicate reviewed input references')
+    expected_reviewed = []
+    for upstream in ('spec', 'design'):
+        if state['stages'][upstream]['applicable']:
+            expected_reviewed.extend(state['stages'][upstream]['history'][-1]['receipt']['outputs'])
+    if status == 'reviewed':
+        expected_reviewed.extend(ref for ref in refs if ref['kind'] in ('plan', 'user-scenarios'))
+    else:
+        require(state['stages']['design']['applicable'], 'Arena judge design review requires an applicable design stage')
+        candidates = design_review.get('arena_candidates')
+        require(isinstance(candidates, list) and len(candidates) >= 2 and all(nonempty(c) for c in candidates)
+                and len(set(candidates)) == len(candidates),
+                'Arena judge requires at least two distinct candidates')
+        require(design_review.get('arena_synthesis_verified') is True, 'Arena judge requires verified synthesis')
+        require(design_review.get('plan_within_arena_scope') is True,
+                'Arena judge reuse requires plan to stay within judged design scope')
+    require({reference_key(r) for r in expected_reviewed} <= reviewed_keys,
+            'Design review must cover current spec, design and plan artifacts')
+    validate_review_findings(design_review, revised=True)
+    validate_review_handoff(state, design_review, stage='plan', field='design_review')
 
 
 def validate_user_scenarios(data, criteria):
@@ -569,6 +652,13 @@ def validate_premerge_readiness(root, state, gate):
     require(len({a['id'] for a in accounts}) == len(accounts), 'Duplicate authorized account IDs')
     authorized = {a['id']: provider_identity(a['provider']) for a in accounts}
     executions = [review]
+    if revised_review(state) and has_design_review_gate(state):
+        plan_history = state['stages']['plan']['history']
+        require(bool(plan_history), 'Missing completed plan design review')
+        design_review = plan_history[-1]['receipt'].get('design_review')
+        require(isinstance(design_review, dict), 'Missing plan design review receipt')
+        if design_review.get('status') in ('reviewed', 'arena-judge'):
+            executions.append(design_review)
     if not revised_review(state):
         verifier_receipt = state['stages']['independent-verification']['history'][-1]['receipt']
         verifier = verifier_receipt['verifier']
@@ -600,6 +690,15 @@ def check_receipt(root, state, stage, receipt):
         ids = [f.get('id') for f in review['findings']]
         require(all(nonempty(i) for i in ids) and len(ids) == len(set(ids)), 'Unique stable finding IDs required')
         validate_review_handoff(state, review)
+    if has_design_review_gate(state) and stage == 'plan' and receipt.get('design_review') is not None:
+        dr = receipt['design_review']
+        require(isinstance(dr, dict), 'Invalid design review record')
+        if dr.get('findings') is not None:
+            require(isinstance(dr['findings'], list), 'Missing design review findings')
+            require(all(isinstance(f, dict) for f in dr['findings']), 'Invalid design review finding')
+            ids = [f.get('id') for f in dr['findings']]
+            require(all(nonempty(i) for i in ids) and len(ids) == len(set(ids)), 'Unique stable finding IDs required')
+            validate_review_handoff(state, dr, stage='plan', field='design_review')
     if receipt['decision'] != 'PROCEED': return
     refs = receipt.get('outputs')
     inputs = receipt.get('inputs')
@@ -620,6 +719,9 @@ def check_receipt(root, state, stage, receipt):
         data = read_json(check_ref(root, matches[0]))
         if stage == 'plan': validate_user_scenarios(data, state['criteria'])
         else: validate_documentation(root, data)
+    if has_design_review_gate(state) and stage == 'plan':
+        effort, effort_authority = reviewer_effort_authority(root, state)
+        validate_design_review(root, state, receipt, effort, effort_authority)
     if stage == 'self-verification':
         result_ref = next(r for r in refs if r['kind'] == 'test-results')
         data = read_json(located(root, result_ref['path']))

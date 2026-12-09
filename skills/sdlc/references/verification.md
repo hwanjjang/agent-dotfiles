@@ -119,6 +119,17 @@ retention and verify essential evidence remains available after artifact expirat
 Give the PR reviewer actual indexed files/digests and record verified receipt;
 local ignored reports alone are not a cross-context or final durable handoff.
 
+## Pre-build design and plan review gate
+
+For PR implementation tasks (`design_review_gate: "2026-12-09"`), non-trivial designs and plans must pass an independent AI model review before entering `test-design` or `build`.
+
+- **Scope and skip boundary:** Review whenever `design` applies or any of the five non-trivial triggers holds (`architecture_or_boundary_change`, `public_interface_or_schema_change`, `concurrency_state_or_security_invariant`, `migration_or_irreversible_blast_radius`, `multi_slice_or_parallel_plan`). Trivial changes where `design` was skipped and all five triggers are `false` may record `design_review.status: "skipped"` with `skip_reason`, unless a prior `plan` attempt already returned review findings or `CHANGES_REQUIRED`.
+- **Fresh-context adversarial dispatch:** Strip author drafting transcripts, persuasions and conclusions. Supply frozen, SHA-256-indexed `intent`, `spec`, applicable `design`, `plan` and `user-scenarios`, plus contradicting caller, code or test evidence. Run the reviewer read-only under [host adapters](host-adapters.md#required-pr-reviewer-selection).
+- **Review lenses:** Check unstated assumptions requiring implementer guesswork, interface boundaries and ownership coupling, failure/concurrency/state/security invariants, spec-to-plan completeness and DAG/migration/rollback ordering, and testability/proportionality.
+- **Likelihood discipline:** Classify findings `Required` (`DR-*`) only for concrete requirement/policy/contract violations or realistic failure paths. Speculative low-likelihood edge conjunctions stay `Recommended` or are omitted rather than blocking build.
+- **Resolution and deadlock bound:** Apply the same 3-slot cross-provider fallback, authorized effort (`high` default), stable finding IDs (`DR-*`) and Required/Recommended schema as PR review. After two corrective rounds without resolution, stop and return `NEEDS_HUMAN` with concrete options instead of exhausting the 10-attempt stage budget.
+- **Arena equivalence:** When `design` ran `arena` with at least two competing candidates, verified synthesis, and an actual independent cross-provider read-only judge (`PASS`), `plan` may reuse that result via `status: "arena-judge"` provided `reviewed_inputs` covers current `spec`/`design` digests and the plan remains strictly within the judged design scope. Lead-only `arena` selections where the judge was skipped do not satisfy this gate.
+
 ## PR review and reviewer fallback
 
 Keep the required review/fallback below and apply the

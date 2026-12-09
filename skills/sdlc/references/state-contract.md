@@ -23,7 +23,7 @@ python3 <skill>/scripts/sdlc_state.py validate --root <repo> --task issue-123 --
 
 Replace angle-bracket paths; these examples are syntax, not commands to run literally. `init` rejects an existing task. Resume via `inspect`, not reinitialization. Choose mode `review-only`, `plan-only`, or `implementation`; non-implementation modes require local endpoint. Change kinds are `behavior`, `refactor`, `non-executable`, `configuration`. Endpoint is an intent constraint, not proof of authority.
 
-New PR implementation tasks use `review_workflow: "2026-10-01"`. New tasks also record `reviewer_effort_default: "high"` (see [reviewer effort authority](#reviewer-effort-authority)); do not add or edit it by hand. The historical 14 stage IDs remain readable, but independent-verification is excluded in this route. Do not initialize or manage non-PR work unless AK asks.
+New PR implementation tasks use `review_workflow: "2026-10-01"`, `design_review_gate: "2026-12-09"`, and `reviewer_effort_default: "high"` (see [design and plan review gate](#design-and-plan-review-gate-2026-12-09) and [reviewer effort authority](#reviewer-effort-authority)); do not add or edit them by hand. The historical 14 stage IDs remain readable, but independent-verification is excluded in this route. Do not initialize or manage non-PR work unless AK asks.
 
 State lives at `reports/sdlc/<task>/artifacts.json` in the ignored local reports tree; paths may not escape the target root. Follow [artifact retention](artifact-retention.md) to retain required evidence and transfer real files with matching digests to other contexts. Ignore status does not waive any file or gate check. This helper does not enforce Git content, outgoing commit history or CI retention; use the repository's separate read-only checker for those concerns. Task IDs use lowercase letters, digits, hyphens and underscores. Do not edit counters by hand. The main agent is the sole writer; flock and atomic replacement prevent concurrent helper writes from losing updates. Record actual assignment identities in the stage objective/receipts and [delegation records](../assets/delegation-receipt.json).
 
@@ -50,7 +50,7 @@ Required output kinds by stage:
 | Stage | Output kinds |
 | --- | --- |
 | triage, intent, investigation, spec | The stage name |
-| plan | plan; plus user-scenarios in the revised PR route |
+| plan | plan; plus user-scenarios, `design_review` receipt, and `design-review` deliverable (unless skipped) in PR routes |
 | design | design-source, design-html, design-validation |
 | test-design | test-plan |
 | build | build, change-record (actual diff/versioned change reference), candidate-source (actual source/test file snapshots) |
@@ -217,3 +217,15 @@ limitations without inventing proof. A true verified claim requires nonempty
 evidence; `read_only_required: true` explicitly opts into that gate. Other
 provider/model/effort/independence, candidate, findings and authority checks remain.
 The validator does not rewrite historical receipts or claim host enforcement.
+
+## Design and plan review gate (2026-12-09)
+
+New PR implementation tasks (`mode: implementation`, `endpoint != local`) record `design_review_gate: "2026-12-09"` (requiring `review_workflow: "2026-10-01"`). Existing task states without `design_review_gate` remain valid and keep their prior `plan` and `pre-merge` contract without retroactive relabeling. Unknown `design_review_gate` values are rejected on `load`.
+
+When `design_review_gate: "2026-12-09"` applies, a `PROCEED` receipt on `plan` (before `test-design` or `build` may begin) must include `design_review` with `status` set to one of:
+
+- `reviewed` (template: [design-review.json](../assets/design-review.json)): independent cross-provider review verifying the combined specification, applicable design, plan and user scenarios. Validates full reviewer configuration (`validate_reviewer_configuration` with 3-slot fallback, latest GA verification and authorized effort), `fresh_context_verified: true`, nonempty `record_id` (optional `record_url`: `null` or nonempty string), matching `candidate`, `verdict: "PASS"`, exactly one hashed `kind: "design-review"` output in `outputs`, a deduplicated hashed `reviewed_inputs` array covering all current outputs of `spec` (if applicable), `design` (if applicable), `plan` and `user-scenarios`, and revised finding resolution (`author_changes_remaining: []`).
+- `arena-judge`: reuses an independent `arena` judge only when `design` is applicable and `arena` actually ran an independent cross-provider judge against `arena_candidates` (at least two distinct nonempty candidates), `arena_synthesis_verified: true` and `plan_within_arena_scope: true`. Validates the same reviewer/judge configuration, `fresh_context_verified: true`, `record_id`, `verdict: "PASS"`, `design-review` deliverable, finding resolution, and `reviewed_inputs` covering current `spec` and `design` outputs. A skipped-judge or lead-only arena does not qualify.
+- `skipped`: permitted only when `design` is `not-applicable`, `skip_reason` is nonempty, `skip_criteria_checked` contains the exact five boolean keys (`architecture_or_boundary_change`, `public_interface_or_schema_change`, `concurrency_state_or_security_invariant`, `migration_or_irreversible_blast_radius`, `multi_slice_or_parallel_plan`) with every key strictly `false`, no `findings` or `verdict` is recorded, and no earlier `plan` attempt recorded findings or `CHANGES_REQUIRED` (preventing skip-after-finding evasion).
+
+Stable finding IDs (`DR-*` or equivalent), `legacy_finding_mapping`, and Required/Recommended handoff rules persist across `plan` retries and upstream `design` re-entry. Any post-review change to reviewed `spec`, `design`, `plan` or `user-scenarios` files invalidates SHA-256 digests at `begin test-design`/`build` and `pre-commit`/`pre-merge` validation. At `pre-merge`, `validate_premerge_readiness` verifies that the design reviewer's `author_account`/`author_provider` and `account`/`provider` match the authorized `accounts` in `pre-merge-authority.json` whenever `status` is `reviewed` or `arena-judge`.

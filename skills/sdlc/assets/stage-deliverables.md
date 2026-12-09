@@ -86,7 +86,19 @@ revisions, unresolved decisions and readiness under the existing receipt contrac
   ignored output paths, selected evidence and CI retention/retrieval plan.
 - Shared read-only checker path, staged/outgoing/CI commands and range selection;
   missing wiring and whether implementation is in scope.
-- Remaining decisions, risks and stage gate.
+- Remaining decisions, risks and stage gate (including [design-review.json](design-review.json) `design_review` receipt for PR routes).
+
+## Design review: reports/sdlc/TASK/design-review.md
+
+Required as `kind: "design-review"` in `plan` outputs when `design_review.status` is `reviewed` or `arena-judge`:
+
+- Fresh-context reviewer/judge identity, actual provider/model/effort, 3-slot fallback observations, and optional isolation record (based on [design-review.json](design-review.json)).
+- Exact `reviewed_inputs` manifest with repository paths and SHA-256 digests covering current `spec`, applicable `design`, `plan` and `user-scenarios` (plus relevant contradicting code/caller evidence).
+- Assessment against pre-build lenses (unstated assumptions, boundaries/ownership, failure/concurrency/security invariants, spec-to-plan DAG/migration/rollback, testability/proportionality) with likelihood-filtered Required (`DR-*`) / Recommended findings:
+
+`ID | Required/Recommended | Severity | Category | Location | Finding | Evidence | Impact | Reproduction/Verification | Related requirement/policy | Confidence | Author response/selection | Reviewer resolution`
+
+- Verdict (`PASS`, `CHANGES_REQUIRED`, or `NEEDS_HUMAN`) and confirmation that `author_changes_remaining` is empty; escalate unresolved findings to `NEEDS_HUMAN` after two corrective rounds.
 
 ## Test design: reports/sdlc/TASK/test-plan.md
 

@@ -51,10 +51,12 @@ class WorkflowTests(unittest.TestCase):
         state = self.state()
         self.assertFalse(state['stages']['independent-verification']['applicable'])
         self.assertEqual(state['review_workflow'], '2026-10-01')
+        self.assertEqual(state['design_review_gate'], '2026-12-09')
 
     def test_local_route_does_not_gain_new_management(self):
         state = self.state('local')
         self.assertNotIn('review_workflow', state)
+        self.assertNotIn('design_review_gate', state)
 
     def test_first_and_second_reviewers_must_differ_from_builder(self):
         for slot in (1, 2):
@@ -118,6 +120,7 @@ class WorkflowTests(unittest.TestCase):
     def upgraded_legacy_review(self, fid=None, severity='HIGH', disposition='Must Fix'):
         state = self.state()
         state.pop('review_workflow')
+        state.pop('design_review_gate', None)
         old = finding(resolved=False)
         old.pop('classification')
         if fid is None:
@@ -207,6 +210,7 @@ class WorkflowTests(unittest.TestCase):
     def test_upgrade_preserves_history_and_counters(self):
         state = self.state()
         state.pop('review_workflow')
+        state.pop('design_review_gate', None)
         stage = state['stages']['independent-verification']
         stage.update(applicable=True, status='blocked', reason='Old verifier unavailable',
                      iterations_started=2, history=[dict(iteration=i, receipt=dict(decision='BLOCKED')) for i in (1, 2)])
@@ -224,6 +228,7 @@ class WorkflowTests(unittest.TestCase):
     def test_upgrade_rejects_running_attempt_and_preserves_budget(self):
         state = self.state()
         state.pop('review_workflow')
+        state.pop('design_review_gate', None)
         s.atomic_json(s.state_path(self.root, 'task'), state)
         s.begin(self.root, 'task', 'triage', 'Initial attempt')
         with self.assertRaises(s.GateError):
@@ -271,11 +276,25 @@ class WorkflowTests(unittest.TestCase):
         for stage in ('triage', 'intent', 'investigation', 'spec', 'plan', 'build', 'self-verification'):
             self.cli('begin', '--stage', stage, '--objective', 'Exercise CLI contract')
             extra = []
+            fields = {}
             if stage == 'plan':
                 finish(stage, receipt(stage), success=False)
-                extra.append(self.ref('scenarios.json', dict(scenarios=[dict(id='S1', user='Reader',
+                sc_ref = self.ref('scenarios.json', dict(scenarios=[dict(id='S1', user='Reader',
                     goal='Read fixture', prerequisites='Fixture available', steps=['Open fixture'],
-                    expected='Text visible', failure='Missing text reported', criteria=['AC1'])]), 'user-scenarios'))
+                    expected='Text visible', failure='Missing text reported', criteria=['AC1'])]), 'user-scenarios')
+                extra.append(sc_ref)
+                finish(stage, receipt(stage, extra), success=False)
+                fields['design_review'] = dict(
+                    status='skipped',
+                    skip_reason='Non-executable fixture skipping design stage with all triggers false',
+                    skip_criteria_checked={
+                        'architecture_or_boundary_change': False,
+                        'public_interface_or_schema_change': False,
+                        'concurrency_state_or_security_invariant': False,
+                        'migration_or_irreversible_blast_radius': False,
+                        'multi_slice_or_parallel_plan': False,
+                    },
+                )
             if stage == 'build':
                 extra.extend([self.ref('change.diff', b'+Updated fixture', 'change-record'),
                               self.ref('source.md', b'Updated fixture', 'candidate-source')])
@@ -288,7 +307,7 @@ class WorkflowTests(unittest.TestCase):
                 extra.extend([log, self.ref('results.json', data, 'test-results'),
                     self.ref('docs.json', dict(checked=True, summary='No product/manual change in fixture',
                         new_feature=False, ux_ui_changed=False, updates=[], manual=None), 'documentation')])
-            finish(stage, receipt(stage, extra))
+            finish(stage, receipt(stage, extra, **fields))
 
         self.cli('validate', '--checkpoint', 'pre-commit')
         self.cli('begin', '--stage', 'pr-review', '--objective', 'First reviewer unavailable after finding')

@@ -14,6 +14,8 @@ If explicitly required file/tool boundaries cannot be represented, report the ga
 
 ## Required PR reviewer selection
 
+The required pre-build [design and plan review gate](verification.md#pre-build-design-and-plan-review-gate) reuses the exact same cross-provider eligibility, 3-slot fallback chain, latest-GA model verification, authorized effort, optional isolation and execution readiness rules defined here for required PR reviewers.
+
 The additional Grok/Gemini list has its own [optional-review contract](optional-reviewers.md),
 including shared-assignment selection, model/effort defaults and non-blocking skip behavior. The selection
 and mandatory provider/model/effort receipts below govern the existing required
