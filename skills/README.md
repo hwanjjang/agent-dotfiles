@@ -91,7 +91,7 @@ independent result. The AK SDLC now routes stages to these methods and validates
 End-to-end provider execution remains a separate target-host check.
 
 planning-with-files retains its existing selected baseline revision. Archify moved to
-v3.2.0 on 2026-10-21; see its update record in [docs/upstream](../docs/upstream/README.md).
+v3.3.5 on 2026-12-09; see its update record in [docs/upstream](../docs/upstream/README.md).
 Newer upstream revisions are not silently substituted. Hooks
 and installers included in upstream packages are source assets; importing them
 does not authorize running them or modifying account settings.

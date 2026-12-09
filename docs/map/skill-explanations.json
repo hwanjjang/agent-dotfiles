@@ -154,11 +154,11 @@
     {
       "id": "archify",
       "source_basis": "adopted-upstream",
-      "local_skill_sha256": "93434ad579983f4cff639c2b7230c311e0785cc48a25b66b1498e1802be7de91",
+      "local_skill_sha256": "f3f2d1f3c8f08a8ec506d340279d1eeff58265fd248c5c7edf8a647b5431ef3f",
       "adopted_upstream": "https://github.com/tt-a1i/archify",
-      "adopted_revision": "208acba8d412335185b2056fedf54b3405df43fb",
+      "adopted_revision": "9045d28304f325409b5170198633bb653fc203b9",
       "adopted_path": "archify",
-      "reviewed": "2026-10-21"
+      "reviewed": "2026-12-09"
     },
     {
       "id": "code-review-and-quality",
