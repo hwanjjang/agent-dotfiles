@@ -211,7 +211,7 @@
       "source_basis": "local-original",
       "local_skill_sha256": "ca22c6ae10f86379f12aae023a3934969e75c84e9121f4a3fb305dcd7fdbb9e5",
       "supporting_sources": {
-        "skills/sdlc/references/skill-routing.md": "80e721ff86fde324e22c495afc2a717696d6a050629fbb7f33ee6223400ad1a1",
+        "skills/sdlc/references/skill-routing.md": "02e255de09ec1a807bc9526220d2ecd1324815536e72fe3cae181045ffcc4f45",
         "skills/sdlc/references/verification.md": "479cabe8794708657743db9d62ccdf4009689e11c148a52816df9b9ae9f2e1a8",
         "skills/sdlc/references/optional-reviewers.md": "378834096b8976ba510750fe698b9793b9616a43fee2c012ada4436efed989b2",
         "skills/sdlc/references/host-adapters.md": "4115877fa797d06fa9a8da1e6f128b2a53ed8180cd44632e3bd7dc9b4879f0fe",

@@ -520,6 +520,28 @@ def _validate_design_review_skip(state, design_review):
             'Skipped design review cannot record findings or verdict')
 
 
+def _is_live_state_file(resolved, snapshot_dir, state_file, lock_file):
+    for live in (state_file, lock_file):
+        if resolved == live:
+            return True
+        try:
+            if live.exists() and resolved.exists() and resolved.samefile(live):
+                return True
+        except OSError:
+            pass
+    same_parent = resolved.parent == snapshot_dir
+    if not same_parent:
+        try:
+            same_parent = snapshot_dir.exists() and resolved.parent.exists() and resolved.parent.samefile(snapshot_dir)
+        except OSError:
+            same_parent = False
+    if same_parent:
+        lowered = resolved.name.casefold()
+        if lowered in ('artifacts.json', '.state.lock') or lowered.startswith('.sdlc-'):
+            return True
+    return False
+
+
 def _check_reviewed_inputs(root, items, expected_keys, allowed_keys, snapshot_dir, state_file,
                            missing_msg, dup_msg, cover_msg):
     require(isinstance(items, list) and items, missing_msg)
@@ -527,11 +549,15 @@ def _check_reviewed_inputs(root, items, expected_keys, allowed_keys, snapshot_di
     paths = []
     for ref in items:
         require(isinstance(ref, dict) and nonempty(ref.get('kind')), 'Invalid artifact reference')
+        require('absent' not in ref
+                and re.fullmatch(r'[0-9a-f]{64}', ref.get('sha256') if isinstance(ref.get('sha256'), str) else '') is not None,
+                'Reviewed inputs must reference existing hashed files with SHA-256 digests')
         resolved = located(root, ref.get('path'))
-        require(resolved != state_file and resolved != lock_file
-                and not (resolved.parent == snapshot_dir and resolved.name.startswith('.sdlc-')),
+        require(not _is_live_state_file(resolved, snapshot_dir, state_file, lock_file),
                 'Live task state files cannot be used as reviewed_inputs; copy a frozen snapshot instead')
-        paths.append(check_ref(root, ref))
+        path = check_ref(root, ref)
+        require(path.is_file() and bool(path.read_bytes().strip()), f'Missing/empty artifact: {path}')
+        paths.append(path)
     keys = {reference_key(r) for r in items}
     require(len(keys) == len(items), dup_msg)
     require(expected_keys <= keys, cover_msg)
@@ -539,11 +565,10 @@ def _check_reviewed_inputs(root, items, expected_keys, allowed_keys, snapshot_di
         if reference_key(ref) not in allowed_keys:
             require(path.is_relative_to(snapshot_dir),
                     'Extra reviewed_inputs must be upstream stage deliverables or frozen snapshots under reports/sdlc/<task>/')
-    return keys
 
 
 def _validate_arena_judge_record(root, design_outputs, design_review, expected_keys, allowed_keys, snapshot_dir,
-                                 state_file, reviewed_keys):
+                                 state_file, reviewed_inputs):
     arena_refs = [ref for ref in design_outputs if ref['kind'] == 'arena-judge']
     require(len(arena_refs) == 1,
             'Arena judge design review requires one arena-judge deliverable from the design stage')
@@ -567,7 +592,7 @@ def _validate_arena_judge_record(root, design_outputs, design_review, expected_k
             'Design stage arena-judge candidates differ')
     require(arena_doc.get('arena_synthesis_verified') is True,
             'Design stage arena-judge synthesis not verified')
-    arena_keys = _check_reviewed_inputs(
+    _check_reviewed_inputs(
         root,
         arena_doc.get('reviewed_inputs'),
         expected_keys,
@@ -578,11 +603,11 @@ def _validate_arena_judge_record(root, design_outputs, design_review, expected_k
         'Duplicate design stage arena-judge reviewed_inputs',
         'Design stage arena-judge must cover current spec and design artifacts',
     )
-    require(arena_keys == reviewed_keys,
+    require(arena_doc.get('reviewed_inputs') == reviewed_inputs,
             'Design stage arena-judge reviewed_inputs differ from receipt')
 
 
-def _validate_design_review_artifact(root, dr_ref, status, design_review, reviewed_inputs, reviewed_keys):
+def _validate_design_review_artifact(root, dr_ref, status, design_review, reviewed_inputs):
     dr_doc = read_json(check_ref(root, dr_ref))
     require(isinstance(dr_doc, dict), 'Invalid design-review deliverable')
     require(dr_doc.get('status') == status, 'Design review deliverable status disagrees with receipt')
@@ -602,10 +627,7 @@ def _validate_design_review_artifact(root, dr_ref, status, design_review, review
             'Design review deliverable model disagrees with receipt')
     require(dr_doc.get('context_id') == design_review['context_id'],
             'Design review deliverable context_id disagrees with receipt')
-    doc_inputs = dr_doc.get('reviewed_inputs')
-    require(isinstance(doc_inputs, list) and all(isinstance(r, dict) for r in doc_inputs)
-            and len(doc_inputs) == len(reviewed_inputs)
-            and {reference_key(r) for r in doc_inputs} == reviewed_keys,
+    require(dr_doc.get('reviewed_inputs') == reviewed_inputs,
             'Design review deliverable disagrees with receipt reviewed_inputs')
     require(dr_doc.get('findings') == design_review.get('findings'),
             'Design review deliverable findings disagree with receipt')
@@ -664,7 +686,7 @@ def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT
     snapshot_dir = located(root, f"reports/sdlc/{state['task_id']}")
     state_file = state_path(root, state['task_id'])
     reviewed_inputs = design_review.get('reviewed_inputs')
-    reviewed_keys = _check_reviewed_inputs(
+    _check_reviewed_inputs(
         root,
         reviewed_inputs,
         expected_keys,
@@ -678,10 +700,10 @@ def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT
     if status == 'arena-judge':
         _validate_arena_judge_record(
             root, design_outputs, design_review, expected_keys, allowed_keys,
-            snapshot_dir, state_file, reviewed_keys,
+            snapshot_dir, state_file, reviewed_inputs,
         )
     validate_review_findings(design_review, revised=True)
-    _validate_design_review_artifact(root, dr_outputs[0], status, design_review, reviewed_inputs, reviewed_keys)
+    _validate_design_review_artifact(root, dr_outputs[0], status, design_review, reviewed_inputs)
     validate_review_handoff(state, design_review, stage='plan', field='design_review')
 
 
