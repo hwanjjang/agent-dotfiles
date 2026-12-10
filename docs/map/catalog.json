@@ -1312,7 +1312,7 @@
         "Read the request and live evidence; distinguish clarity, size and startability. Record the endpoint, reusable work, gaps, next action and stopping condition without repeating settled decisions.",
         "Reuse one execution notebook and the canonical stage-to-skill routing. Load only methods whose triggers apply, passing source revisions and required handoff evidence.",
         "For applicable stages, record bounded attempts and evidence-backed decisions to proceed, request a consequential human decision or report a blocker. Main alone writes shared state.",
-        "Choose comparable design alternatives when warranted; execute independent authorized implementation slices with isolated resources, explicit owners and serial integration.",
+        "Choose comparable design alternatives when warranted; pass an independent AI design and plan review gate before test-design or build (unless verified different-provider arena-judge reuse or a trivial five-trigger skip applies), and execute independent authorized implementation slices with isolated resources, explicit owners and serial integration.",
         "Verify the combined candidate with the single tdd method or its explicit alternatives, additional integrated smoke and affected documentation/manual checks.",
         "For PR work, select eligible independent reviewers, deduplicate matching required/additional roles and apply code-review-and-quality inside each assigned context. Preserve findings through fallback, correction and renewed review.",
         "Before dispatch, prepare each reviewer's execution so it runs the required checks without coordinator approvals: the narrowest host setting, a preflight in the reviewer's environment, hashed offline evidence and, after the return, an integrity check against a record kept outside the reviewer's checkout.",
@@ -1334,7 +1334,7 @@
           "situation": "A requested export feature needs implementation and a reviewed PR, but merge has not been authorized.",
           "youType": "Use sdlc to implement the agreed export feature and finish at pre-merge. Include relevant tests, a screenshot manual and independent PR review.",
           "whatHappens": [
-            "Reuse settled intent, plan the applicable stages and select their focused methods.",
+            "Reuse settled intent, design and plan the applicable stages, and pass independent pre-build design review before building.",
             "Build and verify the integrated candidate, then carry findings through review and correction.",
             "Report readiness at the actual PR head/base and leave merge disabled."
           ],
@@ -1344,7 +1344,7 @@
           [
             "Scope and endpoint",
             "Select applicable methods",
-            "Produce stage evidence",
+            "Independent design and plan gate",
             "Verify combined candidate",
             "Independent review and correction for PR",
             "Authorized endpoint"
@@ -1352,6 +1352,7 @@
         ],
         "adaptation_notes": [
           "AK owns orchestration; focused skills own their methods and can run independently. Non-PR work receives no new lifecycle unless requested.",
+          "Non-trivial PR implementations pass an independent AI design and plan review at plan completion (3-slot fallback) with a structured design-review JSON deliverable before test-design or build; verified different-provider arena judges can satisfy the gate with plan-scope assessment, and trivial changes skipping design with all five non-trivial triggers false can record skipped.",
           "The PR implementation route has no separate independent-verification stage. Required and additional roles use one assignment/result when their reviewer matches.",
           "Three-provider design is an AK preference when available and authorized. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
           "Reuse evidenced reviewer launch configurations across corrections; diagnose wrapper errors before declaring a provider unavailable. Account-specific exceptions do not replace required gates.",
@@ -2781,6 +2782,32 @@
       ]
     },
     {
+      "id": "design-review-gate-decision",
+      "title": "Design and plan review gate",
+      "kind": "guide",
+      "group": "start",
+      "status": "available",
+      "source": "docs/decisions/design-review-gate.md",
+      "summary": "Requires an independent AI review of spec, design and plan before implementation on non-trivial PR tasks.",
+      "when": [
+        "You want to understand the pre-build design review gate, arena-judge reuse, or the strict five-trigger skip rule."
+      ],
+      "usage": "Read for the primary-source design rationale, digest-bound receipt schema, deadlock limit and community evidence behind design_review_gate.",
+      "behavior": [
+        "Blocks test-design and build until plan passes independent review (3-slot fallback) with structured design-review JSON, verified different-provider arena judge reuse, or a strict non-trivial trigger skip.",
+        "Preserves backward compatibility for pre-2026-12-09 tasks and keeps pre-merge authority account checks active."
+      ],
+      "outputs": [
+        "A researched decision record with upstream comparisons, community evidence and verification limits."
+      ],
+      "tags": [
+        "design-review",
+        "sdlc",
+        "review",
+        "design-review-gate-decision"
+      ]
+    },
+    {
       "id": "to-spec",
       "title": "Synthesize a specification",
       "kind": "skill",
@@ -4136,6 +4163,11 @@
       "from": "reviewer-execution-decision",
       "to": "sdlc",
       "label": "Prepares reviewer execution for"
+    },
+    {
+      "from": "design-review-gate-decision",
+      "to": "sdlc",
+      "label": "Adds pre-build design review gate to"
     },
     {
       "from": "create-formal-verification-skill",

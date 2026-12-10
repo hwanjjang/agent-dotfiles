@@ -201,3 +201,7 @@ evidence; source integrity and reviewer action scope still apply. This supersede
 earlier mandatory isolation wording while preserving model/effort, independence,
 finding resolution and authorization/endpoint gates. No permission escalation,
 new accounts, source edits or production actions are granted.
+
+## 2026-12-09 independent design and plan review gate
+
+New PR implementation tasks (`design_review_gate: "2026-12-09"`) enforce an independent AI design and plan review gate under host-adapter eligibility (3-slot fallback, structured `design-review` JSON, immutable `reports/sdlc/<task>/` snapshot boundaries) at `plan` completion before `test-design`/`build` may proceed, preserving the canonical 14-stage state model and pre-merge account authority boundaries. Only different-provider `arena` judge reviews (`arena-judge` linked to `design`'s `arena-judge` record with plan-scope assessment) or trivial single-change tasks where `design` is skipped and all five non-trivial triggers are confirmed `false` (`skipped`, never after existing review findings or non-`PASS` verdicts) may bypass a separate design review run. See [verification](../verification.md#pre-build-design-and-plan-review-gate) and [state contract](../state-contract.md#design-and-plan-review-gate-2026-12-09).

@@ -131,8 +131,8 @@
       "title": "Plan",
       "phase": "shape",
       "summary": "Sequence thin, verifiable slices and appropriate PR boundaries.",
-      "gate": "Tickets only on request",
-      "handoff": "Dependencies, owners, acceptance and checks.",
+      "gate": "Independent AI design/plan review PASS before build (trivial skip or arena judge allowed); tickets only on request",
+      "handoff": "Reviewed design/plan, scenarios, dependencies, owners and checks.",
       "steps": [
         {
           "label": "Decompose the agreed scope",
