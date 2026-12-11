@@ -3657,6 +3657,11 @@
       "label": "Assesses material updates at each stage"
     },
     {
+      "from": "sdlc",
+      "to": "policy-pr-workflow",
+      "label": "Applies PR boundaries and post-merge cleanup rules"
+    },
+    {
       "from": "policy-issue-workflow",
       "to": "policy-security",
       "label": "Uses shared disclosure boundaries"

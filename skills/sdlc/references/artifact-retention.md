@@ -86,14 +86,17 @@ Preserve SDLC validation order when cleaning local state:
    outputs, unreferenced scratch/temp files, task-started emulators/simulators,
    test servers/containers, and temporary review worktrees/profiles while
    keeping every file referenced by `reports/sdlc/<task>/artifacts.json` intact
-   so completion digest validation succeeds.
+   so completion digest validation succeeds. Record these cleaned, preserved,
+   and skipped/failed items in `R/completion.md` before finishing completion.
 2. **After `validate --checkpoint completion` passes and durable handoff is
-   confirmed:** optional disposal of bulky local-only raw logs/captures under
-   `reports/sdlc/<task>/` or `/.archify/` is permitted only after verifying that
-   required durable evidence survives outside local reports. Never remove
-   tracked deliverables, rollback backups, or pre-existing user resources.
-3. **Report outcomes in completion:** list cleaned artifacts/resources,
-   preserved items with reasons, and any skipped or failed cleanup step.
+   confirmed:** optionally dispose bulky local-only raw logs/captures under
+   `reports/sdlc/<task>/` or `/.archify/` (only after verifying required durable
+   evidence survives outside local reports), switch out of any task-created
+   linked worktree, remove that worktree (`git worktree remove` + `prune`) and
+   the merged local feature branch (`git branch -d`), and report that
+   post-validation teardown in the final durable PR/task response without
+   editing `R/completion.md` retroactively. Never remove tracked deliverables,
+   rollback backups, or pre-existing user resources.
 
 ## One read-only checker, three entry points
 
