@@ -164,6 +164,11 @@ Use the existing completion stage to produce a `merge-ready` output with a recei
 
 For an independently authorized main endpoint, validate all applicable current artifacts and exact candidate/base, self-verification, eligible PR-review PASS, resolved Must Fix findings, required CI and repository protections. Confirm main integration is delegated. Refresh integration evidence if base changes, follow merge queue/method, bind direct merge to expected head, and never bypass protections or force-push around gates.
 
+Before integrating into `main`, apply two Go/No-Go stop rules without adding an extra stage or redundant review round:
+
+1. **Base commit drift (`base_sha`):** Compare the freshly observed remote target base commit SHA (`gate.base_sha`) against the reviewed base commit SHA (`review.base_sha`), not branch names alone. If the target base moved after `pr-review`, do not merge on stale checks—reconcile/rebase onto the current base and renew affected verification and review within scope, or stop with `NEEDS_HUMAN`.
+2. **Irreversible or accumulated residual risk (`residual_risk_status`):** Assess whether irreversible blast radius (for example, destructive data/schema migration, auth/permission boundary change, or unapproved breaking external contract) or accumulated accepted limitations and unverified environment gaps remain. Proceed only when `residual_risk_status` is `clear` with a concise `residual_risk_summary`; otherwise stop with `NEEDS_HUMAN` (`residual_risk_status: "needs-human"`) and report concrete options rather than auto-merging.
+
 Inspect workflows and external deployment linkage before merge. Human-owned production deployment is outside this default route; unresolved coupling stops the triggering action. For uncertain external execution, read actual state before retrying to avoid duplicate commits/PRs/merges.
 
 After authorized merge, verify PR state, resulting remote main commit and required main checks. Keep pre-merge and actual post-merge receipts in authorized durable PR/task storage without rewriting the candidate they attest. Complete with AC outcomes and references, changed files, actual test/smoke scenarios/results, review status, endpoint/main state, assumptions, risks and human deployment handoff.

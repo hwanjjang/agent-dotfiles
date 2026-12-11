@@ -19,6 +19,7 @@
   "candidate": "",
   "head": "",
   "base": "",
+  "base_sha": "",
   "verdict": "NOT_RUN",
   "findings": [],
   "record_url": "",

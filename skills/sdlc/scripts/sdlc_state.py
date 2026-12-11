@@ -25,6 +25,8 @@ ENDPOINTS = ('local', 'pr', 'pre-merge', 'main')
 LIMIT = 10
 REVIEW_WORKFLOW = '2026-10-01'
 DESIGN_REVIEW_GATE = '2026-12-09'
+MERGE_STOP_GATE = '2026-12-12'
+RESIDUAL_RISK_STATUSES = ('clear', 'needs-human', 'unknown')
 # New tasks record this; tasks initialized before 2026-10-30 have no field and keep medium.
 REVIEWER_EFFORT_DEFAULT = 'high'
 DESIGN_REVIEW_SKIP_CRITERIA = (
@@ -59,6 +61,40 @@ def revised_review(state):
 
 def has_design_review_gate(state):
     return state.get('design_review_gate') == DESIGN_REVIEW_GATE
+
+
+def has_merge_stop_gate(state):
+    return state.get('merge_stop_gate') == MERGE_STOP_GATE
+
+
+def is_commit_sha(value):
+    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{40}', value) is not None
+
+
+def validate_base_sha_pair(review_base_sha, target_base_sha, required=False):
+    for val in (review_base_sha, target_base_sha):
+        require(val is None or isinstance(val, str), 'Base commit SHA must be a 40-character lowercase hex string')
+    rev_present = review_base_sha is not None and review_base_sha != ''
+    tgt_present = target_base_sha is not None and target_base_sha != ''
+    if not required and not rev_present and not tgt_present:
+        return
+    require(is_commit_sha(review_base_sha) and is_commit_sha(target_base_sha),
+            'Base commit SHA must be a 40-character lowercase hex string')
+    require(review_base_sha == target_base_sha,
+            'Base branch commit drifted since PR review; rebase/reverify or escalate NEEDS_HUMAN')
+
+
+def validate_residual_risk(gate, required=False):
+    status = gate.get('residual_risk_status')
+    summary = gate.get('residual_risk_summary')
+    if not required and status is None:
+        require(summary is None or isinstance(summary, str), 'Residual risk summary must be a string')
+        return
+    require(isinstance(status, str) and status in RESIDUAL_RISK_STATUSES,
+            'Residual merge risk status must be clear, needs-human, or unknown')
+    require(status == 'clear',
+            'Residual or irreversible merge risk requires NEEDS_HUMAN decision before integration')
+    require(nonempty(summary), 'Residual risk assessment summary required')
 
 
 def verification_stages(state):
@@ -111,8 +147,12 @@ def load(root, task):
             and state.get('endpoint') in ENDPOINTS, 'Invalid task routing')
     require(state.get('review_workflow') in (None, REVIEW_WORKFLOW), 'Unknown review workflow revision')
     require(state.get('design_review_gate') in (None, DESIGN_REVIEW_GATE), 'Unknown design review gate revision')
+    require(state.get('merge_stop_gate') in (None, MERGE_STOP_GATE), 'Unknown merge stop gate revision')
     if has_design_review_gate(state):
         require(revised_review(state), 'Design review gate requires the revised PR workflow')
+    if has_merge_stop_gate(state):
+        require(state['mode'] == 'implementation' and state['endpoint'] == 'main' and revised_review(state),
+                'Merge stop gate requires a main-endpoint PR implementation route')
     if revised_review(state):
         require(state['mode'] == 'implementation' and state['endpoint'] != 'local',
                 'PR review workflow requires a PR implementation route')
@@ -183,6 +223,8 @@ def initialize(root, task, mode, change_kind, endpoint, criteria):
         if mode == 'implementation' and endpoint != 'local':
             state['review_workflow'] = REVIEW_WORKFLOW
             state['design_review_gate'] = DESIGN_REVIEW_GATE
+            if endpoint == 'main':
+                state['merge_stop_gate'] = MERGE_STOP_GATE
         event(state, 'initialized')
         atomic_json(path, state)
     return state
@@ -459,10 +501,14 @@ def validate_review_findings(review, revised=False):
 
 
 def validate_review(review, candidate, revised=False, expected_effort=REVIEWER_EFFORT_DEFAULT,
-                    effort_authority=None):
+                    effort_authority=None, require_base_sha=False):
     validate_reviewer_configuration(review, revised, expected_effort, effort_authority)
     for key in ('head', 'base', 'record_url', 'record_id'):
         require(nonempty(review.get(key)), f'Missing review {key}')
+    base_sha = review.get('base_sha')
+    require(base_sha is None or isinstance(base_sha, str), 'Review base_sha must be a 40-character lowercase hex string')
+    if require_base_sha or (base_sha is not None and base_sha != ''):
+        require(is_commit_sha(base_sha), 'Review base_sha must be a 40-character lowercase hex string')
     require(review.get('candidate', review.get('head')) == candidate and review.get('verdict') == 'PASS',
             'Review not current PASS')
     validate_review_findings(review, revised)
@@ -742,7 +788,7 @@ def validate_documentation(root, data):
         for ref in captures: check_ref(root, ref)
 
 
-def validate_merge_gate(root, gate, review_receipt):
+def validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=False):
     require(isinstance(gate, dict), 'Current pre-merge gate receipt required')
     review = review_receipt['review']
     require(gate.get('head') == review['head'] and gate.get('base') == review['base']
@@ -754,6 +800,8 @@ def validate_merge_gate(root, gate, review_receipt):
             'Missing current merge observation/authority')
     require(isinstance(gate.get('evidence'), list) and gate['evidence'], 'Missing merge gate evidence')
     for ref in gate['evidence']: check_ref(root, ref)
+    validate_base_sha_pair(review.get('base_sha'), gate.get('base_sha'), required=enforce_stop_rules)
+    validate_residual_risk(gate, required=enforce_stop_rules)
 
 
 def validate_premerge_readiness(root, state, gate):
@@ -774,6 +822,8 @@ def validate_premerge_readiness(root, state, gate):
     require(gate['production_trigger'] != 'unknown', 'Inspect production coupling before readiness')
     require(isinstance(gate.get('evidence'), list) and gate['evidence'], 'Missing readiness evidence')
     for ref in gate['evidence']: check_ref(root, ref)
+    validate_base_sha_pair(review.get('base_sha'), gate.get('base_sha'), required=False)
+    validate_residual_risk(gate, required=False)
     authority_ref = gate.get('authority')
     require(isinstance(authority_ref, dict) and authority_ref.get('kind') == 'pre-merge-authority',
             'Missing scoped pre-merge authority reference')
@@ -887,7 +937,8 @@ def check_receipt(root, state, stage, receipt):
         reviewer_effort_authority(root, state, receipt)
     if stage == 'pr-review':
         effort, effort_authority = reviewer_effort_authority(root, state)
-        validate_review(receipt.get('review'), receipt['candidate'], revised_review(state), effort, effort_authority)
+        validate_review(receipt.get('review'), receipt['candidate'], revised_review(state), effort, effort_authority,
+                        require_base_sha=has_merge_stop_gate(state))
     if stage in ('independent-verification', 'pr-review', 'correction', 'merge') and state['mode'] == 'implementation':
         for prior in ('self-verification', 'independent-verification', 'pr-review'):
             if STAGES.index(prior) >= STAGES.index(stage): break
@@ -910,14 +961,21 @@ def check_receipt(root, state, stage, receipt):
                     'Completion differs from reviewed candidate')
     if stage == 'merge':
         require(state['endpoint'] == 'main', 'Only main endpoint can integrate')
-        validate_merge_gate(root, receipt.get('merge_gate'), state['stages']['pr-review']['history'][-1]['receipt'])
-        merge = receipt.get('merge', {})
+        review_receipt = state['stages']['pr-review']['history'][-1]['receipt']
+        enforce = has_merge_stop_gate(state)
+        validate_merge_gate(root, receipt.get('merge_gate'), review_receipt, enforce_stop_rules=enforce)
+        merge = receipt.get('merge')
+        require(isinstance(merge, dict), 'Incomplete merge/main receipt')
         require(merge.get('delegated') is True and merge.get('production_trigger') == 'none'
                 and merge.get('protections_satisfied') is True and merge.get('required_ci_passed') is True
                 and nonempty(merge.get('base'))
-                and merge.get('expected_head') == state['stages']['pr-review']['history'][-1]['receipt']['review']['head']
+                and merge.get('expected_head') == review_receipt['review']['head']
                 and nonempty(merge.get('main_commit')) and nonempty(merge.get('record_url'))
                 and merge.get('remote_main_verified') is True, 'Incomplete merge/main receipt')
+        validate_base_sha_pair(review_receipt['review'].get('base_sha'), merge.get('base_sha'), required=enforce)
+        merge_risk = merge.get('residual_risk_status')
+        if enforce or merge_risk is not None:
+            require(merge_risk == 'clear', 'Merge receipt requires clear residual risk status')
 
 
 def check_completed(root, state, stage):
@@ -1021,7 +1079,7 @@ def validate(root, task, stage=None, checkpoint=None, gate=None):
         if state['endpoint'] == 'pre-merge':
             validate_premerge_readiness(root, state, gate)
         else:
-            validate_merge_gate(root, gate, review_receipt)
+            validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=has_merge_stop_gate(state))
         for item in verification_stages(state):
             require(state['stages'][item]['history'][-1]['receipt']['candidate'] == reviewed,
                     'Verification and review attest different candidates')
