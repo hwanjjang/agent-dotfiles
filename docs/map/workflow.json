@@ -262,8 +262,8 @@
       "id": "merge",
       "title": "Merge",
       "phase": "deliver",
-      "summary": "Integrate only after the required gates and explicit merge authority.",
-      "gate": "Only for an authorized main endpoint",
+      "summary": "Integrate only after the required gates, base_sha/residual-risk Go/No-Go checks, and explicit merge authority.",
+      "gate": "Authorized main endpoint; stop with NEEDS_HUMAN on base_sha drift or irreversible/residual risk",
       "handoff": "Verified integration result.",
       "steps": [
         {

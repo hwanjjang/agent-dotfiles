@@ -172,8 +172,9 @@ The independent-verification stage is historical only in the revised PR route; n
 
 ## Merge: authorized durable PR/task record
 
-- Pre-merge expected head/base, authority source and endpoint.
+- Pre-merge expected head/base, exact 40-hex `base_sha` matching `pr-review`, authority source and endpoint.
 - Current artifact validation/content assessment, self-verification, review record/verdict, finding resolution and CI/check IDs.
+- Go/No-Go stop assessment: `residual_risk_status` (`clear` required to integrate; `needs-human` stops and escalates) and concise `residual_risk_summary` covering rollback/irreversibility and accepted limitations.
 - Repository protections, merge method/queue and deployment-coupling assessment.
 - Actual merge operation/result, stable record ID and resulting main commit.
 - Remote PR/main readback and required post-merge checks.
