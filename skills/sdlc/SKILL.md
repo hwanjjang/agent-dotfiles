@@ -27,10 +27,11 @@ Turn a request into a verified outcome at its authorized endpoint. Read the targ
 ## Artifact retention and commit preparation
 
 Read [artifact retention and commit checks](references/artifact-retention.md) when
-selecting output paths, preparing commits, or handing off evidence. Keep generated
+selecting output paths, preparing commits, cleaning up after merge, or handing off evidence. Keep generated
 state and runs in ignored `/reports/` and `/.archify/`; track maintained documents,
 reusable tools and selected durable evidence separately. Clean the proposed changes
-before final verification and commit. Use the target repository's one read-only
+before final verification and commit, and clean task-owned disposable files and
+runtime resources after merge under the [post-merge cleanup policy](../../policies/pr-workflow.md#post-merge-cleanup). Use the target repository's one read-only
 checker for staged content, actual outgoing commits and CI; report absent enforcement.
 Required evidence, self-verification and PR review gates remain mandatory.
 
@@ -67,7 +68,7 @@ At `pre-merge`, finish the existing completion stage with a `merge-ready` output
 
 Respect the selected endpoint. Before an authorized merge, validate current artifacts, exact head/base and `base_sha` (40-hex target base commit matching `pr-review`), required tests and CI, eligible PR-review PASS, resolved Must Fix findings, repository protections, and `residual_risk_status: "clear"` with summary. Stop with `NEEDS_HUMAN` on base drift (until rebased and reverified) or irreversible/accumulated residual risk rather than auto-merging. Inspect actual deployment coupling; default authority excludes production deployment. Bind direct merge to expected head and reconcile the result before retrying.
 
-Verify remote main integration when applicable. Store post-commit/post-merge receipts in the authorized durable PR/task record without recursive evidence-only commits. Report acceptance outcomes, changed files, actual test/smoke results, review and merge state, assumptions, unresolved risks, and human-owned deployment handoff. Readiness and cross-host claims must state what was actually exercised.
+Verify remote main integration when applicable. Store post-commit/post-merge receipts in the authorized durable PR/task record without recursive evidence-only commits. After verified merge and durable handoff, clean up task-owned disposable build artifacts, temporary/scratch files, booted emulators/simulators, ephemeral services, and temporary worktrees/profiles per [post-merge cleanup](references/artifact-retention.md#post-merge-cleanup), preserving referenced receipts until completion validation passes and never deleting pre-existing user resources or durable evidence. Report acceptance outcomes, changed files, actual test/smoke results, review and merge state, cleanup outcomes, assumptions, unresolved risks, and human-owned deployment handoff. Readiness and cross-host claims must state what was actually exercised.
 
 Templates: [stage deliverables](assets/stage-deliverables.md), [smoke scenario](assets/smoke-scenario.md), [delegation receipt](assets/delegation-receipt.json). Copy only applicable sections and fill them with real evidence.
 
@@ -144,3 +145,7 @@ New PR implementation tasks record `design_review_gate: "2026-12-09"` and requir
 ## 2026-12-12 merge Go/No-Go stop rules amendment
 
 New `main`-endpoint PR implementation tasks record `merge_stop_gate: "2026-12-12"` and enforce two Go/No-Go stop rules at `pre-merge` and `merge` without adding a new stage or redundant post-pre-merge review round: exact 40-hex `base_sha` matching against `pr-review` (stopping on target base drift until rebased/reverified) and explicit `residual_risk_status: "clear"` with a nonempty `residual_risk_summary` (stopping with `NEEDS_HUMAN` on irreversible blast radius or accumulated residual risk). Historical tasks without `merge_stop_gate` and `pre-merge` readiness routes remain compatible while still rejecting explicit `base_sha` mismatches or `needs-human` risk escalations. See [integration gates](references/verification.md#pre-merge-readiness-and-integration-gates) and [state contract](references/state-contract.md#merge-gono-go-stop-rules-2026-12-12).
+
+## 2026-12-12 post-merge cleanup amendment
+
+After a verified merge and durable post-merge record publication, clean up task-owned disposable build outputs, one-off temporary/scratch files, booted emulators/simulators, ephemeral services/containers, temporary review checkouts/worktrees, and merged local branches under the [portable post-merge cleanup policy](../../policies/pr-workflow.md#post-merge-cleanup) and [SDLC cleanup ordering](references/artifact-retention.md#post-merge-cleanup), preserving referenced receipts until `validate --checkpoint completion` passes and never touching pre-existing user resources or durable evidence. Report cleaned, preserved, and skipped/failed items in completion.

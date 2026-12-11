@@ -184,7 +184,7 @@
       "adopted_revision": "aeac41d4d005999432bb7312f7ff06383a91d59d",
       "adopted_path": "skills/planning-and-task-breakdown",
       "supporting_sources": {
-        "policies/pr-workflow.md": "ae3c507a4480a203a2029864691112091c88e506b0c1a8e7783c011179c4caf3"
+        "policies/pr-workflow.md": "5572d5409aea0d91a68127f3026de64f7538e2caee75795aa55e1180e099f14d"
       }
     },
     {
@@ -209,10 +209,10 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "91c6c94ee48e3f81276ff4add2ddc56be7b06fefef458c36e58288329fe3fbbc",
+      "local_skill_sha256": "7961bd65883d1c74e19a5883a532973c5c0dff40c7ceca0dee93ef49b3d6223a",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "02e255de09ec1a807bc9526220d2ecd1324815536e72fe3cae181045ffcc4f45",
-        "skills/sdlc/references/verification.md": "7d7941bdbc3349f1e55e47e649935eaf1cd865d937e6e038e5699e4825418537",
+        "skills/sdlc/references/verification.md": "bd1a8013d03464d305f54b2e214dd703f264f4c5574898e6bb2661edf0253c51",
         "skills/sdlc/references/optional-reviewers.md": "378834096b8976ba510750fe698b9793b9616a43fee2c012ada4436efed989b2",
         "skills/sdlc/references/host-adapters.md": "4115877fa797d06fa9a8da1e6f128b2a53ed8180cd44632e3bd7dc9b4879f0fe",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",

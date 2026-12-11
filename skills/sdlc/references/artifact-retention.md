@@ -70,6 +70,31 @@ evidence-only commits that invalidate their own candidate identity.
    the actual index. Resolve failures explicitly, re-stage intentionally, and rerun affected
    checks. Working-tree success does not prove the staged candidate passes.
 
+## Post-merge cleanup
+
+After an authorized merge is verified on remote `main` and durable post-merge
+records are published, apply the portable
+[post-merge cleanup policy](../../../policies/pr-workflow.md#post-merge-cleanup)
+for all task-owned build outputs, temporary/scratch files, booted emulators or
+simulators, ephemeral containers/servers, temporary review checkouts/profiles
+(e.g., `review_workspace.py remove`), task-created worktrees, and merged local
+branches, honoring its ownership and safety boundaries.
+
+Preserve SDLC validation order when cleaning local state:
+
+1. **Before `validate --checkpoint completion`:** clean disposable build
+   outputs, unreferenced scratch/temp files, task-started emulators/simulators,
+   test servers/containers, and temporary review worktrees/profiles while
+   keeping every file referenced by `reports/sdlc/<task>/artifacts.json` intact
+   so completion digest validation succeeds.
+2. **After `validate --checkpoint completion` passes and durable handoff is
+   confirmed:** optional disposal of bulky local-only raw logs/captures under
+   `reports/sdlc/<task>/` or `/.archify/` is permitted only after verifying that
+   required durable evidence survives outside local reports. Never remove
+   tracked deliverables, rollback backups, or pre-existing user resources.
+3. **Report outcomes in completion:** list cleaned artifacts/resources,
+   preserved items with reasons, and any skipped or failed cleanup step.
+
 ## One read-only checker, three entry points
 
 When implementing or auditing repository enforcement, require the same checker from

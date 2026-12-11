@@ -92,7 +92,7 @@ The [stage templates](../assets/stage-deliverables.md) define minimum content. R
 | pr-review | Actual authorized PR review/comment plus `R/pr-review.md` index: stable record ID/URL, exact head/base, eligible configuration receipt, findings/verdict → corrections/merge. |
 | correction | Revisioned finding-response/re-review records, corrective diff, renewed affected checks and reviewer resolution → merge. Skip with reason when no correction is needed. |
 | merge | Pre-merge gate and durable post-merge receipt: expected head/base, exact `base_sha` match, `residual_risk_status: "clear"` with summary (for `merge_stop_gate: "2026-12-12"`), CI/review IDs, authority, actual merge/main result and required checks → completion. |
-| completion | Authorized durable PR/task record, or `R/completion.md` locally: AC outcomes, artifact index, changes/tests/review, endpoint result, risks and deployment handoff → AK. Pre-merge also requires the `merge-ready` output and receipt with `merge_authorized: false`. |
+| completion | Authorized durable PR/task record, or `R/completion.md` locally: AC outcomes, artifact index, changes/tests/review, endpoint result, post-merge cleanup outcomes, risks and deployment handoff → AK. Pre-merge also requires the `merge-ready` output and receipt with `merge_authorized: false`. |
 
 The CLI is stage-aware; future reports are not prerequisites for an earlier gate. Pre-commit requires applicable design/build/self-verification evidence, not a nonexistent PR review. Pre-merge requires current self-verification and PR review. Completion at main requires actual merge evidence. Completion at pre-merge requires current merge-ready evidence but no merge execution or post-merge artifact.
 
@@ -136,3 +136,7 @@ New PR implementation tasks (`design_review_gate: "2026-12-09"`) require passing
 ## 2026-12-12 merge Go/No-Go stop rules
 
 New `main`-endpoint PR implementation tasks (`merge_stop_gate: "2026-12-12"`) enforce exact 40-hex `base_sha` matching (`gate.base_sha == review.base_sha`) and explicit `residual_risk_status: "clear"` with `residual_risk_summary` at `pre-merge` and `merge`, stopping with `NEEDS_HUMAN` on base drift (until rebased/reverified) or irreversible/accumulated residual risk without adding a new stage. See [integration gates](verification.md#pre-merge-readiness-and-integration-gates) and [state contract](state-contract.md#merge-gono-go-stop-rules-2026-12-12).
+
+## 2026-12-12 post-merge cleanup
+
+After verified remote `main` integration and durable post-merge receipt publication, apply [post-merge cleanup](artifact-retention.md#post-merge-cleanup) (linked to the portable [PR workflow cleanup policy](../../../policies/pr-workflow.md#post-merge-cleanup)) to remove task-owned build outputs, temporary/scratch files, booted emulators/simulators, ephemeral services, and temporary worktrees/profiles without deleting referenced completion receipts before `validate --checkpoint completion` passes or touching pre-existing user state. Report cleanup outcomes in completion.

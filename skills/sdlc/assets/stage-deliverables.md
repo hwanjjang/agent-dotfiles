@@ -198,6 +198,7 @@ The independent-verification stage is historical only in the revised PR route; n
 - Changed files and reasons; actual test/smoke scenarios/results and limitations.
 - Self-verification and PR review state; final documentation/diagram check and no remaining author-selected changes.
 - Actual authorized endpoint reached, PR/main commit when applicable.
+- Post-merge cleanup summary (when merged): task-owned build outputs, temp/scratch files, booted emulators/simulators, services, worktrees/branches cleaned, items intentionally preserved with rationale, and any skipped/failed cleanup step.
 - Assumptions and unresolved risks; unselected recommendations remain in the review record without separate management.
 - Human deployment handoff; no claim of production deployment or observation performed by this workflow.
 - Durable decisions/evidence index, recipient retrieval check, CI expiration and owner;
