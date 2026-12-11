@@ -171,7 +171,7 @@ Before integrating into `main`, apply two Go/No-Go stop rules without adding an 
 
 Inspect workflows and external deployment linkage before merge. Human-owned production deployment is outside this default route; unresolved coupling stops the triggering action. For uncertain external execution, read actual state before retrying to avoid duplicate commits/PRs/merges.
 
-After authorized merge, verify PR state, resulting remote main commit and required main checks. Keep pre-merge and actual post-merge receipts in authorized durable PR/task storage without rewriting the candidate they attest. Complete with AC outcomes and references, changed files, actual test/smoke scenarios/results, review status, endpoint/main state, assumptions, risks and human deployment handoff.
+After authorized merge, verify PR state, resulting remote main commit and required main checks. Keep pre-merge and actual post-merge receipts in authorized durable PR/task storage without rewriting the candidate they attest. Clean up task-owned disposable build artifacts, temporary/scratch files, booted emulators/simulators, ephemeral services, and temporary review checkouts/worktrees per [post-merge cleanup](artifact-retention.md#post-merge-cleanup) while preserving referenced receipts until `validate --checkpoint completion` passes. Complete with AC outcomes and references, changed files, actual test/smoke scenarios/results, review status, endpoint/main state, cleanup outcomes, assumptions, risks and human deployment handoff.
 
 
 ## 2026-09-08 amendment

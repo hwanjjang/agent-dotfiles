@@ -53,6 +53,47 @@ conventions; this policy mandates neither all-draft nor all-ready PRs.
 closing references; [security](security.md) owns disclosure boundaries. A PR
 preparation result is not an independent review or a merge authorization.
 
+## Post-merge cleanup
+
+After verifying that a PR is merged on the remote target branch and required
+durable records (PR comments, issue updates, or selected tracked evidence) are
+in place, clean up **task-owned** disposable files and runtime resources rather
+than leaving them behind on the host:
+
+- **Build and generated outputs:** task-created build directories, compiled test
+  binaries, intermediate bundles, derived build data, and temporary coverage or
+  package outputs that are not maintained deliverables or shared toolchain
+  caches.
+- **One-off temporary and scratch files:** `/tmp` scratch files, throwaway
+  verification or reproduction scripts, temporary test databases/fixtures,
+  one-off dumps, debug logs, and unreferenced local captures created solely for
+  the task.
+- **Emulators, simulators, services, and temporary workspaces:** Android
+  emulators, iOS simulators, ephemeral Docker containers/volumes/networks,
+  local dev/test servers, headless browser sessions, temporary review checkouts
+  or permission profiles, and task-created linked Git worktrees (`git worktree
+  remove` followed by `git worktree prune`) plus the merged local feature branch
+  (`git branch -d`; use forced branch deletion only after confirming remote
+  squash/merge integration).
+
+Apply strict ownership and safety limits before deleting or stopping anything:
+
+1. **Verify task ownership first.** Record created paths, PIDs, container IDs,
+   worktree paths, and booted emulator/simulator IDs during the task; stop or
+   remove only resources confirmed to belong to the merged task.
+2. **Never delete pre-existing, shared, or durable state.** Preserve user-owned
+   or previously running emulators/simulators, servers, containers, unrelated
+   worktrees, uncommitted user work, shared SDK/package caches, credentials,
+   tracked files, durable evidence, and rollback backups.
+3. **Avoid blanket destructive commands.** Never run `git clean -fdx`, broad
+   `rm -rf` on shared parent directories, unscoped `killall`/`pkill`, blanket
+   shutdown/deletion of all simulators/emulators, or unscoped container/volume
+   prunes to clean a single task.
+4. **Report cleanup honestly.** Summarize what was removed/stopped, what was
+   intentionally preserved (and why), and any cleanup failure or skipped item.
+   A cleanup failure does not undo a verified merge, but never claim the
+   workspace is clean without observing it.
+
 ## Sources and adaptations
 
 Selected 2026-10-17. The [decision record](../docs/decisions/pr-workflow.md) pins

@@ -1317,7 +1317,7 @@
         "For PR work, select eligible independent reviewers, deduplicate matching required/additional roles and apply code-review-and-quality inside each assigned context. Preserve findings through fallback, correction and renewed review.",
         "Before dispatch, prepare each reviewer's execution so it runs the required checks without coordinator approvals: the narrowest host setting, a preflight in the reviewer's environment, hashed offline evidence and, after the return, an integrity check against a record kept outside the reviewer's checkout.",
         "Treat enforced reviewer isolation as optional unless explicitly required; record actual evidence and limitations while retaining model, effort, independence and action limits.",
-        "Stop at the selected endpoint. Pre-merge means verified readiness without merge authority; an authorized main merge checks exact head/base, 40-hex base_sha match against pr-review, and residual_risk_status: clear (stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk), followed by remote integration verification.",
+        "Stop at the selected endpoint. Pre-merge means verified readiness without merge authority; an authorized main merge checks exact head/base, 40-hex base_sha match against pr-review, and residual_risk_status: clear (stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk), followed by remote integration verification and task-owned post-merge cleanup.",
         "Resolve review-transfer destination, input manifest and existing authority; inspect available action records and report evidence limits."
       ],
       "outputs": [
@@ -2572,7 +2572,8 @@
       "usage": "Apply alongside destination conventions when choosing merge units or updating a PR.",
       "behavior": [
         "Keeps related tests and documentation with each change.",
-        "Separates task dependencies, PR topology and publication authority."
+        "Separates task dependencies, PR topology and publication authority.",
+        "Cleans up task-owned disposable build outputs, temp/scratch files, booted emulators/simulators, ephemeral services, and temporary worktrees/branches after verified merge while preserving durable evidence and pre-existing user state."
       ],
       "outputs": [
         "Reviewable merge units and candidate-bound evidence."
@@ -3654,6 +3655,11 @@
       "from": "sdlc",
       "to": "policy-issue-workflow",
       "label": "Assesses material updates at each stage"
+    },
+    {
+      "from": "sdlc",
+      "to": "policy-pr-workflow",
+      "label": "Applies PR boundaries and post-merge cleanup rules"
     },
     {
       "from": "policy-issue-workflow",
