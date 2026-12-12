@@ -156,10 +156,11 @@ Use [effort authority](../state-contract.md#reviewer-effort-authority) and [shar
 
 ## 2026-10-15 additional optional PR reviewers
 
-Source: AK requested Grok 4.7 high and Gemini 3.8 high as additional review-only
-contexts with PR comments, skipping limits/outages. Follow the
-[optional-review contract](../optional-reviewers.md). Its pinned model/high settings
-supersede latest-GA/intent-derived effort only for these optional contexts. Preserve
+AK requested additional review-only contexts with PR comments, skipping limits
+and outages. The 2026-12-12 update selects Gemini 4 Neon at high effort.
+Use the [optional-review contract](../optional-reviewers.md) for additional
+reviewers and the [required reviewer rules](../host-adapters.md#required-pr-reviewer-selection)
+when Gemini covers a required fallback. Preserve
 the required review/fallback gate; optional unavailability is not a readiness block.
 Main publishes attributed results; the builder implements all selected fixes.
 
