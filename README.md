@@ -55,6 +55,9 @@ Evidence-bound caller triage is available; automatic diagnosis and promotion-eli
 
 The [Paseo builder selection guide](docs/guides/paseo-builder-quota.md) describes
 quota-based delegation from a saved coordinator profile.
+The [Model & Effort Router](docs/guides/model-effort-router/README.md) compares
+eligible combinations by cost per acceptance at similar success rates. Try a
+synthetic offline replay or opt into a Jev shadow comparison without changing dispatch.
 
 The shared [logging policy](policies/logging.md) combines Addy Osmani's severity
 and structured-event rules with Matt Pocock's temporary debug-log cleanup rules.

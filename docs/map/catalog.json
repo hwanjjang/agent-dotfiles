@@ -2997,6 +2997,32 @@
       ]
     },
     {
+      "id": "model-effort-router",
+      "title": "Model & Effort Router",
+      "kind": "guide",
+      "group": "start",
+      "status": "available",
+      "source": "docs/guides/model-effort-router/README.md",
+      "summary": "Compare eligible model and effort pairs at similar task or issue success rates.",
+      "when": [
+        "Evaluating a new model against a comparable benchmark or local outcomes."
+      ],
+      "usage": "Replay the synthetic task offline before opting into a Jev shadow comparison.",
+      "behavior": [
+        "Checks comparable evidence and selects the lowest cost per acceptance within a success margin.",
+        "Keeps the recommendation separate from actual assignment and outcome."
+      ],
+      "outputs": [
+        "A model and effort recommendation or an abstention, with no change to dispatch."
+      ],
+      "tags": [
+        "routing",
+        "benchmark",
+        "effort",
+        "jev"
+      ]
+    },
+    {
       "id": "observation-store",
       "title": "Private observations",
       "kind": "guide",
@@ -3521,6 +3547,11 @@
     }
   ],
   "relationships": [
+    {
+      "from": "overview",
+      "to": "model-effort-router",
+      "label": "Compare model and effort combinations"
+    },
     {
       "from": "overview",
       "to": "modular-sdlc",
