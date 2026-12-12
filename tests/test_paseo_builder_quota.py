@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -13,13 +14,30 @@ def report(source, **windows):
 class BuilderQuotaTest(unittest.TestCase):
     def test_scoped_windows_and_ties(self):
         reports = [
-            report("claude", weekly=80, weekly_model_opus=60, weekly_model_fable=1),
+            report("claude", weekly=80, weekly_model_sonnet=60, weekly_model_opus=0, weekly_model_fable=1),
             report("codex", weekly=60),
-            report("antigravity", **{"gemini-weekly": 70, "gemini-5h": 60, "3p-5h": 1}),
+            report("antigravity", **{"gemini-weekly": 70, "gemini-5h": 60, "3p-5h": 60}),
         ]
-        self.assertEqual(select(reports)["remainingPct"], dict(opus=60, sol=60, neon=60))
-        for excluded, expected in [((), "opus"), (["opus"], "sol"), (["sol", "opus"], "neon")]:
-            self.assertEqual(select(reports, excluded)["builder"], expected)
+        order = ["sonnet", "agy-sonnet", "sol", "neon"]
+        self.assertEqual(select(reports)["remainingPct"], dict.fromkeys(order, 60))
+        for index, expected in enumerate(order):
+            self.assertEqual(select(reports, order[:index])["builder"], expected)
+        self.assertIsNone(select(reports, order)["builder"])
+
+    def test_claude_sonnet_window_names(self):
+        for window in ("weekly_sonnet", "weekly_model_sonnet_5_5",
+                       "weekly_model_claude-sonnet-5-5"):
+            with self.subTest(window=window):
+                rows = [report("claude", five_hour=75, weekly=90, **{window: 40})]
+                self.assertEqual(select(rows)["remainingPct"]["sonnet"], 40)
+
+    def test_antigravity_pools_are_independent(self):
+        for third_party, gemini, expected in [(0, 65, "neon"), (80, 0, "agy-sonnet")]:
+            rows = [report("antigravity", **{
+                "3p-weekly": 75, "3p-5h": third_party, "gemini-weekly": gemini,
+            })]
+            self.assertEqual(select(rows)["builder"], expected)
+            self.assertEqual(select(rows)["remainingPct"]["agy-sonnet"], min(75, third_party))
 
     def test_highest_score_and_missing_fallback(self):
         rows = [report("claude", weekly=80), report("codex", weekly=85)]
@@ -38,12 +56,27 @@ class BuilderQuotaTest(unittest.TestCase):
     def test_global_codex_windows_block_assignment(self):
         for limit in ("86400s", "individual_limit"):
             rows = [report("codex", weekly=90, **{limit: 0}), report("claude", weekly=50)]
-            self.assertEqual(select(rows)["builder"], "opus")
+            self.assertEqual(select(rows)["builder"], "sonnet")
 
     def test_exhausted_window_wins_over_unknown(self):
         rows = [report("antigravity", **{"gemini-5h": 0, "gemini-weekly": None})]
         self.assertEqual(select(rows)["remainingPct"]["neon"], 0)
         self.assertIsNone(select(rows)["builder"])
+
+    def test_cli_exclusions(self):
+        args = ["selector"]
+        for key in ("sonnet", "agy-sonnet", "sol", "neon"):
+            args.extend(["--exclude", key])
+        with patch("scripts.paseo_builder_quota.subprocess.run") as run:
+            run.return_value.stdout = "[]"
+            with patch("sys.argv", args), patch("builtins.print") as output:
+                self.assertEqual(main(), 1)
+                self.assertIsNone(json.loads(output.call_args[0][0])["builder"])
+            with patch("sys.argv", ["selector", "--exclude", "opus"]), patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as error:
+                    main()
+                self.assertEqual(error.exception.code, 2)
+            run.assert_called_once()
 
     def test_probe_uses_selected_daemon(self):
         for flag, value in [("--home", "/example/daemon"), ("--host", "localhost:6768")]:

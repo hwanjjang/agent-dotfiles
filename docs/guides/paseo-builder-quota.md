@@ -1,8 +1,21 @@
 # Set up quota-aware builders on another Paseo host
 
-Choose a Fable or Astra coordinator when starting a new Paseo agent. For an
-implementation request, it selects a high-effort worker using the destination
+Choose a Fable, Astra, Opus or Neon coordinator when starting a new Paseo agent.
+For an implementation request, it selects a high-effort worker using the destination
 host's remaining account quotas and keeps that worker for follow-up fixes.
+
+## Upgrade from automatic Opus selection
+
+Pause dispatch and save the old selector and profiles locally. Install the new
+selector first, then update the profiles and coordinator prompts below. Remove
+`--exclude opus` from retries. It now produces `invalid choice: 'opus'` because
+both Opus builders are explicit choices. To exclude a blocked Sonnet builder,
+use `--exclude sonnet` for Claude or `--exclude agy-sonnet` for Antigravity.
+
+Check the installed selector's `--help` against the four automatic keys below.
+Verify routing in a new session before resuming dispatch. To undo the upgrade,
+pause dispatch, restore the previous profiles and then the old selector. Confirm
+that `--help` lists `opus` again and verify the restored mapping in a new session.
 
 ## 1. Prepare the destination host
 
@@ -36,37 +49,42 @@ Use an endpoint accessible from the agent's environment.
 Use Python 3.7+ and a Paseo CLI supporting `usage ls --refresh --json`.
 The install command replaces the file at this dedicated path on an update.
 Keep local quota output private. A successful probe returns a builder key,
-reason and remaining percentages. For example, a synthetic result with Opus
-at 30%, Sol at 60% and Neon unknown selects `sol`. A failed command means the
-probe could not obtain a report. Check the daemon target, CLI path and provider
-sign-in from the coordinator's execution environment.
+reason and remaining percentages. For example, a synthetic result with Sonnet
+at 30%, Antigravity Sonnet at 40%, Sol at 60% and Neon unknown selects `sol`.
+If the probe cannot obtain a report, check the daemon target, CLI path and
+provider sign-in from the coordinator's execution environment.
 
 ## 2. Save the profiles on that host
 
 Enable **Settings → Host → Tools & prompts → Enable tools**. Under **Agent
-profiles → New profile**, save these six named profiles with **High** thinking.
+profiles → New profile**, save these ten named profiles with **High** thinking.
 Verify each model, mode and effort exists on the destination before using it.
-Use the regular Gemini Neon model. Keep accounts and provider settings local.
+Use the regular Gemini Neon model. The modes below are examples. Keep permission
+choices, account IDs and provider settings local.
 
 | Profile name | Provider / model ID | Mode ID | When to use |
 | --- | --- | --- | --- |
 | Coordinator · Fable | `claude/claude-fable-5-2` | `default` | Coordinate an implementation task |
-| Coordinator · Astra | `codex/gpt-6.2-astra` | `auto` | Coordinate an implementation task |
-| Builder · Opus | `claude/claude-opus-5-5` | `acceptEdits` | Implement when selected as opus |
+| Coordinator · Astra | `codex/gpt-6.3-astra` | `auto` | Coordinate an implementation task |
+| Coordinator · Opus | `claude/claude-opus-5-5` | `default` | Coordinate an implementation task |
+| Coordinator · Neon | `antigravity/gemini-4-neon` | `default` | Coordinate an implementation task |
+| Builder · Sonnet | `claude/claude-sonnet-5-5` | `acceptEdits` | Implement when selected as sonnet |
+| Builder · Sonnet (Antigravity) | `antigravity/claude-sonnet-5-5` | `default` | Implement when selected as agy-sonnet |
 | Builder · Sol | `codex/gpt-6.2-sol` | `auto` | Implement when selected as sol |
 | Builder · Neon | `antigravity/gemini-4-neon` | `default` | Implement when selected as neon |
-| Builder · Sonnet | `claude/claude-sonnet-5-5` | `acceptEdits` | Implement on explicit request |
+| Builder · Opus | `claude/claude-opus-5-5` | `acceptEdits` | Implement on explicit request |
+| Builder · Agy Opus | `antigravity/claude-opus-5-5` | `default` | Implement on explicit request |
 
-Set the following **System prompt** on both coordinators. Substitute the installed
-selector path if the host uses another location.
+Set the following **System prompt** on all four coordinators. Adjust the
+selector path and daemon target for the host.
 
 ```text
 Keep this coordinator session for the task. Stop at the plan for plan-only work.
-For authorized implementation honor an explicit builder choice, including Sonnet.
-Otherwise run python3 "$HOME/.paseo/builder-routing/paseo_builder_quota.py"
+For authorized implementation honor an explicit builder choice, including Opus.
+Otherwise run python3 "$HOME/.paseo/builder-routing/paseo_builder_quota.py" --home "$HOME/.paseo"
 on the builder host before dispatch. Disclose an unknown-quota fallback. If the
 probe fails or returns no builder, report the blocker. Read list_profiles, match
-the returned key to Builder · Opus, Sol or Neon, and pass its provider/model,
+the returned key to Builder · Sonnet, Sonnet (Antigravity), Sol or Neon, and pass its provider/model,
 mode and high effort to create_agent. Verify that the selected profile is
 available. Give it the plan, decisions, revision, scope and acceptance checks.
 Record the workspace and agent IDs. Send review fixes to that child using
@@ -79,7 +97,7 @@ implementation authors and verify the result before completion.
 
 ## 3. Verify a new session
 
-1. Start a **new** agent with either coordinator profile. Ask it to list the six
+1. Start a **new** agent with any coordinator profile. Ask it to list all ten
    profiles, run the selector, and explain its choice without launching a worker.
    Confirm the reported model IDs and High effort against the host catalog.
 2. For an end-to-end check, give the coordinator a small authorized change in
@@ -91,7 +109,10 @@ implementation authors and verify the result before completion.
    more than one previously blocked candidate.
 
 For each candidate the selector takes the lowest matching remaining percentage.
-The largest positive score wins, with ties resolved in Opus, Sol, Neon order.
+The largest positive score wins. Break ties in the order
+`sonnet` → `agy-sonnet` → `sol` → `neon`. Claude Sonnet uses shared and
+Sonnet-specific windows. Antigravity Sonnet uses `3p-*` windows and Neon uses
+`gemini-*` windows. Both Opus builders require an explicit request.
 A missing or ambiguous account or an unavailable report produces an unknown
 score. When no measured candidate has headroom and Neon's quota is unknown, the
 selector returns Neon with that reason. If every eligible candidate is exhausted
