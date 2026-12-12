@@ -237,6 +237,46 @@ class MergeStopRulesTests(unittest.TestCase):
             with self.subTest(optional_bad=bad_gate), self.assertRaises(s.GateError):
                 s.validate_residual_risk(bad_gate, required=False)
 
+    def test_paired_review_renewal_after_build_and_verification(self):
+        from test_sdlc_state import finding
+        receipt, finish, original = self.advance_task_to_pr_review()
+        previous = finding('ANT-1', resolved=False)
+        blocked = receipt('pr-review', review=dict(findings=[previous]))
+        blocked.update(decision='BLOCKED', reason='Correction required')
+        finish('pr-review', blocked)
+        for stage in ('build', 'self-verification', 'pr-review', 'correction'):
+            self.cli('begin', '--stage', stage, '--objective', 'Verify corrected candidate')
+            if stage == 'build':
+                change = self.ref('fixed.diff', b'+fix', 'change-record')
+                value = receipt(stage, [change, self.ref('fixed.md', b'fixed', 'candidate-source')],
+                                author=original['author'])
+            elif stage == 'self-verification':
+                log = self.ref('new.log', b'checked again', 'execution-log')
+                results = dict(candidate='fixed', scenarios=[], not_applicable_reason='Fixture',
+                               runs=[dict(id='doc2', phase='document', candidate='fixed', command='check',
+                                          environment='temp', observed='ok', evidence=log['path'],
+                                          exit_code=0, status='passed')])
+                docs = dict(checked=True, summary='Rechecked', new_feature=False, ux_ui_changed=False,
+                            updates=[], manual=None)
+                value = receipt(stage, [log, self.ref('new.json', results, 'test-results'),
+                                        self.ref('docs.json', docs, 'documentation')])
+            elif stage == 'pr-review':
+                stale = dict(receipt(stage, review=original), candidate='fixed')
+                finish(stage, stale, success=False)
+                # The original reporter is unavailable. The remaining reviewer confirms the fix.
+                _, renewed = pair_fixture(self.root, failed=(0,))
+                for record in [renewed, *renewed['attempts']]:
+                    record.update(candidate='fixed', head='8'*40, diff_sha256=change['sha256'])
+                value = receipt(stage, review=renewed)
+                finish(stage, dict(value, candidate='fixed'), success=False)
+                renewed['findings'] = [finding('ANT-1')]
+            else:
+                value = receipt(stage)
+            finish(stage, dict(value, candidate='fixed'))
+        gate = self.build_merge_gate(head='8'*40, candidate='fixed')
+        self.ref('gate.json', gate)
+        self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(self.root / 'gate.json'))
+
     def test_paired_premerge_checks_every_account(self):
         receipt, finish, review = self.advance_task_to_pr_review(task='pair', endpoint='pre-merge')
         finish('pr-review', receipt('pr-review', review=dict(review, attempts=review['attempts'][:1])), success=False)

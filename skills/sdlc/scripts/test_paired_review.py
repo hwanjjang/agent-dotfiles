@@ -140,12 +140,43 @@ class PairTests(unittest.TestCase):
             record['author']['contributing_contexts'] = ['reviewer-0']
         with self.assertRaises(s.GateError):
             self.check(build, review)
+        for launcher in ['antigravity/gemini-4-neon', 'antigravity:gemini', 'agy-cli', 'paseo profile']:
+            with self.subTest(launcher=launcher), self.assertRaises(s.GateError):
+                s.provider_identity(launcher)
+        build['author']['contributing_contexts'] = 'not-an-array'
         with self.assertRaises(s.GateError):
-            s.provider_identity('antigravity/gemini-4-neon')
+            s.review_scope(self.root, build)
+
+    def test_plan_cli(self):
+        cli = [sys.executable, str(Path(s.__file__).with_name('reviewer_selection.py')), 'plan']
+        plan = json.loads(subprocess.check_output(cli + ['anthropic']))
+        self.assertEqual([r['provider'] for r in plan['primary']], ['openai', 'google'])
+        self.assertEqual(subprocess.run(cli + ['agy'], capture_output=True).returncode, 2)
+
+    def test_design_excludes_grok(self):
+        from test_design_review_gate import reviewer_fields
+        for slot in (1, 2):
+            config = dict(reviewer_fields(slot=slot), status='reviewed')
+            if slot == 1:
+                config['provider'] = 'xai'
+            else:
+                config['unavailable_reviewers'][0]['provider'] = 'grok'
+            with self.assertRaisesRegex(s.GateError, 'Grok is excluded'):
+                s.validate_design_review(self.root, {'reviewer_policy': 'paired-v1'}, {'design_review': config})
+
 
     def test_version_guard(self):
         state = s.initialize(self.root, 'pair', 'implementation', 'behavior', 'pr', ['AC1'])
         self.assertEqual(state['reviewer_policy'], 'paired-v1')
+        for marker in [None, 'old']:
+            damaged = copy.deepcopy(state)
+            if marker is None:
+                del damaged['events'][0]['reviewer_policy']
+            else:
+                damaged['events'][0]['reviewer_policy'] = marker
+            s.atomic_json(s.state_path(self.root, 'pair'), damaged)
+            with self.assertRaises(s.GateError):
+                s.load(self.root, 'pair')
         for field in [None, 'old']:
             damaged = copy.deepcopy(state)
             if field is None:

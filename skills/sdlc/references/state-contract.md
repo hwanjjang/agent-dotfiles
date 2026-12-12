@@ -37,6 +37,12 @@ their recorded version. Never delete markers to adopt older rules.
   `finding_ids`, including earlier unresolved work and partial returns.
   Follow the existing stable-ID, response and resolution checks below.
   Record incomplete rounds as blocked with consolidated findings.
+  When fixes change the candidate, re-enter `build` with the updated full diff,
+  renew self-verification and request both reviews on the new head. Keep prior
+  IDs in aggregate findings even when no current reviewer reports them again.
+  Do not attribute them to a new reviewer just to preserve history. Finish
+  `correction` after renewed approval to record dispositions. That stage cannot
+  produce a different candidate.
 - The pre-merge readiness authority covers the author and every selected
   reviewer. Compare remote head and base pins again before integration.
   The checker validates structure, references and digests. It cannot prove

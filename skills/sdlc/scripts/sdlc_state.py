@@ -375,7 +375,7 @@ def provider_identity(value):
     # Account/profile aliases must never manufacture provider independence.
     require(nonempty(value), 'Missing actual provider')
     name = value.strip().casefold()
-    require(name.split('/')[0] not in ('agy', 'antigravity', 'paseo'),
+    require(re.split(r'[/:\s_-]+', name, maxsplit=1)[0] not in ('agy', 'antigravity', 'paseo'),
             'Resolve launcher names to actual model providers')
     for prefix, provider in (('codex', 'openai'), ('openai', 'openai'),
                              ('claude', 'anthropic'), ('anthropic', 'anthropic'),
@@ -532,16 +532,21 @@ def review_scope(root, build):
     author = build.get('author')
     require(isinstance(author, dict) and nonempty(author.get('account')) and nonempty(author.get('context_id')),
             'Missing author identity')
+    contributors = build['author'].get('contributing_contexts', [])
+    require(isinstance(contributors, list) and all(nonempty(c) for c in contributors),
+            'Invalid contributing contexts')
+    contexts = {c.strip() for c in [build['author']['context_id'], *contributors]}
     plan = reviewer_plan(author.get('provider'))
     changes = [r for r in build['outputs'] if r.get('kind') == 'change-record']
     require(len(changes) == 1, 'Supply one complete change-record for review')
+    require(not changes[0].get('absent'), 'Missing change record')
     check_ref(root, changes[0])
     require(nonempty(build.get('candidate')), 'Missing review candidate')
-    return plan, changes[0]['sha256']
+    return plan, changes[0]['sha256'], contexts
 
 
 def validate_paired_review(root, build, review):
-    plan, diff = review_scope(root, build)
+    plan, diff, contexts = review_scope(root, build)
     require(isinstance(review, dict) and review.get('policy') == plan['policy']
             and review.get('author') == build['author'], 'Review policy or author differs from build')
     require(all(nonempty(review.get(k)) for k in ('base', 'record_url', 'record_id'))
@@ -555,10 +560,6 @@ def validate_paired_review(root, build, review):
     attempts = review.get('attempts')
     require(isinstance(attempts, list) and len(attempts) in (2, 3), 'Request both primary reviews')
     targets = {t['provider']: t for t in plan['primary']}
-    contributors = build['author'].get('contributing_contexts', [])
-    require(isinstance(contributors, list) and all(nonempty(c) for c in contributors),
-            'Invalid contributing contexts')
-    contexts = {c.strip() for c in [build['author']['context_id'], *contributors]}
     records, observations, finding_ids = set(), set(), set()
     passed = 0
     for index, run in enumerate(attempts):
@@ -573,7 +574,7 @@ def validate_paired_review(root, build, review):
         require(all(run.get(k) == review[k] for k in ('candidate', 'head', 'base_sha', 'diff_sha256')),
                 'Stale review or failure evidence')
         evidence = run.get('evidence')
-        require(isinstance(evidence, dict) and evidence.get('kind') == 'review-observation',
+        require(isinstance(evidence, dict) and evidence.get('kind') == 'review-observation' and not evidence.get('absent'),
                 'Missing review observation')
         check_ref(root, evidence)
         record = run['record_id'].strip()
@@ -603,7 +604,8 @@ def validate_paired_review(root, build, review):
         validate_isolation(run)
         passed += 1
     require(passed and not targets, 'Review exhausted, escalate to human')
-    require(finding_ids == {f['id'] for f in review['findings']}, 'Reconcile all review findings')
+    # The aggregate also retains earlier IDs checked by validate_review_handoff.
+    require(finding_ids <= {f['id'] for f in review['findings']}, 'Reconcile all review findings')
 
 
 def validate_review(review, candidate, revised=False, expected_effort=REVIEWER_EFFORT_DEFAULT,
