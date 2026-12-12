@@ -3,6 +3,7 @@
   "origin": "AK-authored source, supplied with permission for public reuse.",
   "license": "MIT",
   "adaptations": [
+    "Support explicit private stage, execution and evaluation records with durable conditional delivery.",
     "Route ready builders and different-provider reviewers through Jev with replayable decisions and actual execution attribution.",
     "Removed private source links and project-specific attribution.",
     "Made external publication authority task-specific.",

@@ -209,7 +209,7 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "f0b25deaaf276f5e2783f74b4ac3c86241a1b906ee6dde5bffe4768a9c17d08c",
+      "local_skill_sha256": "8566a66e1d91db70323deed1b2c247016dfeb0bf1e746e5f5706d3cc854e8e64",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "7124d49efbbe3d72a82185a710ef3142f45489b735483d7ee3c94d686c726ab7",
         "skills/sdlc/references/verification.md": "066a47fa5152f5acdf56023521f673da70be73cb7aa65f0ba4152ed992b2f049",
@@ -217,7 +217,8 @@
         "skills/sdlc/references/host-adapters.md": "d860109c67b0c836cac7256e683bb166d2bdfa8bc9272249145963fee2b8805f",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
-        "skills/sdlc/references/assignment-routing.md": "47b88e4484f215eeb6263c325ed886c84df82d1fd31f5f88233851a077ca0ab8"
+        "skills/sdlc/references/assignment-routing.md": "47b88e4484f215eeb6263c325ed886c84df82d1fd31f5f88233851a077ca0ab8",
+        "skills/sdlc/references/execution-records.md": "9d78726d421403b2d5d8ac714d1c30e5caf25cc904524ae9622c1f2675c646ba"
       }
     },
     {

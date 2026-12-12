@@ -57,6 +57,13 @@ supersede historical effort defaults and same-provider fallbacks below.
 Record [actual model and effort](../../policies/pr-workflow.md#record-actual-execution)
 on new PRs or commits, including fixes and reviews.
 
+On hosts enabled for [private execution records](references/execution-records.md),
+the coordinator records each attempt and model or effort change, including
+failures. After a committed stage finish, record that iteration and verify
+local acknowledgment. Reconcile pending records on resume. Keep evaluation
+separate from execution and report delivery gaps without changing a gate.
+Without an authorized private destination, skip reporting.
+
 ## Supporting roles and verification
 
 - Delegate only bounded useful work when delegation is authorized. Read [subagent contracts](references/subagents.md) and [host adapters](references/host-adapters.md) before dispatch. Permission-mode configuration and enforced read-only isolation are optional; continue under existing permissions with actual observations and limitations when either is unavailable. `plan` owns design/planning, `research` investigation, `dev` implementation, and `qa` PR review. Do not spawn every role mechanically.
