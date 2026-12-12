@@ -132,10 +132,9 @@ For PR implementation tasks (`design_review_gate: "2026-12-09"`), non-trivial de
 
 ## PR review and reviewer fallback
 
-Keep the required review/fallback below and apply the
-[additional reviewer selection and sharing rules](optional-reviewers.md). Their attributed
-PR comments and findings join this review cycle; their availability does not add a
-required gate. Follow that contract for skipped runs and finding-resolution handoff.
+Follow the [paired code review contract](optional-reviewers.md) for every current
+candidate. It supersedes earlier optional and sequential PR reviewer instructions,
+including the dated amendments below. Retain all findings through changes.
 
 Supply upstream artifact index, intent/spec/plan revisions, request/ACs, policy, exact base/head and diff, builder self-verification, user scenarios, documentation/manual and test/smoke evidence. Do not seed the reviewer with the expected conclusion. PR review challenges acceptance, actual behavior, evidence and the change; there is no separate independent-verification stage or report in the revised PR route.
 

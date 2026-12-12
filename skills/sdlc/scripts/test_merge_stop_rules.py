@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 import sdlc_state as s
+from test_paired_review import legacy_state
+from test_paired_review import fixture as pair_fixture
 
 SHA_A = 'a' * 40
 SHA_B = 'b' * 40
@@ -80,9 +82,12 @@ class MergeStopRulesTests(unittest.TestCase):
     def advance_task_to_pr_review(self, task='task', endpoint='main', base_sha=SHA_A, strip_gate=False):
         self.cli('init', '--mode', 'implementation', '--change-kind', 'non-executable',
                  '--endpoint', endpoint, '--criteria', 'AC1', task=task)
-        if strip_gate:
+        # Existing tasks with optional base pins predate the paired review gate.
+        if base_sha is None:
             state = s.load(self.root, task)
-            state.pop('merge_stop_gate', None)
+            legacy_state(state)
+            if strip_gate:
+                state.pop('merge_stop_gate', None)
             s.atomic_json(s.state_path(self.root, task), state)
         self.cli('skip', '--stage', 'design', '--reason', 'No structural change', task=task)
         self.cli('skip', '--stage', 'test-design', '--reason', 'Content-only fixture', task=task)
@@ -104,6 +109,7 @@ class MergeStopRulesTests(unittest.TestCase):
             p.write_text(json.dumps(value))
             return self.cli('finish', '--stage', stage, '--receipt', str(p), task=task, success=success)
 
+        build, pair = pair_fixture(self.root)
         for stage in ('triage', 'intent', 'investigation', 'spec', 'plan', 'build', 'self-verification'):
             self.cli('begin', '--stage', stage, '--objective', f'Run {stage}', task=task)
             extra = []
@@ -121,8 +127,9 @@ class MergeStopRulesTests(unittest.TestCase):
                     skip_criteria_checked={k: False for k in s.DESIGN_REVIEW_SKIP_CRITERIA},
                 )
             elif stage == 'build':
+                fields['author'] = build['author']
                 extra.extend([
-                    self.ref(f'{task}-change.diff', b'+Updated fixture', 'change-record'),
+                    *build['outputs'],
                     self.ref(f'{task}-source.md', b'Updated fixture', 'candidate-source'),
                 ])
             elif stage == 'self-verification':
@@ -149,7 +156,7 @@ class MergeStopRulesTests(unittest.TestCase):
             record_url='https://example.test/pr/1#review', record_id='rev-1',
             findings=[], author_changes_remaining=[],
         )
-        return receipt, finish, review
+        return receipt, finish, pair if base_sha is not None else review
 
     def test_main_endpoint_records_merge_stop_gate_and_others_do_not(self):
         main_state = s.initialize(self.root, 'main-task', 'implementation', 'behavior', 'main', ['AC1'])
@@ -229,6 +236,29 @@ class MergeStopRulesTests(unittest.TestCase):
         ):
             with self.subTest(optional_bad=bad_gate), self.assertRaises(s.GateError):
                 s.validate_residual_risk(bad_gate, required=False)
+
+    def test_paired_premerge_checks_every_account(self):
+        receipt, finish, review = self.advance_task_to_pr_review(task='pair', endpoint='pre-merge')
+        finish('pr-review', receipt('pr-review', review=dict(review, attempts=review['attempts'][:1])), success=False)
+        finish('pr-review', receipt('pr-review', review=review))
+        state = s.load(self.root, 'pair')
+        assets = Path(s.__file__).parent.parent / 'assets'
+        auth = json.loads((assets / 'pre-merge-authority.json').read_text())
+        auth.update(task_id='pair', repository='fixture/repo', source='Fixture',
+                    accounts=[dict(id='builder', provider='openai'), dict(id='anthropic', provider='anthropic')])
+        gate = json.loads((assets / 'merge-ready.json').read_text())
+        gate.update(head=HEAD_SHA, base='main', base_sha=SHA_A, candidate='candidate', repository='fixture/repo',
+                    pr_url='https://example.test/pr/1', authority_source='Fixture', checked_at='2026-12-12',
+                    remote_record='obs', production_trigger='none', merge_ready=True, push_verified=True,
+                    pr_verified=True, mergeable=True, required_ci_passed=True, protections_satisfied=True,
+                    human_requests_resolved=True, remote_state_verified=True,
+                    evidence=[self.ref('pair-obs.txt', b'obs', 'observation')],
+                    authority=self.ref('auth.json', auth, 'pre-merge-authority'))
+        with self.assertRaisesRegex(s.GateError, 'outside authority'):
+            s.validate_premerge_readiness(self.root, state, gate)
+        auth['accounts'].append(dict(id='google', provider='google'))
+        gate['authority'] = self.ref('auth.json', auth, 'pre-merge-authority')
+        s.validate_premerge_readiness(self.root, state, gate)
 
     def test_premerge_readiness_enforces_optional_base_sha_and_residual_risk(self):
         receipt, finish, review = self.advance_task_to_pr_review(task='pm', endpoint='pre-merge', base_sha=None)

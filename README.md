@@ -80,8 +80,9 @@ coherent. Planning owns task and PR boundaries; [to-tickets](skills/to-tickets/S
 materializes tickets, and [make-pr-easy-to-review](skills/make-pr-easy-to-review/SKILL.md)
 prepares reviewer guidance. See the [source comparison and adaptations](docs/decisions/pr-workflow.md).
 
-SDLC [shares matching required and additional reviewers](skills/sdlc/references/optional-reviewers.md#one-assignment-per-reviewer)
-through one assignment and result; distinct reviewers remain independent. Each
+SDLC [requests both external reviewers](skills/sdlc/references/optional-reviewers.md#one-assignment-per-reviewer)
+for code reviews. It checks each outcome against the same versioned model policy
+and requires both providers to be unavailable before last resort. Each
 selected reviewer uses [code-review-and-quality](skills/code-review-and-quality/SKILL.md)
 inside that context; the method also works standalone. Non-trivial PR designs and plans
 also pass an independent AI [design review gate](docs/decisions/design-review-gate.md)

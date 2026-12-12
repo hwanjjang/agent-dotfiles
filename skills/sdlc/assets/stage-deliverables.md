@@ -150,9 +150,9 @@ The independent-verification stage is historical only in the revised PR route; n
 
 - Actual PR review/comment URL and stable record ID; publication status.
 - Exact reviewed base/head and consumed upstream revisions.
-- Author/reviewer providers and contexts, exact latest GA reviewer model, observed effort under [current selection](../references/optional-reviewers.md#one-assignment-per-reviewer), optional enforced isolation with actual status/evidence/limitations (`read_only_required: false` by default), honest requested/observed permission mode, host/isolation.
+- Author/reviewer providers and contexts, exact pinned reviewer model, observed effort under [current selection](../references/optional-reviewers.md#one-assignment-per-reviewer), optional enforced isolation with actual status/evidence/limitations (`read_only_required: false` by default), honest requested/observed permission mode, host/isolation.
 - Current model-selection source/timestamp and actual execution receipt; profile/account labels separately from actual provider identity.
-- Reviewer slot, unavailable earlier reviewers and actual failure evidence; received finding IDs, author responses/fixes and remaining checks.
+- Both primary outcomes and any eligible fallback with distinct observations, exact commit pins and full diff hash, received finding IDs, author responses/fixes and remaining checks.
 - Review scope/lenses and fixed-schema findings:
 
 `ID | Required/Recommended | Severity | Category | Location | Finding | Evidence | Impact | Reproduction/Verification | Related requirement/policy | Confidence | Author response/selection | Reviewer resolution`
@@ -216,11 +216,11 @@ The independent-verification stage is historical only in the revised PR route; n
 
 ## Template amendment — 2026-09-08
 
-Source: AK's pre-merge, reviewer and PR communication update. Superseded: maximum-effort/auto-only reviewer prompts. Current prompts require latest GA actual other-provider model, observed medium effort and effective auto/full mode. Pre-merge completion retains merge-ready evidence with merge_authorized false and never asks for a fictitious merge receipt.
+Source: AK's pre-merge, reviewer and PR communication update. Superseded: maximum-effort/auto-only reviewer prompts. Those dated model and permission settings are historical. Pre-merge completion retains merge-ready evidence with merge_authorized false and never asks for a fictitious merge receipt.
 
 ## Template amendment — 2026-10-01
 
-Use the current PR route: required user scenarios, documentation/manual evidence, self-verification then iterative PR review without a separate independent-verification report. Follow ordered reviewer fallback with stable finding handoff. PR comments contain Required/Recommended findings; unselected recommendations receive no follow-up tracking.
+Use the current PR route: required user scenarios, documentation/manual evidence, self-verification then iterative PR review without a separate independent-verification report. Follow paired code review with stable finding handoff. PR comments contain Required/Recommended findings; unselected recommendations receive no follow-up tracking.
 
 ## 2026-10-03 reviewer effort authority amendment
 

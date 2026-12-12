@@ -99,7 +99,12 @@ configuration, sandbox and hooks (folder trust).
 
 ## Antigravity (Gemini)
 
-Observed through Paseo, 2026-10-30: the only mode is `full-access`
+The native CLI and Paseo can expose different settings. Check the actual
+catalog and mode at launch. For example, native agy 1.5.29 lists
+`gemini-4-neon-high` and accepts `--mode plan`. This does not prove isolation
+or that every required tool is available. Verify scope and tool access first.
+
+Historical observation through Paseo, 2026-10-30: the only mode was `full-access`
 (`--dangerously-skip-permissions`). Checks run and nothing is isolated. Use review-only
 instructions and the integrity check, and record that no isolation applied.
 

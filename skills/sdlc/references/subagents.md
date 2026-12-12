@@ -7,14 +7,13 @@ Read this before delegating. The main agent owns authority decisions, the artifa
 | plan | Specification, architecture, risks, Archify, implementation planning | No implementation-code edits. Return separate stage-ordered Spec/Plan and applicable diagram evidence, assumptions and unresolved decisions. |
 | research | Bounded source/API/dependency or failure-path investigation | No product edits. Return verified facts with locations/sources, uncertainty and impact in assigned evidence record. |
 | dev | Implementation and corrections | Only assigned files/worktree. No scope/AC changes or self-approval. Return diff, build record, distinct tdd/alternative and additional local-smoke evidence. |
-| qa: required design/plan & PR review | Pre-build design+plan gate (before `test-design`/`build`) and actual PR/diff/evidence review | Must satisfy ordered provider fallback eligibility in [host adapters](host-adapters.md). Return complete configuration receipt, fresh-context read-only assessment, and fixed-schema findings; no source edits or publication outside assigned authority. |
+| qa: required design/plan & PR review | Pre-build design+plan gate (before `test-design`/`build`) and actual PR/diff/evidence review | Must satisfy stage-specific eligibility in [host adapters](host-adapters.md). Return complete configuration receipt, fresh-context read-only assessment, and fixed-schema findings; no source edits or publication outside assigned authority. |
 
 Roles do not mandate a fixed agent count. Main may handle optional planning/research/test design/build directly if delegation adds no value, recording its builder role. The builder cannot become its own reviewer by changing labels. There is no separate independent-verification assignment/report in the revised PR route.
 
-For authorized PR work, apply the [additional-reviewer contract](optional-reviewers.md)
-before dispatch: share matching required/additional roles, and launch only uncovered
-reviewers. These roles never participate in dev/correction; main publishes each
-distinct review once. Required fallback eligibility remains unchanged.
+Use [paired code reviews](optional-reviewers.md) for PRs and direct code
+requests. Reviewers do not implement corrections. Main reconciles both results
+and owns publication.
 
 ## Dispatch
 

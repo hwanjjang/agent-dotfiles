@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import sdlc_state as s
+from test_paired_review import legacy_state
 
 def reviewer():
     return dict(author_provider='openai', provider='anthropic', author_account='fixture-builder',
@@ -161,7 +162,7 @@ class EffortTests(unittest.TestCase):
 
     def test_legacy_verifier_readiness_uses_same_authority(self):
         self.authority()
-        self.state.pop('review_workflow')
+        legacy_state(self.state).pop('review_workflow')
         config = dict(reviewer(), requested_effort='high', effort='high')
         review = dict(config, head='head', base='base')
         self.state['stages']['pr-review']['history'] = [dict(receipt=dict(candidate='candidate', review=review))]

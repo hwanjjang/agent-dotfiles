@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import sdlc_state as s
+from test_paired_review import legacy_state
 
 
 def reviewer(slot=1, provider='anthropic'):
@@ -119,7 +120,7 @@ class WorkflowTests(unittest.TestCase):
 
     def upgraded_legacy_review(self, fid=None, severity='HIGH', disposition='Must Fix'):
         state = self.state()
-        state.pop('review_workflow')
+        legacy_state(state).pop('review_workflow')
         state.pop('design_review_gate', None)
         old = finding(resolved=False)
         old.pop('classification')
@@ -209,7 +210,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_upgrade_preserves_history_and_counters(self):
         state = self.state()
-        state.pop('review_workflow')
+        legacy_state(state).pop('review_workflow')
         state.pop('design_review_gate', None)
         stage = state['stages']['independent-verification']
         stage.update(applicable=True, status='blocked', reason='Old verifier unavailable',
@@ -227,7 +228,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_upgrade_rejects_running_attempt_and_preserves_budget(self):
         state = self.state()
-        state.pop('review_workflow')
+        legacy_state(state).pop('review_workflow')
         state.pop('design_review_gate', None)
         s.atomic_json(s.state_path(self.root, 'task'), state)
         s.begin(self.root, 'task', 'triage', 'Initial attempt')
@@ -256,6 +257,10 @@ class WorkflowTests(unittest.TestCase):
     def cli_premerge_smoke(self, shared=False):
         self.cli('init', '--mode', 'implementation', '--change-kind', 'non-executable',
                  '--endpoint', 'pre-merge', '--criteria', 'AC1')
+        # Resume a saved single-review task, including historical shared-role records.
+        legacy = s.load(self.root, 'task')
+        legacy_state(legacy)
+        s.atomic_json(s.state_path(self.root, 'task'), legacy)
         self.cli('skip', '--stage', 'design', '--reason', 'No structural change in fixture')
         self.cli('skip', '--stage', 'test-design', '--reason', 'Content-only fixture')
         self.cli('begin', '--stage', 'independent-verification', '--objective', 'Excluded', success=False)
