@@ -1,0 +1,33 @@
+{
+  "scope": "task",
+  "summary": "Add a retry for interrupted uploads",
+  "checks": ["Exactly one stored file after reconnecting", "Existing upload tests pass"],
+  "candidates": [
+    {
+      "model": "example/alpha",
+      "effort": "medium",
+      "capabilities": "Can edit the client and run integration tests",
+      "scope": "task",
+      "cohort": "Upload regressions, client harness v2, same tests and retry limits",
+      "source": "synthetic",
+      "revision": "batch-1",
+      "unit": "credits",
+      "assigned": 100,
+      "accepted": 94,
+      "total": 140
+    },
+    {
+      "model": "example/beta",
+      "effort": "high",
+      "capabilities": "Can edit the client and run integration tests",
+      "scope": "task",
+      "cohort": "Upload regressions, client harness v2, same tests and retry limits",
+      "source": "synthetic",
+      "revision": "batch-1",
+      "unit": "credits",
+      "assigned": 100,
+      "accepted": 93,
+      "total": 100
+    }
+  ]
+}

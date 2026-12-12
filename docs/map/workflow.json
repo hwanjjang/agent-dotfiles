@@ -131,7 +131,7 @@
       "title": "Plan",
       "phase": "shape",
       "summary": "Sequence thin, verifiable slices and appropriate PR boundaries.",
-      "gate": "Independent AI design/plan review PASS before build (trivial skip or arena judge allowed); tickets only on request",
+      "gate": "Verify each brief before Jev routing. Retain design review PASS, trivial skip or arena judge.",
       "handoff": "Reviewed design/plan, scenarios, dependencies, owners and checks.",
       "steps": [
         {
@@ -147,7 +147,7 @@
           ]
         },
         {
-          "label": "If tickets or drafts are requested",
+          "label": "For independent child issues or requested drafts",
           "skills": [
             "to-tickets"
           ]
@@ -219,8 +219,8 @@
       "title": "PR review",
       "phase": "deliver",
       "summary": "Prepare a reviewable candidate, then review it independently.",
-      "gate": "Both external reviews or documented unavailability",
-      "handoff": "Candidate-bound findings and their disposition.",
+      "gate": "Two external providers with Jev-selected pairs. Require at least one PASS and evidence for any unavailable reviewer.",
+      "handoff": "Record the actual model and effort alongside candidate-bound findings and dispositions.",
       "steps": [
         {
           "label": "Author prepares the PR when needed",
@@ -503,7 +503,7 @@
     "archify": "draw validated diagrams",
     "planning-and-task-breakdown": "split into reviewable slices",
     "planning-with-files": "keep one execution notebook",
-    "to-tickets": "requested tickets or drafts",
+    "to-tickets": "linked children or requested drafts",
     "tdd": "test first, then implement",
     "swarm": "run independent slices",
     "repository-verifier": "check this repository",

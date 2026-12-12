@@ -10,6 +10,7 @@
     "SKILL.md": "ed0f90cc5951ddd4bcab7f871f64efec93a49af9279ef93bc470da77ad8da3f7"
   },
   "adaptations": [
+    "Keep unsplit issues intact and verify each builder handoff before model selection.",
     "Condensed to an independently callable planning stage.",
     "Task-scoped records, existing authorization, outcome-based sizing, and dependency-aware handoffs.",
     "Added PR boundaries alongside task dependencies, reusing one plan and shared PR policy.",

@@ -949,7 +949,7 @@
       "usage": "Load skills/planning-and-task-breakdown/SKILL.md with the selected spec, design, repository facts and existing plan. Request an assignable task graph and PR boundaries if the endpoint includes PRs; this invocation stops at the plan.",
       "behavior": [
         "Inspect requirements and source constraints; resolve discoverable facts and identify consequential decisions that affect decomposition.",
-        "Slice work into end-to-end outcomes and establish shared contracts before consumers. For broad refactors, expand compatibly, migrate callers and then remove the old contract.",
+        "Keep one verifiable outcome intact. Split independent outcomes into linked child issues and verify the builder brief before routing. For broad refactors, expand compatibly, migrate callers and then remove the old contract.",
         "Give tasks stable IDs, acceptance criteria, dependencies, owned write scopes, checks and integration requirements. Detect cycles and assign connecting paths explicitly.",
         "For PR work, map tasks into coherent merge units with intended bases and separate PR dependencies under the shared PR policy.",
         "Identify the ready frontier, serialize shared writes and name one integration owner plus the checks that release dependent work.",
@@ -1314,7 +1314,7 @@
         "For applicable stages, record bounded attempts and evidence-backed decisions to proceed, request a consequential human decision or report a blocker. Main alone writes shared state.",
         "Choose comparable design alternatives when warranted; pass an independent AI design and plan review gate before test-design or build (unless verified different-provider arena-judge reuse or a trivial five-trigger skip applies), and execute independent authorized implementation slices with isolated resources, explicit owners and serial integration.",
         "Verify the combined candidate with the single tdd method or its explicit alternatives, additional integrated smoke and affected documentation/manual checks.",
-        "Request both designated external reviewers for PR and direct code review. Use code-review-and-quality in each independent context. Preserve findings through fallback, correction and renewed review.",
+        "Route ready tasks and both different-provider code reviewers through Jev. Use code-review-and-quality in each independent context. Preserve findings through fallback, correction and renewed review.",
         "Before dispatch, prepare each reviewer's execution so it runs the required checks without coordinator approvals: the narrowest host setting, a preflight in the reviewer's environment, hashed offline evidence and, after the return, an integrity check against a record kept outside the reviewer's checkout.",
         "Treat enforced reviewer isolation as optional unless explicitly required; record actual evidence and limitations while retaining model, effort, independence and action limits.",
         "Stop at the selected endpoint. Pre-merge means verified readiness without merge authority; an authorized main merge checks exact head/base, 40-hex base_sha match against pr-review, and residual_risk_status: clear (stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk), followed by remote integration verification and task-owned post-merge cleanup.",
@@ -1352,10 +1352,10 @@
         ],
         "adaptation_notes": [
           "AK owns orchestration; focused skills own their methods and can run independently. Non-PR work receives no new lifecycle unless requested.",
-          "Non-trivial PR implementations pass an independent AI design and plan review at plan completion (3-slot fallback) with a structured design-review JSON deliverable before test-design or build; verified different-provider arena judges can satisfy the gate with plan-scope assessment, and trivial changes skipping design with all five non-trivial triggers false can record skipped.",
+          "Non-trivial PR implementations pass an independent AI design and plan review at plan completion (independent provider) with a structured design-review JSON deliverable before test-design or build; verified different-provider arena judges can satisfy the gate with plan-scope assessment, and trivial changes skipping design with all five non-trivial triggers false can record skipped.",
           "New main-endpoint PR tasks enforce merge Go/No-Go stop rules (exact 40-hex base_sha matching against pr-review and explicit residual_risk_status: clear with summary) inside the existing pre-merge and merge gates, stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk without adding a new stage.",
-          "The PR implementation route has no separate independent-verification stage. The paired-v1 gate checks both outcomes and the full diff digest.",
-          "Use reviewer_selection.py plan with the actual author provider. Attempt the designated fallback only after two observed failures. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
+          "The PR implementation route has no separate independent-verification stage. The paired-v2 gate replays Jev decisions for independent reviewers against the full diff digest.",
+          "Use reviewer_selection.py plan with the actual author provider. Keep both reviews outside the author provider and record actual model and effort in the PR or commit. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
           "Reuse evidenced reviewer launch configurations across corrections; diagnose wrapper errors before declaring a provider unavailable. Account-specific exceptions do not replace required gates.",
           "Check current execution settings against host recipes before dispatch. Only the user can authorize additional permissions."
         ],
@@ -2572,7 +2572,7 @@
       "usage": "Apply alongside destination conventions when choosing merge units or updating a PR.",
       "behavior": [
         "Keeps related tests and documentation with each change.",
-        "Separates task dependencies, PR topology and publication authority.",
+        "Separates task dependencies, PR topology and publication authority. Record observed model and effort per execution.",
         "Cleans up task-owned disposable build outputs, temp/scratch files, booted emulators/simulators, ephemeral services, and temporary worktrees/branches after verified merge while preserving durable evidence and pre-existing user state."
       ],
       "outputs": [
@@ -2605,7 +2605,7 @@
         "Check source and connector coverage before converting each task into an issue body.",
         "Use issue-writing for acceptance and body structure; reference the plan instead of copying another spec.",
         "Write local drafts when publication is not authorized or available; publish blockers first only with authority.",
-        "Retain tracker ID mappings, reconcile partial writes and report the ready frontier and gaps."
+        "Verify native parent links, retain tracker ID mappings and reconcile partial writes before routing children."
       ],
       "outputs": [
         "Traceable tickets or clearly unposted drafts with acceptance criteria and dependency links."
@@ -2796,7 +2796,7 @@
       ],
       "usage": "Read for the primary-source design rationale, digest-bound receipt schema, deadlock limit and community evidence behind design_review_gate.",
       "behavior": [
-        "Blocks test-design and build until plan passes independent review (3-slot fallback) with structured design-review JSON, verified different-provider arena judge reuse, or a strict non-trivial trigger skip.",
+        "Blocks test-design and build until plan passes independent review (independent provider) with structured design-review JSON, verified different-provider arena judge reuse, or a strict non-trivial trigger skip.",
         "Preserves backward compatibility for pre-2026-12-09 tasks and keeps pre-merge authority account checks active."
       ],
       "outputs": [
@@ -2994,6 +2994,33 @@
         "doctor",
         "verification",
         "paseo"
+      ]
+    },
+    {
+      "id": "model-effort-router",
+      "title": "Model & Effort Router",
+      "kind": "guide",
+      "group": "start",
+      "status": "available",
+      "source": "docs/guides/model-effort-router/README.md",
+      "summary": "Compare eligible model and effort pairs at similar task or issue success rates.",
+      "when": [
+        "Evaluating a new model against a comparable benchmark or local outcomes."
+      ],
+      "usage": "Replay the synthetic task offline before opting into a Jev shadow comparison.",
+      "behavior": [
+        "Resolves the latest release and supported efforts per approved family with the optional Paseo catalog.",
+        "Checks comparable evidence and selects the lowest cost per acceptance within a success margin.",
+        "Keeps the recommendation separate from actual assignment and outcome."
+      ],
+      "outputs": [
+        "A model and effort recommendation or an abstention, with no change to dispatch."
+      ],
+      "tags": [
+        "routing",
+        "benchmark",
+        "effort",
+        "jev"
       ]
     },
     {
@@ -3521,6 +3548,11 @@
     }
   ],
   "relationships": [
+    {
+      "from": "overview",
+      "to": "model-effort-router",
+      "label": "Compare model and effort combinations"
+    },
     {
       "from": "overview",
       "to": "modular-sdlc",

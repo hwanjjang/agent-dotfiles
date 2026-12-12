@@ -10,6 +10,7 @@
     "SKILL.md": "56ec23c5b2782785d4e65bff9e315b6d3aeb4ef977c174a219e99489fada1995"
   },
   "adaptations": [
+    "Read back native parent links after publishing independent outcomes and preserve child IDs on partial failure.",
     "Standalone adapter consumes the existing planning skill instead of owning competing decomposition.",
     "Retains outcome tickets and blocker mapping; adds source-commitment and connector coverage checks.",
     "Reuses issue-writing and shared lifecycle/publication authority, stable identifiers and uncertain-write reconciliation.",

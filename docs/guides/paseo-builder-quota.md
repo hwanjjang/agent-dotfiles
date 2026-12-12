@@ -1,21 +1,26 @@
 # Set up quota-aware builders on another Paseo host
 
+For Jev-enabled coordinators, use the probe for quota eligibility only.
+Follow [assignment routing](../../skills/sdlc/references/assignment-routing.md) after
+the plan check. Use the returned model and effort. Do not install the
+quota-only prompt below on a routed coordinator.
+
+## Quota-only hosts
+
 Choose a Fable, Astra, Opus or Neon coordinator when starting a new Paseo agent.
 For an implementation request, it selects a high-effort worker using the destination
 host's remaining account quotas and keeps that worker for follow-up fixes.
 
-## Upgrade from automatic Opus selection
+## Enable automatic Claude Code Opus selection
 
-Pause dispatch and save the old selector and profiles locally. Install the new
-selector first, then update the profiles and coordinator prompts below. Remove
-`--exclude opus` from retries. It now produces `invalid choice: 'opus'` because
-both Opus builders are explicit choices. To exclude a blocked Sonnet builder,
-use `--exclude sonnet` for Claude or `--exclude agy-sonnet` for Antigravity.
+Back up the selector and profiles before updating them together. Add the
+`opus` key for Claude Code and check that the selector accepts `--exclude opus`
+when its quota is blocked. On Jev hosts, update the host's candidate list and
+remove any explicit-only restriction on Claude Code Opus from the coordinator
+prompt. Keep existing Antigravity mappings when updating a customized probe.
 
-Check the installed selector's `--help` against the four automatic keys below.
-Verify routing in a new session before resuming dispatch. To undo the upgrade,
-pause dispatch, restore the previous profiles and then the old selector. Confirm
-that `--help` lists `opus` again and verify the restored mapping in a new session.
+Verify the keys in `--help` and the profile mapping in a new session. To roll
+back, restore the saved selector, candidate list and profiles together.
 
 ## 1. Prepare the destination host
 
@@ -50,7 +55,7 @@ Use Python 3.7+ and a Paseo CLI supporting `usage ls --refresh --json`.
 The install command replaces the file at this dedicated path on an update.
 Keep local quota output private. A successful probe returns a builder key,
 reason and remaining percentages. For example, a synthetic result with Sonnet
-at 30%, Antigravity Sonnet at 40%, Sol at 60% and Neon unknown selects `sol`.
+at 30%, Claude Code Opus at 25%, Antigravity Sonnet at 40%, Sol at 60% and Neon unknown selects `sol`.
 If the probe cannot obtain a report, check the daemon target, CLI path and
 provider sign-in from the coordinator's execution environment.
 
@@ -72,7 +77,7 @@ choices, account IDs and provider settings local.
 | Builder · Sonnet (Antigravity) | `antigravity/claude-sonnet-5-5` | `default` | Implement when selected as agy-sonnet |
 | Builder · Sol | `codex/gpt-6.2-sol` | `auto` | Implement when selected as sol |
 | Builder · Neon | `antigravity/gemini-4-neon` | `default` | Implement when selected as neon |
-| Builder · Opus | `claude/claude-opus-5-5` | `acceptEdits` | Implement on explicit request |
+| Builder · Opus | `claude/claude-opus-5-5` | `acceptEdits` | Implement when selected as opus |
 | Builder · Agy Opus | `antigravity/claude-opus-5-5` | `default` | Implement on explicit request |
 
 Set the following **System prompt** on all four coordinators. Adjust the
@@ -80,11 +85,11 @@ selector path and daemon target for the host.
 
 ```text
 Keep this coordinator session for the task. Stop at the plan for plan-only work.
-For authorized implementation honor an explicit builder choice, including Opus.
+For authorized implementation honor an explicit builder choice.
 Otherwise run python3 "$HOME/.paseo/builder-routing/paseo_builder_quota.py" --home "$HOME/.paseo"
 on the builder host before dispatch. Disclose an unknown-quota fallback. If the
 probe fails or returns no builder, report the blocker. Read list_profiles, match
-the returned key to Builder · Sonnet, Sonnet (Antigravity), Sol or Neon, and pass its provider/model,
+the returned key to Builder · Sonnet, Sonnet (Antigravity), Sol, Neon or Opus, and pass its provider/model,
 mode and high effort to create_agent. Verify that the selected profile is
 available. Give it the plan, decisions, revision, scope and acceptance checks.
 Record the workspace and agent IDs. Send review fixes to that child using
@@ -110,9 +115,10 @@ implementation authors and verify the result before completion.
 
 For each candidate the selector takes the lowest matching remaining percentage.
 The largest positive score wins. Break ties in the order
-`sonnet` → `agy-sonnet` → `sol` → `neon`. Claude Sonnet uses shared and
-Sonnet-specific windows. Antigravity Sonnet uses `3p-*` windows and Neon uses
-`gemini-*` windows. Both Opus builders require an explicit request.
+`sonnet` → `agy-sonnet` → `sol` → `neon` → `opus`. Claude Code Sonnet and Opus
+use the same account limits plus their respective model-specific windows.
+Antigravity Sonnet uses `3p-*` windows and Neon uses `gemini-*` windows.
+The quota-only example keeps Antigravity Opus available on explicit request.
 A missing or ambiguous account or an unavailable report produces an unknown
 score. When no measured candidate has headroom and Neon's quota is unknown, the
 selector returns Neon with that reason. If every eligible candidate is exhausted

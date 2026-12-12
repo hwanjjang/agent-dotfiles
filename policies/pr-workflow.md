@@ -4,6 +4,28 @@ Use when planning, preparing or updating pull requests. This policy adds no
 lifecycle stage and requires no issue, stack tool, or parallel agents for local
 work. The destination's review requirements and existing task authority apply.
 
+## Record actual execution
+
+For new AI-authored changes, put one line per task and actual execution in the
+PR body or its review record. For commit-only work use the same format as a
+[Git trailer](https://git-scm.com/docs/git-interpret-trailers) after a blank line.
+Use the destination template and existing publication authority.
+
+```text
+AI-Execution: task=T1 role=builder model=codex/gpt-6.2-sol effort=medium
+AI-Execution: task=T1 role=reviewer model=antigravity/gemini-4-neon effort=high
+```
+
+Record the observed launcher/model ID and effective effort, including changes
+during fixes. Distinguish each reviewer and design reviewer. Append the reviewed
+`head=<sha>` or round where available. Retain prior attempts and deduplicate
+repeated publication of the same record. If a value cannot be verified, write
+`unknown` and flag the evidence gap. Never infer it from a preset, recommendation,
+failed launch or reviewer identity. Unknown settings cannot satisfy mandatory
+verification. Omit private identifiers and input text. Read back the PR or
+parse the new commit with `git interpret-trailers --parse`. Do not rewrite
+existing history to add metadata.
+
 ## Choose the merge units before implementation
 
 Give each PR one coherent purpose and a verifiable result on its intended base.

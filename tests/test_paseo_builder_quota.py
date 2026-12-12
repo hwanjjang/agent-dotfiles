@@ -14,11 +14,11 @@ def report(source, **windows):
 class BuilderQuotaTest(unittest.TestCase):
     def test_scoped_windows_and_ties(self):
         reports = [
-            report("claude", weekly=80, weekly_model_sonnet=60, weekly_model_opus=0, weekly_model_fable=1),
+            report("claude", weekly=80, weekly_model_sonnet=60, weekly_model_opus=60, weekly_model_fable=1),
             report("codex", weekly=60),
             report("antigravity", **{"gemini-weekly": 70, "gemini-5h": 60, "3p-5h": 60}),
         ]
-        order = ["sonnet", "agy-sonnet", "sol", "neon"]
+        order = ["sonnet", "agy-sonnet", "sol", "neon", "opus"]
         self.assertEqual(select(reports)["remainingPct"], dict.fromkeys(order, 60))
         for index, expected in enumerate(order):
             self.assertEqual(select(reports, order[:index])["builder"], expected)
@@ -30,6 +30,25 @@ class BuilderQuotaTest(unittest.TestCase):
             with self.subTest(window=window):
                 rows = [report("claude", five_hour=75, weekly=90, **{window: 40})]
                 self.assertEqual(select(rows)["remainingPct"]["sonnet"], 40)
+
+    def test_opus_can_win_without_consuming_sonnet_or_fable_windows(self):
+        for window in ("weekly_opus", "weekly_model_opus", "weekly_model_opus_5_5",
+                       "weekly_model_claude-opus-5-5"):
+            with self.subTest(window=window):
+                rows = [report("claude", five_hour=75, weekly=90, weekly_model_sonnet=0,
+                               weekly_model_fable=0, **{window: 40})]
+                self.assertEqual(select(rows)["remainingPct"]["opus"], 40)
+                self.assertEqual(select(rows)["builder"], "opus")
+                self.assertNotIn("opus", select(rows, ["opus"])["remainingPct"])
+
+    def test_opus_obeys_shared_and_specific_limits(self):
+        rows = [report("claude", weekly=80, weekly_model_opus=0)]
+        self.assertEqual(select(rows)["remainingPct"]["opus"], 0)
+        self.assertEqual(select(rows)["remainingPct"]["sonnet"], 80)
+        for window in ("weekly", "five_hour"):
+            rows = [report("claude", weekly_model_opus=90, **{window: 0})]
+            self.assertEqual(select(rows)["remainingPct"]["opus"], 0)
+        self.assertEqual(select([report("claude", weekly=70)])["remainingPct"]["opus"], 70)
 
     def test_antigravity_pools_are_independent(self):
         for third_party, gemini, expected in [(0, 65, "neon"), (80, 0, "agy-sonnet")]:
@@ -65,14 +84,14 @@ class BuilderQuotaTest(unittest.TestCase):
 
     def test_cli_exclusions(self):
         args = ["selector"]
-        for key in ("sonnet", "agy-sonnet", "sol", "neon"):
+        for key in ("sonnet", "agy-sonnet", "sol", "neon", "opus"):
             args.extend(["--exclude", key])
         with patch("scripts.paseo_builder_quota.subprocess.run") as run:
             run.return_value.stdout = "[]"
             with patch("sys.argv", args), patch("builtins.print") as output:
                 self.assertEqual(main(), 1)
                 self.assertIsNone(json.loads(output.call_args[0][0])["builder"])
-            with patch("sys.argv", ["selector", "--exclude", "opus"]), patch("sys.stderr"):
+            with patch("sys.argv", ["selector", "--exclude", "unknown"]), patch("sys.stderr"):
                 with self.assertRaises(SystemExit) as error:
                     main()
                 self.assertEqual(error.exception.code, 2)

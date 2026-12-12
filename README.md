@@ -55,6 +55,11 @@ Evidence-bound caller triage is available; automatic diagnosis and promotion-eli
 
 The [Paseo builder selection guide](docs/guides/paseo-builder-quota.md) describes
 quota-based delegation from a saved coordinator profile.
+The [Model & Effort Router](docs/guides/model-effort-router/README.md) compares
+eligible combinations by cost per acceptance at similar success rates. Try a
+synthetic offline replay or opt into a Jev shadow comparison without changing dispatch.
+The optional [Paseo catalog](docs/guides/model-effort-router/README.md#live-paseo-catalog)
+resolves each approved family to its latest release and supported efforts.
 
 The shared [logging policy](policies/logging.md) combines Addy Osmani's severity
 and structured-event rules with Matt Pocock's temporary debug-log cleanup rules.
@@ -81,8 +86,10 @@ materializes tickets, and [make-pr-easy-to-review](skills/make-pr-easy-to-review
 prepares reviewer guidance. See the [source comparison and adaptations](docs/decisions/pr-workflow.md).
 
 SDLC [requests both external reviewers](skills/sdlc/references/optional-reviewers.md#one-assignment-per-reviewer)
-for code reviews. It checks each outcome against the same versioned model policy
-and requires both providers to be unavailable before last resort. Each
+for code reviews. [Assignment routing](skills/sdlc/references/assignment-routing.md)
+checks the builder brief after any issue split and lets Jev select a model
+and effort within each eligible reviewer provider. New PRs or commits
+[record actual execution](policies/pr-workflow.md#record-actual-execution). Each
 selected reviewer uses [code-review-and-quality](skills/code-review-and-quality/SKILL.md)
 inside that context; the method also works standalone. Non-trivial PR designs and plans
 also pass an independent AI [design review gate](docs/decisions/design-review-gate.md)

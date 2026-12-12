@@ -48,6 +48,7 @@ class EffortTests(unittest.TestCase):
 
     def test_paired_review_refuses_conflicting_effort(self):
         from test_paired_review import fixture
+        self.state['reviewer_policy'] = self.state['events'][0]['reviewer_policy'] = s.LEGACY_PAIR
         self.authority(effort='medium')
         build, review = fixture(self.root)
         self.state['stages']['build'].update(status='complete', history=[dict(receipt=build)])

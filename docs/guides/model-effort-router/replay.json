@@ -1,0 +1,37 @@
+{
+  "policy": 1,
+  "sha256": "b0e1b151220c90dd00de1458e6ab1ad1ca7ffbb44cbc90197b4ec7784f8af759",
+  "gap_pp": 1,
+  "source": "synthetic",
+  "revision": "batch-1",
+  "response": {
+    "model": "jev-1.14.0",
+    "answers": {
+      "c0": {
+        "type": "choice",
+        "choice": "match",
+        "confidence": 1,
+        "probabilities": {
+          "match": 1,
+          "mismatch": 0,
+          "unknown": 0
+        }
+      },
+      "c1": {
+        "type": "choice",
+        "choice": "match",
+        "confidence": 1,
+        "probabilities": {
+          "match": 1,
+          "mismatch": 0,
+          "unknown": 0
+        }
+      }
+    }
+  },
+  "recommendation": {
+    "model": "example/beta",
+    "effort": "high"
+  },
+  "observed": null
+}
