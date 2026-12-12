@@ -9,7 +9,7 @@ import unittest
 
 import sdlc_state as s
 from test_paired_review import legacy_state
-from test_paired_review import fixture as pair_fixture
+from test_route_assignment import routed_fixture as pair_fixture
 
 SHA_A = 'a' * 40
 SHA_B = 'b' * 40
@@ -264,7 +264,7 @@ class MergeStopRulesTests(unittest.TestCase):
                 stale = dict(receipt(stage, review=original), candidate='fixed')
                 finish(stage, stale, success=False)
                 # The original reporter is unavailable. The remaining reviewer confirms the fix.
-                _, renewed = pair_fixture(self.root, failed=(0,))
+                _, renewed = pair_fixture(self.root, failed=(0,), candidate='fixed', diff=change['sha256'])
                 for record in [renewed, *renewed['attempts']]:
                     record.update(candidate='fixed', head='8'*40, diff_sha256=change['sha256'])
                 value = receipt(stage, review=renewed)

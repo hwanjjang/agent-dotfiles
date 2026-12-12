@@ -140,7 +140,7 @@
       "adopted_upstream": "https://github.com/mattpocock/skills",
       "adopted_revision": "49dd158d1076134a641b33efb035946536778336",
       "adopted_path": "skills/engineering/to-tickets",
-      "local_skill_sha256": "971c282aabc7db2f271b387e915ab750701afc5aa32856840118c220e5b237af"
+      "local_skill_sha256": "3afb566775ff2590cbc9a6d8772269eaf99e0fa0058eef05bce418eee22fcaaa"
     },
     {
       "id": "writing-for-agents",
@@ -179,12 +179,12 @@
     {
       "id": "planning-and-task-breakdown",
       "source_basis": "adopted-upstream",
-      "local_skill_sha256": "7f4ccd39af9e818f1a3cacd0bc116f31ed854c7a4517b64f62ccc154d1256641",
+      "local_skill_sha256": "f67784f4d71076182c577278b1072cc32b8e03228fc08294cc490aa321d306be",
       "adopted_upstream": "https://github.com/addyosmani/agent-skills",
       "adopted_revision": "aeac41d4d005999432bb7312f7ff06383a91d59d",
       "adopted_path": "skills/planning-and-task-breakdown",
       "supporting_sources": {
-        "policies/pr-workflow.md": "5572d5409aea0d91a68127f3026de64f7538e2caee75795aa55e1180e099f14d"
+        "policies/pr-workflow.md": "14df55aa3841537ddd3d7fe3fd7ff3e78e50cb03e083a4efa6eb5d75d6d754b4"
       }
     },
     {
@@ -209,14 +209,15 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "c579fbaef16a056b0ca1e036990407d3970df13554c1fe5f9169392ae2e3f46c",
+      "local_skill_sha256": "f0b25deaaf276f5e2783f74b4ac3c86241a1b906ee6dde5bffe4768a9c17d08c",
       "supporting_sources": {
-        "skills/sdlc/references/skill-routing.md": "95ce6e807cc08f1f2f6341f5022768293050a5292e90482c6be934293e8c8099",
-        "skills/sdlc/references/verification.md": "d5a595eed7b5ad786cb57575b4d3b35b8ba9cac884a1786122d508ceb1884adf",
-        "skills/sdlc/references/optional-reviewers.md": "1047a39614e7df39552c02c96b9436f275781479efd0936d0a98428674a8b611",
-        "skills/sdlc/references/host-adapters.md": "9066e5a5a415fe29fe563fcca5b65b347ff7a0f2f2ed295747252e9de9c626b0",
+        "skills/sdlc/references/skill-routing.md": "7124d49efbbe3d72a82185a710ef3142f45489b735483d7ee3c94d686c726ab7",
+        "skills/sdlc/references/verification.md": "066a47fa5152f5acdf56023521f673da70be73cb7aa65f0ba4152ed992b2f049",
+        "skills/sdlc/references/optional-reviewers.md": "615a8903226eac92e38064fac3da6ebebeb62d075dfac2f9387a9af98118856b",
+        "skills/sdlc/references/host-adapters.md": "d860109c67b0c836cac7256e683bb166d2bdfa8bc9272249145963fee2b8805f",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
-        "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09"
+        "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
+        "skills/sdlc/references/assignment-routing.md": "322c7b9104a3e01359b27a51546e19609f03dacaaf5c94d79cf3e0af228d1978"
       }
     },
     {

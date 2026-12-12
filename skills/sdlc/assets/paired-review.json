@@ -1,9 +1,11 @@
 {
-  "policy": "paired-v1",
+  "policy": "paired-v2",
   "author": {
     "provider": "",
     "account": "",
-    "context_id": ""
+    "context_id": "",
+    "model": "",
+    "effort": ""
   },
   "base": "",
   "candidate": "",
@@ -17,7 +19,7 @@
       "provider": "",
       "account": "",
       "model": "",
-      "requested_effort": "high",
+      "requested_effort": "",
       "record_id": "",
       "candidate": "",
       "head": "",
@@ -40,13 +42,18 @@
       "read_only_required": false,
       "read_only_verified": false,
       "coverage": "",
-      "verdict": "NOT_RUN"
+      "verdict": "NOT_RUN",
+      "route": {
+        "kind": "jev-route",
+        "path": "",
+        "sha256": ""
+      }
     },
     {
       "provider": "",
       "account": "",
       "model": "",
-      "requested_effort": "high",
+      "requested_effort": "",
       "record_id": "",
       "candidate": "",
       "head": "",
@@ -69,7 +76,12 @@
       "read_only_required": false,
       "read_only_verified": false,
       "coverage": "",
-      "verdict": "NOT_RUN"
+      "verdict": "NOT_RUN",
+      "route": {
+        "kind": "jev-route",
+        "path": "",
+        "sha256": ""
+      }
     }
   ],
   "findings": [],

@@ -2,6 +2,10 @@
 
 Use the [router](../../../scripts/model_effort_router.py) for a shadow comparison before assigning a task or a whole issue. It recommends a supported combination or abstains. It never launches an agent, changes a profile or selects roles, skills or reviewers. Existing [Paseo quota selection](../paseo-builder-quota.md) and SDLC continue independently. Run these commands from the repository root with Python 3.11 and the standard library.
 
+For operational routing use [the SDLC assignment procedure](../../../skills/sdlc/references/assignment-routing.md).
+It checks readiness and independent reviewer eligibility before comparing pairs.
+This guide describes the standalone comparison and historical replay interface.
+
 ## Try a synthetic decision offline
 
 ```sh
@@ -67,6 +71,43 @@ python3 -m unittest discover -s tests -p 'test_model_effort_router.py'
 ```
 
 Changing the task, evidence, order or question payload requires new answers. Retain the existing dispatcher as the control. This standalone tool does not install a scheduler, synchronize storage or change any execution policy.
+
+## Live Paseo catalog
+
+The optional [catalog adapter](../../../scripts/paseo_pair_catalog.py) uses the
+local Paseo CLI. Each approved model ID sets a minimum release for its launcher
+and family. For example, a private configuration might contain
+
+```json
+{
+  "workers": [
+    {"model": "codex/gpt-6.2-sol"}, {"model": "codex/gpt-6.1-terra"},
+    {"model": "codex/gpt-6-luna"}, {"model": "claude/claude-haiku-5-5"},
+    {"model": "antigravity/gemini-4-hydrogen"}
+  ],
+  "reviewOnly": [{"model": "codex/gpt-6.3-astra"}]
+}
+```
+
+```sh
+python3 -m scripts.paseo_pair_catalog .local/candidates.json
+python3 -m scripts.paseo_pair_catalog .local/candidates.json --review
+```
+
+Resolve numerically within each family. Sol 6.2 supersedes Sol 6.1 while Luna
+6 remains independent. Only canonical numeric releases and their advertised
+efforts qualify. A missing latest effort cannot bring back an older release.
+Refresh the configured floors when adopting releases to guard against later
+catalog rollbacks. Review new naming schemes and quota windows before use.
+A shared pool can appear on several rows. Never add those percentages.
+
+The list includes unavailable rows to explain exclusions. A host wrapper can
+pass `validate_live=lambda task: paseo_pair_catalog.validate(config, task)` to
+`route_assignment.main`. This checks the prepared input on both validation and
+send. Unknown or exhausted quota blocks a fresh recommendation through that
+wrapper. Rebuild the shortlist with other eligible pairs. The standalone
+comparison and historical replay do not query Paseo. The host must still
+verify authorization, actual provider, model and effective effort at launch.
 
 ## Why compare complete pairs
 

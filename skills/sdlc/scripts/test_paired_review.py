@@ -60,11 +60,11 @@ class PairTests(unittest.TestCase):
         self.root = Path(temp.name)
 
     def check(self, build, review):
-        s.validate_paired_review(self.root, build, review)
+        s.validate_paired_review(self.root, build, review, 'paired-v1')
 
     def test_matrix_and_outages(self):
         for author, expected in MATRIX.items():
-            plan = s.reviewer_plan(author)
+            plan = s.reviewer_plan(author, 'paired-v1')
             self.assertEqual(tuple(x['provider'] for x in plan['primary'] + [plan['fallback']]), expected)
             for failed in [(), (0,), (1,), (0, 1)]:
                 self.check(*fixture(self.root, author, failed))
@@ -126,7 +126,7 @@ class PairTests(unittest.TestCase):
         review['findings'] = [finding('ANT-1')]
         self.check(build, review)
         cli = [sys.executable, str(Path(s.__file__).with_name('reviewer_selection.py')),
-               'check', '--root', str(self.root), '--snapshot', str(self.root / 'build.json'),
+               'check', '--historical-v1', '--root', str(self.root), '--snapshot', str(self.root / 'build.json'),
                '--review', str(self.root / 'review.json')]
         (self.root / 'review.json').write_text(json.dumps(review))
         for expected, head in [(0, review['head']), (2, 'b'*40), (2, None)]:
@@ -145,7 +145,7 @@ class PairTests(unittest.TestCase):
                 s.provider_identity(launcher)
         build['author']['contributing_contexts'] = 'not-an-array'
         with self.assertRaises(s.GateError):
-            s.review_scope(self.root, build)
+            s.review_scope(self.root, build, 'paired-v1')
 
     def test_plan_cli(self):
         cli = [sys.executable, str(Path(s.__file__).with_name('reviewer_selection.py')), 'plan']
@@ -167,7 +167,7 @@ class PairTests(unittest.TestCase):
 
     def test_version_guard(self):
         state = s.initialize(self.root, 'pair', 'implementation', 'behavior', 'pr', ['AC1'])
-        self.assertEqual(state['reviewer_policy'], 'paired-v1')
+        self.assertEqual(state['reviewer_policy'], 'paired-v2')
         for marker in [None, 'old']:
             damaged = copy.deepcopy(state)
             if marker is None:

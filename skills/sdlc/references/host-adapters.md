@@ -21,10 +21,10 @@ mode, isolation and tool limitations for each reviewer. A launcher may expose
 models from several providers. Verify the provider separately for each execution.
 
 The [pre-build design review](verification.md#pre-build-design-and-plan-review-gate)
-remains a single independent assessment. For `reviewed`, try two alternate
-providers before a fresh author-provider context, recording each actual failure.
-For `arena-judge` only slots 1 and 2 qualify. Verify latest GA, authorized
-effort and execution readiness for this separate gate. Exclude Grok.
+remains a single independent assessment. For new routed work, select the
+model and effort through [assignment routing](assignment-routing.md). Use
+only a different provider, including for the arena judge. After a documented
+operational failure try the other eligible provider, then hold. Exclude Grok.
 Use the same review-only and permission boundaries below for every assignment.
 
 ## Read-only review with optional mode settings

@@ -32,6 +32,13 @@ For code review, the [paired reviewer policy](../optional-reviewers.md) and
 model, effort, optional roster and sequential review directions in this document.
 The design gate keeps its own decision procedure.
 
+## Assignment amendment (2026-12-13)
+
+Apply [assignment routing](../assignment-routing.md) to ready implementation
+units and each eligible review. For new work, this supersedes earlier fixed
+effort, fixed model and same-provider fallback instructions for both review
+gates. Retain the independent design assessment and paired code review.
+
 ## Core principle
 
 The center of the SDLC is not any model or agent harness. It is the loop

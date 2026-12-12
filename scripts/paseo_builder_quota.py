@@ -12,6 +12,7 @@ WINDOWS = {
     "agy-sonnet": ("antigravity", r"3p-(?:weekly|5h)"),
     "sol": ("codex", r"five_hour|weekly|unknown_primary|unknown_secondary|daily|monthly|[0-9]+s|individual_limit"),
     "neon": ("antigravity", r"gemini-(?:weekly|5h)"),
+    "opus": ("claude", r"five_hour|weekly|weekly_(?:model_)?(?:claude[-_])?opus(?:[-_]5[-_]5)?"),
 }
 
 

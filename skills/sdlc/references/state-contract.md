@@ -4,15 +4,17 @@ Run the helper using `python3 <resolved-skill>/scripts/sdlc_state.py`. It uses o
 
 ## Paired review evidence
 
-New PR implementation tasks use `reviewer_policy: "paired-v1"` in both state and
-the initialization event. The [reviewer policy](../assets/reviewer-policy.json)
-defines the accepted IDs for this version. Change the version for a new roster.
-This section supersedes the single PR reviewer, optional role, latest GA and
-effort defaults below for these tasks. Keep old receipts and histories under
-their recorded version. Never delete markers to adopt older rules.
+New PR implementation tasks use `reviewer_policy: "paired-v2"` in state
+and the initialization event. The [policy](../assets/reviewer-policy.json)
+selects only the other providers. Follow [assignment routing](assignment-routing.md)
+for each code and design review. This supersedes fixed models, the compatibility
+effort default, same-provider fallback and latest-GA checks below. An explicit
+effort authority still constrains eligible pairs. Preserve existing markers.
+Old `paired-v1` histories retain the [original roster](../assets/reviewer-policy-v1.json)
+and effort requirements. Use `check --historical-v1` only to audit old direct snapshots.
 
-- The build receipt includes `author` with the actual `provider`, `account` and
-  `context_id` and optional `contributing_contexts` array, plus one complete `change-record` diff among its outputs.
+- The build receipt includes `author` with the actual `provider`, launcher-qualified `model`, effective `effort`, `account` and
+  `context_id` and, for additional contributors, `contributing_contexts` and `contributing_providers` arrays, plus one complete `change-record` diff among its outputs.
   Freeze the full change including binary and generated files or verifiable
   regeneration evidence. The coordinator reconciles the diff with the exact
   PR and the reviewer's received scope. Record any additional contributors.
@@ -21,17 +23,15 @@ their recorded version. Never delete markers to adopt older rules.
   and base commit SHAs as 40 lowercase hex characters, the base branch, and
   `diff_sha256` from the change record. Each attempt repeats those commit
   pins, candidate and digest. Direct snapshots also pin both commits.
-- Enter both primary attempts in either order. Add a third only after two
-  operational failures. Record a unique ID and a distinct hashed file per
-  attempt (`kind: review-observation`, repository-relative path and SHA-256).
-  Preserve the returned result or failure details, host, tool limitations
-  and actual settings in these observations. Keep secrets out of evidence.
-- For a completed review verify full coverage, exact model, high effort,
-  separate context, and reviewer-only behavior. A conflicting intent effort
-  blocks this policy version. Keep isolation evidence when required.
-  For `unavailable` retain the requested model and effort, observed reason
-  code, account, evidence and any findings. Omit the verdict. Record a
-  context ID if execution began. Never invent an observed model or effort.
+- Enter both primary attempts in either order. Record a unique ID and distinct
+  hashed `review-observation` file for each. Keep the reviewed scope and findings
+  even on failure. No third reviewer from the author provider is eligible.
+- Each launched review includes a hashed `route` reference of kind `jev-route`
+  to its private router record. Replay must match the provider, author, task,
+  revision, model and requested effort. A completed review requires verified
+  model and actual matching effort, full coverage and an independent context.
+  For an operational failure before launch omit model, effort, context and route.
+  Use an observed reason with evidence. Omit the verdict for unavailable attempts.
 - Follow the [paired decision rule](optional-reviewers.md). Every available
   reviewer must approve. The aggregate findings must reconcile all
   `finding_ids`, including earlier unresolved work and partial returns.

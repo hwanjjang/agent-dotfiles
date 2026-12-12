@@ -136,7 +136,7 @@ class DesignReviewGateTests(unittest.TestCase):
             'user-scenarios',
         )
 
-    def design_outputs(self, suffix='', include_arena_judge=False, judge_overrides=None):
+    def design_outputs(self, suffix='', include_arena_judge=False, judge_overrides=None, routed=False):
         outputs = [
             self.ref(f'design{suffix}.json', dict(nodes=['spec', 'plan']), 'design-source'),
             self.ref(f'design{suffix}.html', b'<html><body>Fixture diagram</body></html>', 'design-html'),
@@ -168,8 +168,12 @@ class DesignReviewGateTests(unittest.TestCase):
         return outputs
 
     def advance_through_design(self, endpoint='pre-merge', change_kind='behavior', skip_design=False,
-                               include_arena_judge=False, judge_overrides=None):
-        s.initialize(self.root, 'task', 'implementation', change_kind, endpoint, ['AC1'])
+                               include_arena_judge=False, judge_overrides=None, routed=False):
+        state = s.initialize(self.root, 'task', 'implementation', change_kind, endpoint, ['AC1'])
+        if not routed:
+            # Exercise the original design receipts including historical slot 3.
+            state['reviewer_policy'] = state['events'][0]['reviewer_policy'] = s.LEGACY_PAIR
+            s.atomic_json(s.state_path(self.root, 'task'), state)
         for stage in ('triage', 'intent', 'investigation', 'spec'):
             s.begin(self.root, 'task', stage, f'Execute {stage}')
             s.finish(self.root, 'task', stage, self.receipt(stage))
@@ -360,6 +364,32 @@ class DesignReviewGateTests(unittest.TestCase):
         for downstream in ('test-design', 'build'):
             with self.subTest(downstream=downstream), self.assertRaisesRegex(s.GateError, 'Stage plan is not complete'):
                 s.begin(self.root, 'task', downstream, 'Attempt premature entry')
+
+    def test_routed_design_review(self):
+        from test_route_assignment import routed_fixture
+        self.advance_through_design(routed=True)
+        _, rec, inputs = self.start_plan_with_outputs(include_design_review=False)
+        _, pair = routed_fixture(self.root, candidate='task', diff=rec['candidate'])
+        run = pair['attempts'][0]
+        import route_assignment
+        from unittest.mock import patch
+        from test_route_assignment import response
+        path = self.root / 'design-route.json'
+        task = s.read_json(self.root / run['route']['path'])['task']
+        task['kind'] = 'design-review'
+        with patch.object(route_assignment.router, 'send', return_value=response()):
+            route_assignment.route(task, path)
+        record = self.reviewed_record(inputs, requested_effort='medium', effort='medium',
+            model=run['model'], model_verified=True,
+            route=dict(kind='jev-route', path=path.name, sha256=s.digest(path)))
+        record.pop('shared_optional_review', None)
+        for change in [dict(reviewer_slot=3), dict(provider='openai'), dict(route=run['route']),
+                       dict(effort='low'), dict(model_verified=False)]:
+            self.attach_design_review(rec, dict(record, **change))
+            with self.assertRaises(s.GateError):
+                s.finish(self.root, 'task', 'plan', rec)
+        self.attach_design_review(rec, record)
+        s.finish(self.root, 'task', 'plan', rec)
 
     def test_reviewed_gate_accepts_valid_and_rejects_violations(self):
         self.advance_through_design(skip_design=False)
@@ -553,7 +583,9 @@ class DesignReviewGateTests(unittest.TestCase):
             s.begin(self.root, 'task', 'self-verification', 'Must detect mutated frozen design-review snapshot')
 
     def test_reviewed_works_with_intent_effort_authority_and_skipped_design(self):
-        s.initialize(self.root, 'task', 'implementation', 'behavior', 'pre-merge', ['AC1'])
+        state = s.initialize(self.root, 'task', 'implementation', 'behavior', 'pre-merge', ['AC1'])
+        state['reviewer_policy'] = state['events'][0]['reviewer_policy'] = s.LEGACY_PAIR
+        s.atomic_json(s.state_path(self.root, 'task'), state)
         for stage in ('triage', 'intent', 'investigation', 'spec'):
             s.begin(self.root, 'task', stage, f'Execute {stage}')
             extra = []

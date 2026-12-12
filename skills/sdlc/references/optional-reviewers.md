@@ -11,24 +11,23 @@ Identify who wrote the code, even when another agent requests review. Resolve
 the actual model provider from the execution record. Claude running through
 Antigravity is Anthropic. Gemini running there is Google. Neither a launcher
 nor an account name establishes independence. Record contributing contexts
-and exclude them all from review. For mixed authorship use the primary author
-and disclose the other contributions. If no primary author is known, use
-`unknown` and disclose the limit on independence.
+and exclude them all from review. Resolve the actual primary author and
+disclose additional authors. Do not guess an unknown author. Exclude all
+contributing providers from eligibility. If a required pair cannot be formed,
+report that limitation.
 
-Run from the SDLC skill directory, using `openai`, `anthropic`, `google` or
-`unknown` as the argument.
+Run from the SDLC skill directory with the actual author vendor.
 
 ```sh
 python3 scripts/reviewer_selection.py plan openai
 ```
 
-The [versioned policy](../assets/reviewer-policy.json) owns the provider pairs,
-accepted model IDs, effort and operational failures. Check the live catalog
-and verify the resolved model and high effort for every completed review.
-The named models take precedence over generic latest-GA defaults. Record
-the actual ID, including any effort suffix. Do not substitute another variant,
-use Grok, or silently lower effort. Reconcile conflicting instructions before
-launch. The selector runs locally and grants no account, tool or data access.
+The [policy](../assets/reviewer-policy.json) returns the two other providers.
+For each, follow [assignment routing](assignment-routing.md) separately.
+Jev selects the model and effort within that provider. Verify the actual
+model and effort against the saved decision. Never use Grok, reuse the
+author provider, or substitute a profile default. Recheck eligibility and
+renew the decision when the assignment changes.
 
 1. Request **both** primary reviews independently, even when the first passes.
    They may run concurrently or sequentially. Give each the full candidate,
@@ -42,10 +41,10 @@ launch. The selector runs locally and grants no account, tool or data access.
    A pending response, reviewer disagreement or unresolved finding never
    qualifies as unavailability. Diagnose wrapper errors before counting an
    outage. Never reuse one failure observation for two providers.
-3. Only after two documented operational failures, request the designated
-   fallback in a fresh context, including when it shares the author provider.
-   Carry forward outstanding checks and findings. If no reviewer can finish,
-   leave the review incomplete and escalate to a human.
+3. If both providers are unavailable, hold for recovery or human review.
+   Never fall back to the author provider. A router abstention leaves selection
+   pending. A failed execution allows rerouting among remaining eligible pairs
+   within that provider. Keep operational failure evidence for every attempt.
 4. Reconcile findings using globally unique stable IDs such as `ANT-1` and
    `GEM-1`. Preserve every origin and carry earlier IDs through corrections.
    Verify impact before editing and discuss ambiguous tradeoffs with reviewers.
@@ -58,7 +57,11 @@ launch. The selector runs locally and grants no account, tool or data access.
 For each PR round record the [paired receipt](../assets/paired-review.json)
 in `receipt.review`. Publish one concise attributed PR summary covering both
 reviews, unavailability, corrections and the exact head. The coordinator owns
-publication. Check for earlier comments and preserve failed publication records.
+publication. Include [actual execution](../../../policies/pr-workflow.md#record-actual-execution)
+for each contributor and reviewer. Append `--attribution TASK` to the offline
+check below to render the primary builder and completed code reviewers for
+that head. Add other contributors, earlier attempts and design reviews separately.
+Check for earlier comments and preserve failed publication records.
 Keep the detailed evidence private and durable under the existing retention rules.
 
 For a direct request use the same pair and report in the requested destination.

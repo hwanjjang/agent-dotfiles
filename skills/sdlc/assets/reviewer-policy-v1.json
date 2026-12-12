@@ -1,0 +1,16 @@
+{
+  "version": "paired-v1",
+  "effort": "high",
+  "models": {
+    "openai": ["gpt-6.2-sol", "codex/gpt-6.2-sol"],
+    "anthropic": ["claude-opus-5-5", "claude/claude-opus-5-5", "antigravity/claude-opus-5-5"],
+    "google": ["gemini-4-neon", "gemini-4-neon-high", "antigravity/gemini-4-neon"]
+  },
+  "authors": {
+    "openai":    {"primary": ["anthropic", "google"], "fallback": "openai"},
+    "anthropic": {"primary": ["openai", "google"], "fallback": "anthropic"},
+    "google":    {"primary": ["openai", "anthropic"], "fallback": "google"},
+    "unknown":   {"primary": ["openai", "anthropic"], "fallback": "google"}
+  },
+  "unavailable": ["quota", "outage", "authentication", "tool-failure", "model-unavailable", "required-check", "timeout"]
+}

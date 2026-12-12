@@ -35,7 +35,14 @@ not authorize implementation. This skill works without starting SDLC.
    turn a tracker publication failure into completed publication.
 6. When publication is authorized, follow the [issue workflow policy](../../policies/issue-workflow.md)
    for all tracker writes and uncertain-result recovery. Publish blockers first
-   and retain the task-ID-to-tracker-ID map.
+   and retain the task-ID-to-tracker-ID map. For a breakdown, create or
+   reuse one child per independent outcome under the original issue. If a
+   parent is missing, establish it within authority or keep the split in draft.
+   On GitHub, [attach the child](https://docs.github.com/en/rest/issues/sub-issues)
+   using its numeric database ID. Read the parent back and verify membership
+   before marking it linked. Never reparent another issue silently. If linking
+   fails, retain the child ID and retry only the missing link. A textual mention
+   alone leaves native linkage pending. With no split, keep the original issue.
    Use native dependency edges only when supported and authorized; otherwise
    include explicit links. Resume partial runs from IDs verified through that
    policy's reconciliation procedure, preserving the existing tracker vocabulary.

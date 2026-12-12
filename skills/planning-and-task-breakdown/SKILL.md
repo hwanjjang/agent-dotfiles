@@ -11,7 +11,9 @@ This skill writes plans, not production code. Reuse existing decisions and plans
 
 1. Inspect relevant source and constraints. Identify unknowns that change the
    decomposition. Research discoverable facts; ask for consequential user decisions.
-2. Split into thin end-to-end outcomes. Establish shared contracts before their
+2. Keep one independently verifiable outcome on its original issue. Split only
+   when separate outcomes have their own acceptance checks and useful handoffs.
+   Keep internal implementation steps with their outcome. Establish shared contracts before their
    consumers. Record dependency edges and reject cycles or resolve their ownership.
    For wide refactors, expand compatibly, migrate callers, then remove the old
    contract. If internal steps cannot stay green, group them behind a verified
@@ -39,6 +41,22 @@ This skill writes plans, not production code. Reuse existing decisions and plans
    a prep task names the later completion owner. Repair missing coverage before
    producing tickets. Honor requested approval checkpoints; do not ask again
    for decisions or scope already approved.
+
+## Check builder readiness
+
+For each split outcome use [to-tickets](../to-tickets/SKILL.md) to create or
+reuse a linked child within publication authority. For unsplit work keep the
+existing ID and skip ticket creation. Inspect the actual handoff as a builder
+would see it, without the planning conversation. Identify the exact inputs,
+owned changes and exclusions, observable result, a realistic failure case,
+how to verify both, and who verifies integration. Trace parent acceptance
+criteria to children. Confirm no competing writers or hidden dependencies.
+
+Record PASS only after this check and prerequisite verification. Repair
+ambiguous briefs and missing tests in the plan and corresponding child.
+Hold blocked children until the named check passes. Recheck edited briefs.
+Only a verified ready unit may proceed to Jev for builder selection.
+Planning alone does not launch a builder.
 
 A useful task handoff contains:
 
