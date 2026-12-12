@@ -6,11 +6,40 @@ supports **macOS and Linux**, including Linux inside WSL. Native Windows is not
 supported. It never copies the contributor's installed account configuration.
 
 Codex and Claude Code are the default clients. Hermes is optional and requires
-an installed `hermes` executable. Other clients are not targets: Grok reuses the Claude
-skills and instructions, Antigravity sees none of them, as the
-[Grok and Antigravity record](../docs/verification/grok-antigravity.md) shows. No client,
+an installed `hermes` executable. Antigravity CLI is also opt-in. See the
+[earlier discovery baseline](../docs/verification/grok-antigravity.md) for behavior without the adapter. No client,
 model account or credentials are installed by this tool. Install Python 3.11+ and Git first; the shell entry point
 finds a compatible Python on PATH, or accepts `AGENT_DOTFILES_PYTHON`.
+
+## Antigravity CLI (agy)
+
+Install `agy` separately. Preview the following commands and repeat the chosen
+one with `--apply` after checking the paths and selected servers. Use `install`
+instead of `update` for the first installation. This adds a client to the
+standard bundle. Codex and Claude remain selected.
+
+```sh
+sh scripts/setup-account.sh update --with-agy
+sh scripts/setup-account.sh update --with-agy --agy-mcp github,context7,playwright
+sh scripts/setup-account.sh update --agy-mcp none
+sh scripts/setup-account.sh update --without-agy
+```
+
+The [personal customization paths](https://antigravity.google/docs/customization-discovery/?tab=cli)
+are shared with the Antigravity App. The installer adds one marked policy pointer
+to `~/.gemini/AGENTS.md` and links complete skill directories under
+`~/.gemini/config/skills/`. It leaves other rules and legacy skill paths alone.
+Check for competing workspace or legacy skills in the client's customization list.
+Keep the default profile. No Codex or Claude lifecycle hooks are registered in agy.
+
+Updates retain the previous selection. Removing agy also retires its managed
+[MCP plugin](../mcp/README.md#antigravity-plugin), even without the executable.
+The same drift, backup and rollback checks apply as for other managed files.
+Run `sh scripts/setup-account.sh doctor` to check ownership, links, CLI and tool
+availability. Native and model doctor probes remain specific to Codex and Claude.
+In a fresh agy session inspect the skills and rules, invoke a selected skill and
+check the source it uses. Run `agy plugin list` for plugin discovery. Verify
+each authorized connection with a read-only operation before relying on it.
 
 ## Install, update and remove
 

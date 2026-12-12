@@ -57,7 +57,10 @@ def diagnose(home, *, native=False, client=None, model=None, paseo=False, eviden
     skills = sorted(Path(name).name for name in receipt['assets']
                     if re.fullmatch(r'\.agents/skills/[a-z0-9-]+', name))
     checks.append(check('skill-selection', 'pass' if skills else 'fail', f'{len(skills)} owned skills are selected.'))
-    for host, directory in [('codex', '.codex'), ('claude', '.claude')]:
+    hosts = [('codex', '.codex'), ('claude', '.claude')]
+    if receipt.get('agy'):
+        hosts.append(('agy', '.gemini/config'))
+    for host, directory in hosts:
         if client and host != client:
             checks.append(check(host + '.client', 'skipped', 'Client-specific readiness was not selected.'))
             continue
@@ -78,6 +81,15 @@ def diagnose(home, *, native=False, client=None, model=None, paseo=False, eviden
         checks.append(check(host + '.executable', 'pass' if executable else 'blocked',
                             'Client executable is available.' if executable else 'Client executable is missing.',
                             '' if executable else 'Install this client through its supported host package manager.'))
+        if host == 'agy':
+            tools = ['git', 'rg', 'gh', 'node', 'sh']
+            if 'playwright' in receipt.get('agy_mcp', []):
+                tools.append('npx')
+            missing = [name for name in tools if not shutil.which(name)]
+            checks.append(check('agy.tools', 'skipped' if missing else 'pass',
+                                'Unavailable optional tools: ' + ', '.join(missing) if missing
+                                else 'External tool executables found on PATH.'))
+            continue
         variable = 'CODEX_HOME' if host == 'codex' else 'CLAUDE_CONFIG_DIR'
         selected = os.environ.get(variable)
         if selected and Path(selected).expanduser().resolve() != home / directory:

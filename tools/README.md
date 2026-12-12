@@ -1,5 +1,9 @@
 # External tools
 
+With [Antigravity enabled](../account/README.md#antigravity-cli-agy), doctor checks
+for agy and reports missing shell tools, including npx for Playwright. Check
+permissions and authentication separately in the actual client session.
+
 [registry.json](registry.json) records selected external capabilities, official
 sources, licenses, prerequisites, version choices, and non-mutating version checks.
 It is an inventory, not an installer or command executor. No external executable binaries are

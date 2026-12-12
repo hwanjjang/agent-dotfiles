@@ -59,6 +59,67 @@ class AccountSetupTests(unittest.TestCase):
         path = self.home / name;path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(value));return path
 
+    @patch('setup_account.shutil.which', return_value='/usr/bin/agy')
+    def test_agy_lifecycle(self, _):
+        root = self.home / '.gemini'
+        self.apply()
+        self.assertFalse(root.exists())
+        root.mkdir()
+        rules = root / 'AGENTS.md'
+        rules.write_text('Personal rules\n')
+        local = self.config('.gemini/config/mcp_config.json', {'mcpServers': {'personal': {}}})
+        plugin = root / 'config/plugins/agent-dotfiles-mcp/mcp_config.json'
+        skill = root / 'config/skills/tdd'
+        self.apply(action='update', agy=True, agy_mcp=['github', 'context7', 'playwright'])
+        self.assertIn('account/instructions.md', rules.read_text())
+        self.assertEqual(skill.resolve(), self.home / setup.BUNDLE / 'skills/tdd')
+        servers = json.loads(plugin.read_text())['mcpServers']
+        self.assertEqual(servers['github']['variables'][0]['name'], 'GITHUB_MCP_TOKEN')
+        self.assertEqual(servers['github']['headers']['X-MCP-Readonly'], 'true')
+        self.assertEqual(servers['context7']['variables'][0]['name'], 'CONTEXT7_API_KEY')
+        self.assertEqual(servers['playwright']['command'], 'npx')
+        self.assertFalse((self.home / '.claude.json').exists())
+        self.assertFalse(self.prepare(action='update')[0]['changes'])
+        ident = self.apply(action='update', agy=False)
+        self.assertFalse(skill.is_symlink())
+        self.assertFalse(plugin.exists())
+        self.assertEqual(rules.read_text().strip(), 'Personal rules')
+        with storage.lock(self.home):
+            storage.rollback(self.home, ident)
+        self.assertTrue(plugin.exists())
+        self.apply(action='uninstall')
+        self.assertFalse(plugin.exists())
+        self.assertEqual(json.loads(local.read_text()), {'mcpServers': {'personal': {}}})
+
+    @patch('setup_account.shutil.which', return_value='/usr/bin/agy')
+    def test_agy_conflicts_and_drift(self, _):
+        path = self.config('.gemini/config/mcp_config.json', {'mcpServers': {'github': {}}})
+        with self.assertRaisesRegex(ValueError, 'conflicts'):
+            self.prepare(agy=True, agy_mcp=['github'])
+        self.assertTrue(path.exists())
+        plugin = self.home / storage.AGY_PLUGIN
+        plugin.mkdir(parents=True)
+        extra = plugin / 'hooks.json'
+        extra.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'conflict'):
+            self.prepare(agy=True, agy_mcp=['context7'])
+        extra.unlink()
+        self.apply(agy=True, agy_mcp=['playwright'])
+        (plugin / 'plugin.json').write_text('{}')
+        self.assertIn(storage.AGY_PLUGIN + '/plugin.json', setup.status(self.home)['drift'])
+        with self.assertRaisesRegex(ValueError, 'Managed asset changed'):
+            self.prepare(action='update')
+
+    @patch('setup_account.shutil.which', return_value=None)
+    def test_agy_missing_binary(self, _):
+        with self.assertRaisesRegex(ValueError, 'requires agy'):
+            self.prepare(agy=True)
+        self.assertFalse((self.home / '.gemini').exists())
+
+    def test_agy_requires_opt_in(self):
+        with self.assertRaises(ValueError):
+            self.prepare(agy_mcp=['github'])
+
     def test_preview_does_not_mutate_either_home_or_source(self):
         before = storage.observed(self.home);source = storage.observed(self.repo)
         plan, changes = self.prepare()

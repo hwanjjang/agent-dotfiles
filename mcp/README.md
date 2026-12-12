@@ -62,3 +62,20 @@ checks and the distinction between discovery, authentication and actual operatio
 For account scope, use the installer's explicit `--mcp` selection instead of copying
 project JSON into user settings. It never expands or stores credential values,
 preserves unrelated entries, and rejects existing name conflicts.
+
+## Antigravity plugin
+
+Use [account setup](../account/README.md#antigravity-cli-agy) with `--agy-mcp`
+to select servers independently of `--mcp`. The installer derives a local
+`~/.gemini/config/plugins/agent-dotfiles-mcp/` plugin from the templates above.
+Playwright retains its stdio command and arguments. GitHub and Context7 use
+streamable HTTP with the original URLs and headers. Supply the corresponding
+token values through local plugin setup. The [plugin variable contract](https://antigravity.google/docs/migration/codex/)
+requires declared variables. Shell environment expansion is not assumed.
+No token values are read or stored by the installer.
+
+The global `mcp_config.json` remains untouched. Duplicate global server names
+and foreign plugin files block installation. Check other plugins separately.
+In a disposable home, agy 1.5.29 listed all three servers with the plugin
+disabled. Review the plugin in Antigravity, configure credentials and enable
+it only when authorized. Check both App and CLI for the resulting tool scope. `--agy-mcp none` removes the managed plugin files.

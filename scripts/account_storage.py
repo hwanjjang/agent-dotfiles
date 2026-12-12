@@ -17,7 +17,11 @@ RECEIPT = STATE_DIR + '/installed.json'
 PRESERVED_SKILLS = {'paseo', 'paseo-advisor', 'paseo-committee', 'paseo-handoff', 'paseo-help', 'paseo-plugin'}
 
 
-INSTRUCTION_ENTRIES = ('.codex/AGENTS.md', '.claude/CLAUDE.md', '.hermes/SOUL.md')
+INSTRUCTION_ENTRIES = ('.codex/AGENTS.md', '.claude/CLAUDE.md', '.hermes/SOUL.md', '.gemini/AGENTS.md')
+
+
+AGY_PLUGIN = '.gemini/config/plugins/agent-dotfiles-mcp'
+AGY_FILES = {AGY_PLUGIN + '/' + f for f in ('plugin.json', 'mcp_config.json')}
 
 
 def managed_target(name, home=None):
@@ -25,9 +29,9 @@ def managed_target(name, home=None):
 
     An instruction file that a client entry links to is accepted only while that link exists.
     """
-    if re.fullmatch(r'\.(?:agents|codex|claude|hermes)/skills/[a-z0-9-]+', name):
+    if re.fullmatch(r'\.(?:agents|codex|claude|hermes|gemini/config)/skills/[a-z0-9-]+', name):
         return Path(name).name not in PRESERVED_SKILLS
-    return (name.startswith('.agents/agent-dotfiles/bundle/')
+    return (name in AGY_FILES or name.startswith('.agents/agent-dotfiles/bundle/')
             or name.startswith('.codex/hooks/')
             or name in {RECEIPT, '.agents/bin/planning-hook.py', '.agents/bin/observation-hook.py',
                         '.claude/hooks/planning-with-files-dispatch.sh', '.codex/hooks.json',
