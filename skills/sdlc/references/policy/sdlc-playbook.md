@@ -25,6 +25,13 @@ The collection's [PR workflow policy](../../../../policies/pr-workflow.md) owns
 review and merge boundaries. It supersedes the historical one-task/one-PR
 equation below and in the preserved source; task ownership is not a PR count.
 
+## Paired code review amendment (2026-12-12)
+
+For code review, the [paired reviewer policy](../optional-reviewers.md) and
+[versioned receipt](../state-contract.md#paired-review-evidence) supersede earlier
+model, effort, optional roster and sequential review directions in this document.
+The design gate keeps its own decision procedure.
+
 ## Core principle
 
 The center of the SDLC is not any model or agent harness. It is the loop
@@ -154,15 +161,10 @@ Before completion, check affected user/API/operations documentation, README and 
 
 Use [effort authority](../state-contract.md#reviewer-effort-authority) and [shared-review records](../state-contract.md#shared-review-records) for current selection and receipt requirements. Preserve historical execution settings; do not relabel observations or infer new launch authority.
 
-## 2026-10-15 additional optional PR reviewers
+## 2026-10-15 additional optional PR reviewers (historical)
 
-AK requested additional review-only contexts with PR comments, skipping limits
-and outages. The 2026-12-12 update selects Gemini 4 Neon at high effort.
-Use the [optional-review contract](../optional-reviewers.md) for additional
-reviewers and the [required reviewer rules](../host-adapters.md#required-pr-reviewer-selection)
-when Gemini covers a required fallback. Preserve
-the required review/fallback gate; optional unavailability is not a readiness block.
-Main publishes attributed results; the builder implements all selected fixes.
+Preserve old shared and optional review history. Do not dispatch that roster
+for new code reviews.
 
 ## 2026-10-15 optional reviewer permission-mode configuration
 
@@ -182,7 +184,7 @@ Historical model names are preferences to verify, not claims of host availabilit
 The screenshot-manual skill provides the required screenshot/PDF production path;
 archify provides diagram production. Both keep generated evidence local by default.
 
-## 2026-10-17 shared required/additional reviewer
+## 2026-10-17 shared required/additional reviewer (historical)
 
 AK requested one execution when the required and additional reviewer are the same.
 Follow the [single-assignment contract](../optional-reviewers.md#one-assignment-per-reviewer)

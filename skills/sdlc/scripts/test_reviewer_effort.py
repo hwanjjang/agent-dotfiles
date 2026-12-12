@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import sdlc_state as s
+from test_paired_review import legacy_state
 
 def reviewer():
     return dict(author_provider='openai', provider='anthropic', author_account='fixture-builder',
@@ -44,6 +45,18 @@ class EffortTests(unittest.TestCase):
     def legacy(self):
         # A task initialized before the high default records no reviewer_effort_default.
         self.state.pop('reviewer_effort_default', None)
+
+    def test_paired_review_refuses_conflicting_effort(self):
+        from test_paired_review import fixture
+        self.authority(effort='medium')
+        build, review = fixture(self.root)
+        self.state['stages']['build'].update(status='complete', history=[dict(receipt=build)])
+        receipt = dict(decision='PROCEED', reason='Fixture', authority_source='test', candidate='candidate',
+                       next_action='review', inputs=s.required_inputs(self.state, 'pr-review'),
+                       outputs=[self.ref('index.json', review, 'pr-review')], review=review,
+                       assessment=dict(assessor='test', summary='verified', criteria=['AC1']))
+        with self.assertRaisesRegex(s.GateError, 'Paired reviews require high effort'):
+            s.check_receipt(self.root, self.state, 'pr-review', receipt)
 
     def test_new_task_records_high_default(self):
         self.assertEqual(self.state.get('reviewer_effort_default'), 'high')
@@ -161,7 +174,7 @@ class EffortTests(unittest.TestCase):
 
     def test_legacy_verifier_readiness_uses_same_authority(self):
         self.authority()
-        self.state.pop('review_workflow')
+        legacy_state(self.state).pop('review_workflow')
         config = dict(reviewer(), requested_effort='high', effort='high')
         review = dict(config, head='head', base='base')
         self.state['stages']['pr-review']['history'] = [dict(receipt=dict(candidate='candidate', review=review))]

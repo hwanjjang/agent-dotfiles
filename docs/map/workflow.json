@@ -219,7 +219,7 @@
       "title": "PR review",
       "phase": "deliver",
       "summary": "Prepare a reviewable candidate, then review it independently.",
-      "gate": "Independent reviewer; prefer another provider",
+      "gate": "Both external reviews or documented unavailability",
       "handoff": "Candidate-bound findings and their disposition.",
       "steps": [
         {

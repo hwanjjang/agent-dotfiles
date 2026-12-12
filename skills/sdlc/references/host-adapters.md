@@ -14,30 +14,18 @@ If explicitly required file/tool boundaries cannot be represented, report the ga
 
 ## Required PR reviewer selection
 
-The required pre-build [design and plan review gate](verification.md#pre-build-design-and-plan-review-gate) reuses the exact same cross-provider eligibility, latest-GA model verification, authorized effort, optional isolation and execution readiness rules defined here for required PR reviewers: `reviewed` uses the full 3-slot fallback chain, while `arena-judge` requires a different-provider judge in slot 1 or 2 (no slot-3 same-provider fallback).
+For PRs and direct code reviews apply the [paired selection and completion rules](optional-reviewers.md).
+Use the [paired receipt](state-contract.md#paired-review-evidence). Record the
+provider, account, context, actual model and effort, selection source and time,
+mode, isolation and tool limitations for each reviewer. A launcher may expose
+models from several providers. Verify the provider separately for each execution.
 
-The additional Grok/Gemini list has its own [optional-review contract](optional-reviewers.md),
-including shared-assignment selection, model/effort defaults and non-blocking skip behavior. The selection
-and mandatory provider/model/effort receipts below govern the existing required
-reviewer. Existing authority applies to all reviewers; enforced read-only isolation and mode configuration are optional.
-
-For Codex-authored changes, including direct code review requests, try Claude Code
-first. If it cannot complete the review, try Gemini 4 Neon at high effort using
-the [Gemini preset](optional-reviewers.md) before independent Codex review.
-This explicit model and effort selection overrides the latest-GA default for
-that slot. Verify the live model and effort and require full review coverage.
-Reuse a qualifying Gemini review or record its observed failure. A working
-builder session does not count as an available independent reviewer.
-
-At review creation:
-
-1. Record actual implementation author provider/context and contributing authors. Assign reviewer 1 and reviewer 2 from providers different from the builder. When both cannot proceed, permit reviewer 3 from the builder provider in a separate context. For mixed-provider authorship record independence from the contributing author contexts.
-2. Inspect available authenticated alternate providers and current model catalogs. Select the latest generally available model of the actual selected provider. Use authoritative provider information with date/source when catalog data cannot establish recency. Do not substitute a remembered or preview model or infer recency from an account/profile label.
-3. Prefer a configured eligible review provider. Otherwise use documented review-evaluation quality, then provider identifier order as a tie-breaker.
-4. Before dispatch, reconcile the roster using [one assignment per reviewer](optional-reviewers.md#one-assignment-per-reviewer), including any required fallback. Resolve and observe the selected effort under that contract and the intent authority; the ordinary default is the task's recorded default (`high`; `medium` for tasks created before 2026-10-30). Permission-mode configuration is optional. Prefer a supported session setting within existing permissions; if it is omitted, unsupported, mismatched or fails, continue under existing permissions with honest isolation observations as described below. Do not change global settings or escalate access to satisfy a mode label. Instruct the reviewer not to edit the author branch; use isolated generated checks when available.
-5. Inspect resolved settings, execute the reviewer and preserve a receipt containing author/reviewer providers and contexts, exact model, effort, mode, selection source/timestamp, host/tool configuration, isolation, base/head, actual review record ID, scope, findings and verdict.
-
-A personal/team account label is not a model provider. Resolve the executing provider and model even when a named profile is used. If required selection/execution or a required check cannot be performed, retain the exact gap and try the next reviewer. Permit the author provider only after both earlier alternate-provider reviewers cannot proceed. Never label the builder context independent or silently weaken required configuration.
+The [pre-build design review](verification.md#pre-build-design-and-plan-review-gate)
+remains a single independent assessment. For `reviewed`, try two alternate
+providers before a fresh author-provider context, recording each actual failure.
+For `arena-judge` only slots 1 and 2 qualify. Verify latest GA, authorized
+effort and execution readiness for this separate gate. Exclude Grok.
+Use the same review-only and permission boundaries below for every assignment.
 
 ## Read-only review with optional mode settings
 
@@ -156,11 +144,15 @@ transfer authority.
 
 Use available authenticated GitHub MCP tools or `gh` for the authorized PR and CI operations. Tool choice does not change the endpoint. When the endpoint is pre-merge, do not merge, enable auto-merge or enter a merge queue, even when the account supports those operations. Keep remote comments concise and preserve detailed receipts in linked reports.
 
-## 2026-09-08 amendment
+## Historical configuration and single-review amendments
+
+These describe earlier receipts. Current code reviews use paired selection above.
+
+### 2026-09-08 amendment
 
 Source: AK's reviewer and pre-merge contract update. Superseded: latest GA flagship coding/reasoning, maximum supported effort and auto-only mode. The active requirement is latest GA model of the actual other provider, observed medium effort and effective auto or full mode within existing permissions. Profile/account names never establish provider identity or permission grants.
 
-## 2026-10-01 fallback amendment
+### 2026-10-01 fallback amendment
 
 The different-provider requirement now applies to reviewer slots 1 and 2. Slot 3 may use the same provider as the builder after recording both prior unavailability reasons and evidence. Keep its context separate from the builder and the author branch read-only. `reviewer_slot` and ordered `unavailable_reviewers` in the [configuration receipt](../assets/reviewer-configuration.json) record selection, not invented execution. An unavailable configured reviewer may be recorded from a real capability/availability observation without launching a doomed review.
 

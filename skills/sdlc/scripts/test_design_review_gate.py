@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 import sdlc_state as s
+from test_paired_review import legacy_state
 
 OMIT = object()
 
@@ -282,7 +283,7 @@ class DesignReviewGateTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(s.GateError, 'Unknown design review gate revision'):
                 s.load(self.root, 'bad')
         mutated = copy.deepcopy(state)
-        mutated.pop('review_workflow')
+        legacy_state(mutated).pop('review_workflow')
         s.atomic_json(s.state_path(self.root, 'bad'), mutated)
         with self.assertRaisesRegex(s.GateError, 'Design review gate requires the revised PR workflow'):
             s.load(self.root, 'bad')
@@ -290,7 +291,7 @@ class DesignReviewGateTests(unittest.TestCase):
         # Legacy task created before 2026-12-09 (no design_review_gate) remains valid without design_review
         self.advance_through_design(endpoint='pre-merge', skip_design=True)
         legacy = s.load(self.root, 'task')
-        legacy.pop('design_review_gate', None)
+        legacy_state(legacy).pop('design_review_gate', None)
         s.atomic_json(s.state_path(self.root, 'task'), legacy)
         state, rec, _ = self.start_plan_with_outputs(include_design_review=False)
         s.finish(self.root, 'task', 'plan', rec)
@@ -544,7 +545,7 @@ class DesignReviewGateTests(unittest.TestCase):
             self.ref('build.diff', b'-x = 1\n+x = 2\n', 'change-record'),
             self.ref('src/mod.py', b'x = 2\n', 'candidate-source'),
             dict(kind='candidate-source', path='src/deleted.py', absent=True, sha256=None),
-        ]))
+        ], author=dict(provider='openai', account='builder', context_id='build-context')))
 
         # Mutating the frozen snapshot itself triggers Stale artifact on reviewed_inputs during check_completed(plan)
         (self.root / 'reports/sdlc/task/evidence/mod-baseline.txt').write_text('tampered\n')
@@ -904,6 +905,7 @@ class DesignReviewGateTests(unittest.TestCase):
         self.attach_design_review(rec, arena_rec, name='design-review.json')
         s.finish(self.root, 'task', 'plan', rec)
         state = s.load(self.root, 'task')
+        legacy_state(state)
         state['stages']['self-verification']['history'] = [dict(receipt=dict(candidate='candidate'))]
         state['stages']['pr-review']['history'] = [dict(receipt=dict(candidate='candidate', review=dict(
             author_provider='openai', provider='anthropic', author_account='builder', account='pr-reviewer',
@@ -949,6 +951,9 @@ class DesignReviewGateTests(unittest.TestCase):
     def test_premerge_account_check_and_full_cli_end_to_end(self):
         self.cli('init', '--mode', 'implementation', '--change-kind', 'behavior',
                  '--endpoint', 'pre-merge', '--criteria', 'AC1')
+
+        # Replay a design-gated pre-pair workflow, including its original PR account.
+        s.atomic_json(s.state_path(self.root, 'task'), legacy_state(s.load(self.root, 'task')))
 
         def make_receipt(stage, extra_outputs=(), include_default=True, **fields):
             state = s.load(self.root, 'task')

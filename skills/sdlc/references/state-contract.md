@@ -2,6 +2,53 @@
 
 Run the helper using `python3 <resolved-skill>/scripts/sdlc_state.py`. It uses only the Python standard library and POSIX file locking (macOS/Linux). It never runs commands from receipts, launches a provider, accesses GitHub, or authorizes external operations. Return code 0 means the requested local operation passed; 2 means a structured error. The CLI prints JSON. Its observations are local checks of records; it cannot prove a model's claims, actual remote state, or host enforcement.
 
+## Paired review evidence
+
+New PR implementation tasks use `reviewer_policy: "paired-v1"` in both state and
+the initialization event. The [reviewer policy](../assets/reviewer-policy.json)
+defines the accepted IDs for this version. Change the version for a new roster.
+This section supersedes the single PR reviewer, optional role, latest GA and
+effort defaults below for these tasks. Keep old receipts and histories under
+their recorded version. Never delete markers to adopt older rules.
+
+- The build receipt includes `author` with the actual `provider`, `account` and
+  `context_id` and optional `contributing_contexts` array, plus one complete `change-record` diff among its outputs.
+  Freeze the full change including binary and generated files or verifiable
+  regeneration evidence. The coordinator reconciles the diff with the exact
+  PR and the reviewer's received scope. Record any additional contributors.
+- Use [paired-review.json](../assets/paired-review.json) as the aggregate
+  `review` template. Copy the author and candidate from build. Pin the head
+  and base commit SHAs as 40 lowercase hex characters, the base branch, and
+  `diff_sha256` from the change record. Each attempt repeats those commit
+  pins, candidate and digest. Direct snapshots also pin both commits.
+- Enter both primary attempts in either order. Add a third only after two
+  operational failures. Record a unique ID and a distinct hashed file per
+  attempt (`kind: review-observation`, repository-relative path and SHA-256).
+  Preserve the returned result or failure details, host, tool limitations
+  and actual settings in these observations. Keep secrets out of evidence.
+- For a completed review verify full coverage, exact model, high effort,
+  separate context, and reviewer-only behavior. A conflicting intent effort
+  blocks this policy version. Keep isolation evidence when required.
+  For `unavailable` retain the requested model and effort, observed reason
+  code, account, evidence and any findings. Omit the verdict. Record a
+  context ID if execution began. Never invent an observed model or effort.
+- Follow the [paired decision rule](optional-reviewers.md). Every available
+  reviewer must approve. The aggregate findings must reconcile all
+  `finding_ids`, including earlier unresolved work and partial returns.
+  Follow the existing stable-ID, response and resolution checks below.
+  Record incomplete rounds as blocked with consolidated findings.
+  When fixes change the candidate, re-enter `build` with the updated full diff,
+  renew self-verification and request both reviews on the new head. Keep prior
+  IDs in aggregate findings even when no current reviewer reports them again.
+  Do not attribute them to a new reviewer just to preserve history. Finish
+  `correction` after renewed approval to record dispositions. That stage cannot
+  produce a different candidate.
+- The pre-merge readiness authority covers the author and every selected
+  reviewer. Compare remote head and base pins again before integration.
+  The checker validates structure, references and digests. It cannot prove
+  the completeness of the coordinator's diff, reviewer honesty, live model
+  availability, or the authenticity of local files.
+
 ## Commands
 
 ```sh
@@ -79,7 +126,7 @@ Only legacy independent-verification receipts additionally contain `verifier`: `
 
 ## PR review and merge
 
-PR receipts include `review` with author_provider, provider, model, context_id, independent, model_selection_source/time, latest_ga_model_verified, requested_effort, effort, effort_verified, requested_mode, mode, mode_verified, candidate, head, base, verdict, findings, record_url and record_id. Reviewer slots 1 and 2 use a provider different from the author; slot 3 may use the author provider after both prior reviewers cannot proceed. In all cases context differs from the builder; requested/effective effort follows intent authority and the [shared-review default](#shared-review-records) (otherwise the task's [recorded default](#reviewer-effort-authority)) and permission-mode configuration is optional; isolation defaults to optional (`read_only_required: false`), with actual verified status and evidence/limitations recorded. Requested/observed mode fields may be omitted, null or default and must reflect actual observations. PASS has no unresolved Must Fix. Findings have severity/category/location/finding/evidence/impact/verification/requirement/confidence/disposition and reviewer_resolution when required. For revised PR tasks, use stable finding `id`, `classification` (required/recommended), `author_action` (applied/rebutted/not-selected) and nonempty `author_response`. PASS additionally requires `author_changes_remaining: []`; applied changes need reviewer confirmation, Required findings need reviewer resolution, and unselected recommendations need no follow-up record. See [review policy](verification.md) for semantics and provider selection. Native tool/profile names are not proof.
+Legacy single-review PR receipts include `review` with author_provider, provider, model, context_id, independent, model_selection_source/time, latest_ga_model_verified, requested_effort, effort, effort_verified, requested_mode, mode, mode_verified, candidate, head, base, verdict, findings, record_url and record_id. Reviewer slots 1 and 2 use a provider different from the author; slot 3 may use the author provider after both prior reviewers cannot proceed. In all cases context differs from the builder; requested/effective effort follows intent authority and the [shared-review default](#shared-review-records) (otherwise the task's [recorded default](#reviewer-effort-authority)) and permission-mode configuration is optional; isolation defaults to optional (`read_only_required: false`), with actual verified status and evidence/limitations recorded. Requested/observed mode fields may be omitted, null or default and must reflect actual observations. PASS has no unresolved Must Fix. Findings have severity/category/location/finding/evidence/impact/verification/requirement/confidence/disposition and reviewer_resolution when required. For revised PR tasks, use stable finding `id`, `classification` (required/recommended), `author_action` (applied/rebutted/not-selected) and nonempty `author_response`. PASS additionally requires `author_changes_remaining: []`; applied changes need reviewer confirmation, Required findings need reviewer resolution, and unselected recommendations need no follow-up record. See [review policy](verification.md) for semantics and provider selection. Native tool/profile names are not proof.
 
 Pre-merge additionally requires [merge-gate.json](../assets/merge-gate.json), freshly populated from actual repository/provider observations. Head/base match the reviewed SHAs, candidate matches tested content, authority and protections are satisfied, required CI passed, human requests resolved, production_trigger is `none`, and remote_state_verified is true. For `main` tasks with `merge_stop_gate: "2026-12-12"`, `base_sha` must match `review.base_sha` (exact 40-char lowercase hex commit SHA) and `residual_risk_status` must be `clear` with a nonempty `residual_risk_summary` (see [merge Go/No-Go stop rules](#merge-gono-go-stop-rules-2026-12-12)). Include authority source, timestamp, remote record and hashed retained observation evidence. **Refresh this immediately before mutation**; the helper does not fetch GitHub or detect remote drift by itself. Pass expected head to the actual merge API/tool and honor merge queue protections.
 
@@ -97,7 +144,7 @@ The readiness JSON records exact head/base/candidate, repository, PR URL, push/P
 
 `authority` is a hashed `pre-merge-authority` reference to the explicitly approved [authority contract](../assets/pre-merge-authority.json), with matching task/repository/endpoint, source, allowed actions/materials, prohibited actions and exact configured account IDs mapped to actual providers. The template is not authorization. Read and verify this contract before dispatch or external publication/transfer. Only code, tests and SDLC evidence within the approved task are covered; no credentials, new account enrollment or permission escalation. Routine stage transitions/retries within that scope do not need another question. Auto-review/sandbox controls remain effective.
 
-For new PR reviewer receipts use [reviewer-configuration.json](../assets/reviewer-configuration.json): actual author_provider/provider, separate author_account/account, different builder_context_id/context_id, latest_ga_model_verified, requested_effort=effort=the intent-derived value (the task's recorded default when intent selects none), effort_verified=true, optional read_only_required=false and honest read_only_verified/evidence, optional honest requested/observed mode and mode_verified fields, actual model-selection source/time, model ID and the existing head/base/candidate/finding/record fields. Account aliases do not establish different providers. Codex/OpenAI account variants normalize to openai and Claude/Anthropic variants to anthropic. The adapter must resolve other aliases to their actual provider identity before writing receipts.
+For historical single-review PR receipts see [reviewer-configuration.json](../assets/reviewer-configuration.json): actual author_provider/provider, separate author_account/account, different builder_context_id/context_id, latest_ga_model_verified, requested_effort=effort=the intent-derived value (the task's recorded default when intent selects none), effort_verified=true, optional read_only_required=false and honest read_only_verified/evidence, optional honest requested/observed mode and mode_verified fields, actual model-selection source/time, model ID and the existing head/base/candidate/finding/record fields. Account aliases do not establish different providers. Codex/OpenAI account variants normalize to openai and Claude/Anthropic variants to anthropic. The adapter must resolve other aliases to their actual provider identity before writing receipts.
 
 For legacy pre-merge independent verification only, `verifier.configuration` contains the same verified reviewer configuration fields (not a PR verdict); its context and builder IDs must match the verifier envelope. Readiness verifies both verification and PR-review accounts against the initial authority, the same implementation author, and matching candidates. One eligible independent worker may perform both duties with separate outputs. Requested/effective settings and model recency are recorded claims requiring actual adapter evidence, not catalog lookup by this CLI.
 
@@ -129,7 +176,7 @@ Completion requires `documentation_final_checked: true` and `author_changes_rema
 
 ### Reviewer fallback and finding handoff
 
-This schema describes the required reviewer. Record [additional optional
+The following single-review schema applies to legacy tasks. Record [additional optional
 reviews](optional-reviewers.md) separately in the PR-review index, including skipped
 outcomes and publication references. Separate optional-only runs do not become
 mandatory reviewer receipts; shared roles use the [shared-review record](#shared-review-records)
@@ -170,14 +217,13 @@ That hashed, repository-relative JSON has this exact required structure (extra f
 
 Recognized values are `low`, `medium`, `high`, `xhigh`, `max`, and `ultra`; a value's recognition does not establish actual host support. Both authority and source must exist, remain nonempty and match their recorded hashes without escaping the repository. Missing or invalid source, multiple outputs, wrong task, non-AK/nonexplicit authorization, and unknown effort reject the gate. Intent submission itself checks this structure; the latest successful complete intent selects the value, never arbitrary review fields such as `authorized_effort` or `expected_effort`.
 
-For every active PR review and legacy verifier readiness check, `requested_effort` and the actually observed `effort` must both equal the derived value (with the shared default below when applicable) and `effort_verified` must be true. The optional review field `reviewer_effort_authority` is null/absent by default or repeats the exact consumed output reference; it cannot select another artifact or create an override. Preserve model/provider, independence, fallback, account and authority checks; isolation enforcement is optional unless explicitly required. If the host cannot resolve/observe the authorized value, use the existing unavailable-reviewer path without relabeling it.
+For legacy PR review and verifier readiness check, `requested_effort` and the actually observed `effort` must both equal the derived value (with the shared default below when applicable) and `effort_verified` must be true. The optional review field `reviewer_effort_authority` is null/absent by default or repeats the exact consumed output reference; it cannot select another artifact or create an override. Preserve model/provider, independence, fallback, account and authority checks; isolation enforcement is optional unless explicitly required. If the host cannot resolve/observe the authorized value, use the existing unavailable-reviewer path without relabeling it.
 
 Revalidating a current review rechecks the nested instruction source hash. Changing authority requires assessed intent re-entry through existing begin/finish operations, which invalidates downstream stages without rewriting history or resetting counters. Earlier literal-medium amendments are superseded for current authority resolution only; historical receipts remain unchanged.
 
 ## Shared-review records
 
-The [additional-reviewer contract](optional-reviewers.md#one-assignment-per-reviewer)
-owns selection and reuse. For a newly selected shared run, set
+This section documents historical shared runs only. Older tasks set
 `review.shared_optional_review` to `grok` or `gemini` in the existing required
 receipt. The validator checks its actual provider (`xai` or `google`), using
 known provider aliases, and expects high effort unless the consumed explicit

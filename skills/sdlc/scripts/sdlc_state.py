@@ -23,6 +23,7 @@ MODES = ('implementation', 'review-only', 'plan-only')
 KINDS = ('behavior', 'refactor', 'non-executable', 'configuration')
 ENDPOINTS = ('local', 'pr', 'pre-merge', 'main')
 LIMIT = 10
+PAIRED_POLICY = 'paired-v1'
 REVIEW_WORKFLOW = '2026-10-01'
 DESIGN_REVIEW_GATE = '2026-12-09'
 MERGE_STOP_GATE = '2026-12-12'
@@ -146,6 +147,11 @@ def load(root, task):
     require(state.get('mode') in MODES and state.get('change_kind') in KINDS
             and state.get('endpoint') in ENDPOINTS, 'Invalid task routing')
     require(state.get('review_workflow') in (None, REVIEW_WORKFLOW), 'Unknown review workflow revision')
+    events = state.get('events', [])
+    initial = events[0] if events else {}
+    if 'reviewer_policy' in state or initial.get('reviewer_policy') is not None:
+        require(revised_review(state) and state.get('reviewer_policy') == initial.get('reviewer_policy')
+                == PAIRED_POLICY, 'Missing or changed paired reviewer policy')
     require(state.get('design_review_gate') in (None, DESIGN_REVIEW_GATE), 'Unknown design review gate revision')
     require(state.get('merge_stop_gate') in (None, MERGE_STOP_GATE), 'Unknown merge stop gate revision')
     if has_design_review_gate(state):
@@ -222,10 +228,11 @@ def initialize(root, task, mode, change_kind, endpoint, criteria):
                      'iteration_limit': LIMIT, 'iterations_started': 0, 'history': []} for s in STAGES}}
         if mode == 'implementation' and endpoint != 'local':
             state['review_workflow'] = REVIEW_WORKFLOW
+            state['reviewer_policy'] = PAIRED_POLICY
             state['design_review_gate'] = DESIGN_REVIEW_GATE
             if endpoint == 'main':
                 state['merge_stop_gate'] = MERGE_STOP_GATE
-        event(state, 'initialized')
+        event(state, 'initialized', reviewer_policy=state.get('reviewer_policy'))
         atomic_json(path, state)
     return state
 
@@ -368,6 +375,8 @@ def provider_identity(value):
     # Account/profile aliases must never manufacture provider independence.
     require(nonempty(value), 'Missing actual provider')
     name = value.strip().casefold()
+    require(re.split(r'[/:\s_-]+', name, maxsplit=1)[0] not in ('agy', 'antigravity', 'paseo'),
+            'Resolve launcher names to actual model providers')
     for prefix, provider in (('codex', 'openai'), ('openai', 'openai'),
                              ('claude', 'anthropic'), ('anthropic', 'anthropic'),
                              ('grok', 'xai'), ('xai', 'xai'), ('x.ai', 'xai'),
@@ -461,6 +470,10 @@ def validate_reviewer_configuration(review, revised=False, expected_effort=REVIE
     provenance = review.get('reviewer_effort_authority')
     require(provenance is None or (effort_authority is not None and provenance == effort_authority),
             'Review cannot select reviewer effort authority')
+    validate_isolation(review)
+
+
+def validate_isolation(review):
     read_only = (review.get('read_only_verified') is True
                  and nonempty(review.get('read_only_evidence')))
     # Isolation is optional unless the assignment explicitly opts in. Never turn
@@ -498,6 +511,101 @@ def validate_review_findings(review, revised=False):
             mandatory = finding['disposition'] == 'Must Fix' or finding['severity'] in ('BLOCKER', 'HIGH')
         require(not mandatory or (finding.get('resolved') is True and nonempty(finding.get('reviewer_resolution'))),
                 'Unresolved Must Fix finding')
+
+
+def reviewer_plan(author):
+    policy = read_json(Path(__file__).resolve().parent.parent / 'assets/reviewer-policy.json')
+    require(policy['version'] == PAIRED_POLICY, 'Unexpected reviewer policy version')
+    require(isinstance(author, str) and author in policy['authors'],
+            'Use the actual author provider or explicit unknown, never a launcher')
+    row = policy['authors'][author]
+
+    def target(provider):
+        return dict(provider=provider, models=policy['models'][provider], effort=policy['effort'])
+
+    return dict(policy=policy['version'], primary=[target(p) for p in row['primary']],
+                fallback=target(row['fallback']), unavailable=policy['unavailable'])
+
+
+def review_scope(root, build):
+    """Bind to the coordinator's frozen build or direct-review snapshot."""
+    author = build.get('author')
+    require(isinstance(author, dict) and nonempty(author.get('account')) and nonempty(author.get('context_id')),
+            'Missing author identity')
+    contributors = build['author'].get('contributing_contexts', [])
+    require(isinstance(contributors, list) and all(nonempty(c) for c in contributors),
+            'Invalid contributing contexts')
+    contexts = {c.strip() for c in [build['author']['context_id'], *contributors]}
+    plan = reviewer_plan(author.get('provider'))
+    changes = [r for r in build['outputs'] if r.get('kind') == 'change-record']
+    require(len(changes) == 1, 'Supply one complete change-record for review')
+    require(not changes[0].get('absent'), 'Missing change record')
+    check_ref(root, changes[0])
+    require(nonempty(build.get('candidate')), 'Missing review candidate')
+    return plan, changes[0]['sha256'], contexts
+
+
+def validate_paired_review(root, build, review):
+    plan, diff, contexts = review_scope(root, build)
+    require(isinstance(review, dict) and review.get('policy') == plan['policy']
+            and review.get('author') == build['author'], 'Review policy or author differs from build')
+    require(all(nonempty(review.get(k)) for k in ('base', 'record_url', 'record_id'))
+            and is_commit_sha(review.get('head')) and is_commit_sha(review.get('base_sha')),
+            'Pin the review record and both commit SHAs')
+    require(all(key not in build or build[key] == review[key] for key in ('head', 'base_sha')),
+            'Review commits differ from snapshot')
+    require(review.get('candidate') == build['candidate'] and review.get('diff_sha256') == diff
+            and review.get('verdict') == 'PASS', 'Review must pass for the frozen candidate')
+    validate_review_findings(review, revised=True)
+    attempts = review.get('attempts')
+    require(isinstance(attempts, list) and len(attempts) in (2, 3), 'Request both primary reviews')
+    targets = {t['provider']: t for t in plan['primary']}
+    records, observations, finding_ids = set(), set(), set()
+    passed = 0
+    for index, run in enumerate(attempts):
+        require(isinstance(run, dict) and all(nonempty(run.get(k)) for k in ('provider', 'account', 'record_id')),
+                'Missing reviewer identity or record')
+        if index == 2:
+            require(not passed and not targets, 'Fallback requires both primary reviewers unavailable')
+            targets = {plan['fallback']['provider']: plan['fallback']}
+        target = targets.pop(run['provider'], None)
+        require(target and run.get('model') in target['models'] and run.get('requested_effort') == target['effort'],
+                'Wrong reviewer, model or requested effort')
+        require(all(run.get(k) == review[k] for k in ('candidate', 'head', 'base_sha', 'diff_sha256')),
+                'Stale review or failure evidence')
+        evidence = run.get('evidence')
+        require(isinstance(evidence, dict) and evidence.get('kind') == 'review-observation' and not evidence.get('absent'),
+                'Missing review observation')
+        check_ref(root, evidence)
+        record = run['record_id'].strip()
+        require(record not in records and evidence['sha256'] not in observations,
+                'Duplicate reviewer record or observation')
+        records.add(record)
+        observations.add(evidence['sha256'])
+        ids = run.get('finding_ids')
+        require(isinstance(ids, list) and all(nonempty(fid) for fid in ids)
+                and len(ids) == len(set(ids)), 'Invalid finding references')
+        finding_ids.update(ids)
+        if run.get('context_id') is not None:
+            require(nonempty(run['context_id']) and run['context_id'].strip() not in contexts,
+                    'Reuse of author or reviewer context')
+            contexts.add(run['context_id'].strip())
+        if run.get('status') == 'unavailable':
+            require(run.get('reason') in plan['unavailable'] and run.get('verdict') is None,
+                    'Only observed operational failures permit fallback')
+            continue
+        require(run.get('status') == 'complete' and run.get('coverage') == 'full' and not run.get('reason')
+                and run.get('verdict') == 'PASS', 'Incomplete or dissenting review')
+        require(nonempty(run.get('context_id')) and run.get('independent') is True,
+                'Missing independent context')
+        require(run.get('model_verified') is True and nonempty(run.get('model_selection_source'))
+                and nonempty(run.get('model_selection_time')) and run.get('effort_verified') is True
+                and run.get('effort') == target['effort'], 'Unverified reviewer model or effort')
+        validate_isolation(run)
+        passed += 1
+    require(passed and not targets, 'Review exhausted, escalate to human')
+    # The aggregate also retains earlier IDs checked by validate_review_handoff.
+    require(finding_ids <= {f['id'] for f in review['findings']}, 'Reconcile all review findings')
 
 
 def validate_review(review, candidate, revised=False, expected_effort=REVIEWER_EFFORT_DEFAULT,
@@ -693,6 +801,10 @@ def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT
         return
     validate_reviewer_configuration(design_review, revised=True, expected_effort=expected_effort,
                                     effort_authority=effort_authority)
+    if 'reviewer_policy' in state:
+        require(all(provider_identity(r['provider']) != 'xai'
+                    for r in [design_review, *design_review['unavailable_reviewers']]),
+                'Grok is excluded from review')
     if status == 'arena-judge':
         require(state['stages']['design']['applicable'],
                 'Arena judge design review requires an applicable design stage')
@@ -847,7 +959,12 @@ def validate_premerge_readiness(root, state, gate):
             and nonempty(a.get('provider')) for a in accounts), 'Missing authorized accounts')
     require(len({a['id'] for a in accounts}) == len(accounts), 'Duplicate authorized account IDs')
     authorized = {a['id']: provider_identity(a['provider']) for a in accounts}
-    executions = [review]
+    if 'reviewer_policy' in state:
+        author = review['author']
+        executions = [dict(run, author_account=author['account'], author_provider=author['provider'])
+                      for run in review['attempts']]
+    else:
+        executions = [review]
     if revised_review(state) and has_design_review_gate(state):
         plan_history = state['stages']['plan']['history']
         require(bool(plan_history), 'Missing completed plan design review')
@@ -908,6 +1025,8 @@ def check_receipt(root, state, stage, receipt):
             and isinstance(assessment.get('criteria'), list) and assessment['criteria']
             and set(assessment['criteria']) <= set(state['criteria']), 'Missing content/acceptance assessment')
     for ref in inputs + refs: check_ref(root, ref)
+    if stage == 'build' and 'reviewer_policy' in state:
+        review_scope(root, receipt)
     if revised_review(state) and stage in ('plan', 'self-verification'):
         kind = 'user-scenarios' if stage == 'plan' else 'documentation'
         matches = [ref for ref in refs if ref['kind'] == kind]
@@ -937,8 +1056,14 @@ def check_receipt(root, state, stage, receipt):
         reviewer_effort_authority(root, state, receipt)
     if stage == 'pr-review':
         effort, effort_authority = reviewer_effort_authority(root, state)
-        validate_review(receipt.get('review'), receipt['candidate'], revised_review(state), effort, effort_authority,
-                        require_base_sha=has_merge_stop_gate(state))
+        if 'reviewer_policy' in state:
+            require(effort == 'high', 'Paired reviews require high effort')
+            build = state['stages']['build']['history'][-1]['receipt']
+            require(build['candidate'] == receipt['candidate'], 'Review candidate differs from build')
+            validate_paired_review(root, build, receipt.get('review'))
+        else:
+            validate_review(receipt.get('review'), receipt['candidate'], revised_review(state), effort, effort_authority,
+                            require_base_sha=has_merge_stop_gate(state))
     if stage in ('independent-verification', 'pr-review', 'correction', 'merge') and state['mode'] == 'implementation':
         for prior in ('self-verification', 'independent-verification', 'pr-review'):
             if STAGES.index(prior) >= STAGES.index(stage): break

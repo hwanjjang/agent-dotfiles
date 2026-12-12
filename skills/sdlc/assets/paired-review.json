@@ -1,0 +1,78 @@
+{
+  "policy": "paired-v1",
+  "author": {
+    "provider": "",
+    "account": "",
+    "context_id": ""
+  },
+  "base": "",
+  "candidate": "",
+  "head": "",
+  "base_sha": "",
+  "diff_sha256": "",
+  "record_id": "",
+  "record_url": "",
+  "attempts": [
+    {
+      "provider": "",
+      "account": "",
+      "model": "",
+      "requested_effort": "high",
+      "record_id": "",
+      "candidate": "",
+      "head": "",
+      "base_sha": "",
+      "diff_sha256": "",
+      "evidence": {
+        "kind": "review-observation",
+        "path": "",
+        "sha256": ""
+      },
+      "finding_ids": [],
+      "status": "complete",
+      "context_id": "",
+      "independent": false,
+      "model_verified": false,
+      "model_selection_source": "",
+      "model_selection_time": "",
+      "effort": "",
+      "effort_verified": false,
+      "read_only_required": false,
+      "read_only_verified": false,
+      "coverage": "",
+      "verdict": "NOT_RUN"
+    },
+    {
+      "provider": "",
+      "account": "",
+      "model": "",
+      "requested_effort": "high",
+      "record_id": "",
+      "candidate": "",
+      "head": "",
+      "base_sha": "",
+      "diff_sha256": "",
+      "evidence": {
+        "kind": "review-observation",
+        "path": "",
+        "sha256": ""
+      },
+      "finding_ids": [],
+      "status": "complete",
+      "context_id": "",
+      "independent": false,
+      "model_verified": false,
+      "model_selection_source": "",
+      "model_selection_time": "",
+      "effort": "",
+      "effort_verified": false,
+      "read_only_required": false,
+      "read_only_verified": false,
+      "coverage": "",
+      "verdict": "NOT_RUN"
+    }
+  ],
+  "findings": [],
+  "author_changes_remaining": [],
+  "verdict": "NOT_RUN"
+}
