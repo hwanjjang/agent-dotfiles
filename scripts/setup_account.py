@@ -14,7 +14,7 @@ import tarfile
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from account_storage import (RECEIPT, STATE_DIR, desired, digest, encoded, lock,
+from account_storage import (AGY_FILES, AGY_PLUGIN, RECEIPT, STATE_DIR, desired, digest, encoded, lock,
                              observed, read, require, rollback, rollback_plan, safe, transact,
                              INSTRUCTION_ENTRIES, PRESERVED_SKILLS, instruction_path_allowed,
                              instruction_storage, linked_instruction_files)
@@ -36,9 +36,9 @@ PLANNING_ROUTE = re.compile(r'planning[-_]with[-_]files|planning-hook|flyingcorp
 def owned_path(name):
     if '/skills/' in name and Path(name).name in PRESERVED_SKILLS:
         return False
-    return (name.startswith(BUNDLE + '/') or name in ('.agents/bin/planning-hook.py', '.agents/bin/observation-hook.py')
+    return (name in AGY_FILES or name.startswith(BUNDLE + '/') or name in ('.agents/bin/planning-hook.py', '.agents/bin/observation-hook.py')
             or name.startswith('.codex/hooks/') or name == '.claude/hooks/planning-with-files-dispatch.sh'
-            or re.fullmatch(r'\.(?:agents|codex|claude|hermes)/skills/[a-z0-9-]+', name))
+            or re.fullmatch(r'\.(?:agents|codex|claude|hermes|gemini/config)/skills/[a-z0-9-]+', name))
 
 
 def source_snapshot(repo, revision):
@@ -159,6 +159,21 @@ def mcp_definitions(files, selection):
     return claude, block
 
 
+def agy_plugin(files, selection):
+    # Plugin variables are supplied by the client. Never expand secrets during setup.
+    servers = {}
+    templates, _ = mcp_definitions(files, selection)
+    for name, template in templates.items():
+        server = dict(template)
+        if server.pop('type') == 'http':
+            token = server['headers']['Authorization'].removeprefix('Bearer ${').removesuffix('}')
+            server['variables'] = [dict(name=token, title=token, description=f'Credential for {name}')]
+        servers[name] = server
+    return {AGY_PLUGIN + '/' + filename: dict(data=encoded(value), mode=0o600)
+            for filename, value in [('plugin.json', {'name': 'agent-dotfiles-mcp'}),
+                                    ('mcp_config.json', {'mcpServers': servers})]}
+
+
 def check_codex_mcp(raw, block):
     if block:
         require(raw.count(block) == 1, 'Managed Codex MCP block changed')
@@ -229,12 +244,12 @@ def status(home):
         if any(servers.get(k) != v for k, v in receipt['claude_mcp'].items()):
             drift.append('.claude.json')
     return dict(installed=bool(receipt), source_revision=receipt.get('source_revision'),
-                hermes=receipt.get('hermes', False), drift=sorted(set(drift)),
+                hermes=receipt.get('hermes', False), agy=receipt.get('agy', False), drift=sorted(set(drift)),
                 native_activation_verified=False)
 
 
 def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=None,
-            mcp=None, legacy=None, observation_registration=None):
+            mcp=None, legacy=None, observation_registration=None, agy=None, agy_mcp=None):
     old = load_receipt(home)
     require(action != 'update' or old, 'No installation receipt; use install')
     for name, storage in old.get('instruction_links', {}).items():
@@ -245,6 +260,13 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
     require(not remove or old, 'No installation receipt; nothing owned to uninstall')
     sha, files, skills = source_snapshot(repo, revision) if not remove else ('', {}, [])
     hermes = bool(old.get('hermes', False)) if hermes is None else hermes
+    agy = old.get('agy', False) if agy is None else agy
+    if agy_mcp is None:
+        agy_mcp = old.get('agy_mcp', []) if agy else []
+    if remove:
+        agy, agy_mcp = False, []
+    require(agy or not agy_mcp, '--agy-mcp requires an enabled agy client')
+    require(not agy or shutil.which('agy'), '--with-agy requires agy on PATH')
     hooks = old.get('planning_hooks', True) if hooks is None else hooks
     mcp = old.get('mcp_selection', []) if mcp is None else mcp
     if remove:
@@ -278,7 +300,7 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
             require(Path(os.environ[key]).expanduser().resolve() == home / rel,
                     f'{key} selects a different profile; this adapter supports default client directories only')
     changes, before, after, conflicts = {}, {}, {}, []
-    receipt = dict(version=1, home=str(home), source_revision=sha, hermes=hermes,
+    receipt = dict(version=1, home=str(home), source_revision=sha, hermes=hermes, agy=agy, agy_mcp=agy_mcp,
                    planning_hooks=hooks, mcp_selection=mcp, assets={}, instructions={}, hooks={},
                    claude_mcp={}, codex_mcp='', observation=observation)
 
@@ -295,8 +317,26 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
     if not remove:
         # Snapshot, not a link to the mutable checkout; preserve cross-skill/policy paths.
         assets = {BUNDLE + '/' + name: value for name, value in files.items()}
+        if agy_mcp:
+            raw = read(safe(home, '.gemini/config/mcp_config.json'))
+            config = json.loads(raw or b'{}')
+            require(isinstance(config, dict) and isinstance(config.get('mcpServers', {}), dict),
+                    'Invalid Antigravity MCP configuration')
+            require(not set(agy_mcp).intersection(config.get('mcpServers', {})),
+                    'Existing Antigravity MCP server conflicts with selection')
+            folder = safe(home, AGY_PLUGIN)
+            require(not folder.is_symlink() and (not folder.exists() or folder.is_dir()
+                    and all(str(p.relative_to(home)) in AGY_FILES and
+                            str(p.relative_to(home)) in old.get('assets', {}) for p in folder.iterdir())),
+                    'Existing Antigravity plugin contents conflict with managed MCP')
+            assets.update(agy_plugin(files, agy_mcp))
+        clients = ['agents', 'claude']
+        if agy:
+            clients.append('gemini/config')
+        if hermes:
+            clients.append('hermes')
         for skill in skills:
-            for client in ('agents', 'claude') + (('hermes',) if hermes else ()):
+            for client in clients:
                 name = f'.{client}/skills/{skill}'
                 assets[name] = {'link': str(home / BUNDLE / 'skills' / skill)}
         # Runtime expects this compatibility path. Avoid another full Codex skill tree.
@@ -322,6 +362,8 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
     if legacy:
         conflicts.append('legacy instruction/hook ownership transfer')
     target_instructions = {'.codex/AGENTS.md', '.claude/CLAUDE.md'} | ({'.hermes/SOUL.md'} if hermes else set())
+    if agy:
+        target_instructions.add('.gemini/AGENTS.md')
     if remove:
         target_instructions = set()
     if not remove and read(safe(home, '.codex/AGENTS.override.md')).strip():
@@ -456,7 +498,7 @@ def prepare(home, repo, revision='HEAD', action='install', hermes=None, hooks=No
                      for event, groups in receipt['hooks'].get('.claude/settings.json', {}).items()
                      for group in groups for handler in group['hooks']]
     plan = dict(version=1, action=action, home=str(home), source_revision=sha,
-                hermes=hermes, planning_hooks=hooks, mcp=mcp, skills=skills, observation=observation,
+                hermes=hermes, agy=agy, agy_mcp=agy_mcp, planning_hooks=hooks, mcp=mcp, skills=skills, observation=observation,
                 hook_activation=dict(codex=hook_review, claude=claude_review,
                                      claude_observation=[item for item in claude_review if 'observation-hook.py' in item['command']],
                                      codex_observation=[item for item in hook_review if 'observation-hook.py' in item['command']],
@@ -484,6 +526,10 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--with-hooks', dest='hooks', action='store_true', default=None)
     group.add_argument('--without-hooks', dest='hooks', action='store_false')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--with-agy', dest='agy', action='store_true', default=None)
+    group.add_argument('--without-agy', dest='agy', action='store_false')
+    parser.add_argument('--agy-mcp', help='Antigravity plugin only: github,context7,playwright or none')
     parser.add_argument('--mcp', help='Comma-separated opt-in selection: github,context7,playwright; none to remove managed registrations')
     parser.add_argument('--observation-registration', help='Opt in an existing active Claude or Codex grant ID; none removes owned observation hooks without revoking data')
     parser.add_argument('--transaction', help='Backup ID for guarded rollback')
@@ -501,6 +547,8 @@ def main(argv=None):
         require(args.action == 'doctor' or not (args.json or args.native or args.client or args.model_smoke
                 or args.model or args.with_paseo or args.evidence_dir or args.timeout != 90 or args.scenario != 'spec'),
                 'Diagnostic options require the doctor action')
+        require(args.action in ('install', 'update') or (args.agy is None and args.agy_mcp is None),
+                'Antigravity selection requires install or update')
         require(args.observation_registration is None or args.action in ('install', 'update'),
                 'Observation selection requires install or update')
         require(os.name == 'posix', 'Only POSIX accounts are supported')
@@ -509,7 +557,8 @@ def main(argv=None):
         home = home.resolve()
         if args.action == 'doctor':
             require(not args.apply and not args.approve_plan and not args.legacy_receipt
-                    and not args.transaction and args.hermes is None and args.hooks is None
+                    and not args.transaction and args.agy is None and args.agy_mcp is None
+                    and args.hermes is None and args.hooks is None
                     and args.mcp is None and args.observation_registration is None,
                     'Doctor does not accept installation or mutation flags')
             require(1 <= args.timeout <= 300, 'Timeout must be between 1 and 300 seconds')
@@ -541,10 +590,11 @@ def main(argv=None):
                 _, journal = rollback_plan(home, args.transaction)
                 print(json.dumps({'action': 'rollback', 'transaction': args.transaction, 'paths': list(journal['originals'])}, indent=2))
             return 0
+        agy_mcp = None if args.agy_mcp is None else ([] if args.agy_mcp == 'none' else sorted(set(args.agy_mcp.split(','))))
         mcp = None if args.mcp is None else ([] if args.mcp == 'none' else sorted(set(args.mcp.split(','))))
         def run():
             plan, changes = prepare(home, repo, args.revision, args.action, args.hermes, args.hooks,
-                                    mcp, args.legacy_receipt, args.observation_registration)
+                                    mcp, args.legacy_receipt, args.observation_registration, args.agy, agy_mcp)
             if args.apply:
                 require(not plan['conflicts'] or (args.approve_plan and json.loads(args.approve_plan.read_bytes()) == plan),
                         'Conflicts require review of saved preview and --approve-plan with that exact file')

@@ -4,6 +4,16 @@
   "status": "Declared dependencies and optional connections; no host installation performed.",
   "entries": [
     {
+      "id": "antigravity-cli",
+      "kind": "cli",
+      "purpose": "Optional skill, policy and MCP client using the default personal profile.",
+      "source": "https://antigravity.google/docs/customization-discovery/?tab=cli",
+      "license": "Google terms of service",
+      "executable": "agy",
+      "version_policy": "Checked with 1.5.29. Verify discovery after client upgrades.",
+      "check": ["agy", "--version"]
+    },
+    {
       "id": "git",
       "kind": "cli",
       "purpose": "Inspect revisions and isolate implementation with worktrees.",
