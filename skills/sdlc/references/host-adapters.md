@@ -21,6 +21,14 @@ including shared-assignment selection, model/effort defaults and non-blocking sk
 and mandatory provider/model/effort receipts below govern the existing required
 reviewer. Existing authority applies to all reviewers; enforced read-only isolation and mode configuration are optional.
 
+For Codex-authored changes, including direct code review requests, try Claude Code
+first. If it cannot complete the review, try Gemini 4 Neon at high effort using
+the [Gemini preset](optional-reviewers.md) before independent Codex review.
+This explicit model and effort selection overrides the latest-GA default for
+that slot. Verify the live model and effort and require full review coverage.
+Reuse a qualifying Gemini review or record its observed failure. A working
+builder session does not count as an available independent reviewer.
+
 At review creation:
 
 1. Record actual implementation author provider/context and contributing authors. Assign reviewer 1 and reviewer 2 from providers different from the builder. When both cannot proceed, permit reviewer 3 from the builder provider in a separate context. For mixed-provider authorship record independence from the contributing author contexts.
