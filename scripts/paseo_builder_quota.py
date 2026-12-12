@@ -8,7 +8,8 @@ import sys
 
 # Insertion order breaks ties. Each pattern matches windows for this workload.
 WINDOWS = {
-    "opus": ("claude", r"five_hour|weekly|weekly_(?:model_)?opus(?:_5_5)?"),
+    "sonnet": ("claude", r"five_hour|weekly|weekly_(?:model_)?(?:claude[-_])?sonnet(?:[-_]5[-_]5)?"),
+    "agy-sonnet": ("antigravity", r"3p-(?:weekly|5h)"),
     "sol": ("codex", r"five_hour|weekly|unknown_primary|unknown_secondary|daily|monthly|[0-9]+s|individual_limit"),
     "neon": ("antigravity", r"gemini-(?:weekly|5h)"),
 }
