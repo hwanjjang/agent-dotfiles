@@ -1355,7 +1355,7 @@
           "Non-trivial PR implementations pass an independent AI design and plan review at plan completion (3-slot fallback) with a structured design-review JSON deliverable before test-design or build; verified different-provider arena judges can satisfy the gate with plan-scope assessment, and trivial changes skipping design with all five non-trivial triggers false can record skipped.",
           "New main-endpoint PR tasks enforce merge Go/No-Go stop rules (exact 40-hex base_sha matching against pr-review and explicit residual_risk_status: clear with summary) inside the existing pre-merge and merge gates, stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk without adding a new stage.",
           "The PR implementation route has no separate independent-verification stage. Required and additional roles use one assignment/result when their reviewer matches.",
-          "Three-provider design is an AK preference when available and authorized. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
+          "For Codex-authored changes, try Claude Code then Gemini 4 Neon high before independent Codex review. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
           "Reuse evidenced reviewer launch configurations across corrections; diagnose wrapper errors before declaring a provider unavailable. Account-specific exceptions do not replace required gates.",
           "Verified Codex, Grok and Antigravity reviewer settings live in host recipes; granting another agent permission to run commands stays the user's decision."
         ],

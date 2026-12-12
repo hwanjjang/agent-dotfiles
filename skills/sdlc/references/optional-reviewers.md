@@ -7,7 +7,7 @@ authorized SDLC PR work. Required reviewer eligibility and fallback still apply.
 | Reviewer | Model target | Reasoning effort | Role |
 | --- | --- | --- | --- |
 | Grok | Grok 4.7 | high | Additional review, or shared with required review |
-| Gemini | Gemini 3.8 | high | Additional review, or shared with required review |
+| Gemini | Gemini 4 Neon (`antigravity/gemini-4-neon`) | high | Additional review, or shared with required review |
 
 ## One assignment per reviewer
 
@@ -17,7 +17,7 @@ launcher or role labels: Grok is xAI; Gemini is Google. An effort difference alo
 is not a reason to create another reviewer.
 
 - When a required reviewer also covers a listed provider, use one independent
-  assignment for both roles. Keep the required review's latest-GA model and all
+  assignment for both roles. Keep the required review's selected model and all
   its eligibility/coverage checks. The shared run defaults to **high**; explicit
   task-scoped effort authority takes precedence. Do not launch required Grok
   medium plus additional Grok high for the same candidate.
