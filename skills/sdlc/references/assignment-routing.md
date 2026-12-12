@@ -55,7 +55,9 @@ Prepare a private JSON file. This fictional build uses one supported combination
 - For `review` replace readiness with top-level `author` and `provider` using
   actual vendor IDs. Use the build candidate as `task_id` and the complete
   change-record SHA-256 as `revision`. For `design-review` use the SDLC task ID
-  and frozen plan candidate respectively. Never send reviewer conclusions.
+  and frozen plan candidate respectively. For eligible arena judge reuse,
+  bind the original route to the design candidate. The plan receipt still
+  pins the plan candidate and verifies the judged inputs and scope. Never send reviewer conclusions.
 - Compare complete launcher/model and effort pairs. Keep different efforts in
   contention across model families. For latest-only hosts, resolve the newest
   stable release per launcher and family before checking effort and quota.
@@ -100,3 +102,8 @@ Keep unresolved work pending. Never substitute a fixed reviewer, treat a
 routing abstention as provider failure, or silently bypass a readiness check.
 Retain findings and the current diff across changes. Use the
 [execution attribution policy](../../../policies/pr-workflow.md#record-actual-execution).
+
+Record gaps in the coordinator's private notes. A valid but uncertain
+cold-start Choice can replay to null. Measured comparisons validate every
+candidate before ranking, so an uncertain candidate stops the comparison
+before a record is written. Never infer the call count from replay files.

@@ -201,3 +201,16 @@ class LiveAssignmentTests(unittest.TestCase):
         self.assertEqual(route.decide(dict(task, gap_pp=.6), result)['effort'], 'medium')
         task['candidates'][1]['accepted'] = 900
         self.assertEqual(route.decide(task, result)['effort'], 'medium')
+
+class ContributorTests(unittest.TestCase):
+    def test_each_additional_context_needs_its_provider(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            build, review = routed_fixture(root)
+            for author in (build['author'], review['author']):
+                author['contributing_contexts'] = ['helper']
+            with self.assertRaises(state.GateError):
+                state.validate_paired_review(root, build, review)
+            for author in (build['author'], review['author']):
+                author['contributing_providers'] = ['openai']
+            state.validate_paired_review(root, build, review)

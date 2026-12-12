@@ -365,6 +365,33 @@ class DesignReviewGateTests(unittest.TestCase):
             with self.subTest(downstream=downstream), self.assertRaisesRegex(s.GateError, 'Stage plan is not complete'):
                 s.begin(self.root, 'task', downstream, 'Attempt premature entry')
 
+    def test_arena_route_uses_design_revision_when_plan_candidate_changes(self):
+        from unittest.mock import patch
+        import route_assignment
+        from test_route_assignment import response, ticket
+        model = 'claude/claude-sonnet-5-5'
+        saved = self.advance_through_design(routed=True, include_arena_judge=True,
+                                            judge_overrides=dict(model=model))
+        _, rec, _ = self.start_plan_with_outputs(include_design_review=False)
+        rec['candidate'] = 'later-plan'
+        task = dict(ticket(), kind='design-review', author='openai',
+                    provider='anthropic', task_id='task')
+        task.pop('readiness')
+        task['candidates'] = [dict(c, model=model) for c in task['candidates']]
+        for revision in ('later-plan', 'candidate'):
+            path = self.root / (revision + '.json')
+            with patch.object(route_assignment.router, 'send', return_value=response()):
+                route_assignment.route(dict(task, revision=revision), path)
+            record = self.arena_record(saved, model=model, candidate=rec['candidate'],
+                model_verified=True, requested_effort='medium', effort='medium',
+                route=dict(kind='jev-route', path=path.name, sha256=s.digest(path)))
+            self.attach_design_review(rec, record)
+            if revision == 'later-plan':
+                with self.assertRaisesRegex(s.GateError, 'Unbound reviewer'):
+                    s.finish(self.root, 'task', 'plan', rec)
+            else:
+                s.finish(self.root, 'task', 'plan', rec)
+
     def test_routed_design_review(self):
         from test_route_assignment import routed_fixture
         self.advance_through_design(routed=True)

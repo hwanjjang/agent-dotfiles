@@ -535,12 +535,20 @@ def reviewer_plan(author, version=PAIRED_POLICY):
                 fallback=target(row['fallback']), unavailable=policy['unavailable'])
 
 
+def assignment_router():
+    if __package__:
+        from . import route_assignment
+    else:
+        import route_assignment
+    return route_assignment
+
+
 def verify_route(root, run, kind, author, candidate, revision, effort=None):
     """Replay the private decision offline against the assigned scope and observed pair."""
-    import route_assignment
     ref = run.get('route')
     require(isinstance(ref, dict) and ref.get('kind') == 'jev-route', 'Missing route evidence')
     try:
+        route_assignment = assignment_router()
         record = route_assignment.router.read_json(check_ref(root, ref))
         pair = route_assignment.replay(record)
     except (KeyError, TypeError, ValueError, OverflowError, RecursionError) as exc:
@@ -565,13 +573,14 @@ def review_scope(root, build, version=PAIRED_POLICY):
     contexts = {c.strip() for c in [build['author']['context_id'], *contributors]}
     plan = reviewer_plan(author.get('provider'), version)
     if version == PAIRED_POLICY:
-        import route_assignment
         try:
-            actual = route_assignment.provider(author.get('model'))
+            actual = assignment_router().provider(author.get('model'))
         except ValueError as exc:
             raise GateError('Unknown author model') from exc
         additional = author.get('contributing_providers', [])
-        require(isinstance(additional, list) and all(p == actual for p in additional),
+        require(isinstance(additional, list) and len(additional) == len(contributors),
+                'Each contributor requires a provider')
+        require(all(p == actual for p in additional),
                 'Mixed providers cannot supply two independent reviewer providers')
         require(actual == author['provider'] and nonempty(author.get('effort')),
                 'Record the actual builder model and effort')
@@ -856,8 +865,14 @@ def validate_design_review(root, state, receipt, expected_effort=REVIEWER_EFFORT
                 and isinstance(design_review.get('unavailable_reviewers'), list) and all(
             isinstance(r, dict) and r.get('provider') in eligible and r['provider'] != design_review['provider']
             for r in design_review.get('unavailable_reviewers', [])), 'Wrong design reviewer provider')
+        revision = receipt['candidate']
+        if status == 'arena-judge':
+            design = state['stages']['design']
+            require(design['applicable'] and design['status'] == 'complete' and design['history'],
+                    'Arena judge requires a completed design')
+            revision = design['history'][-1]['receipt']['candidate']
         expected_effort = verify_route(root, design_review, 'design-review', author,
-                                       state['task_id'], receipt['candidate'],
+                                       state['task_id'], revision,
                                        expected_effort if effort_authority else None)
     validate_reviewer_configuration(design_review, revised=True, expected_effort=expected_effort,
                                     effort_authority=effort_authority, routed=routed)

@@ -9,8 +9,12 @@ from pathlib import Path
 import re
 import sys
 
-import model_effort_router as router
-from model_effort_router import require, text
+if __package__:
+    from . import model_effort_router as router
+else:
+    import model_effort_router as router
+
+require, text = router.require, router.text
 
 FAMILIES = {
     'openai': (('codex', 'openai'), ('gpt-', 'o1', 'o3', 'o4')),

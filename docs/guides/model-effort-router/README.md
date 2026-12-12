@@ -62,6 +62,8 @@ python3 -m scripts.model_effort_router .local/comparison.json \
 
 One request includes scope, summary, checks, cohort label and an opaque candidate ID per combination with effort, assigned and accepted counts and optional capabilities. No automatic text redaction occurs. Model names, prices, raw logs and observations are excluded from the request fields. Do not embed private information in free text. Jev sees one question per candidate. The router abstains on an unknown choice, confidence below the provisional 0.7 threshold, missing or invalid answers, timeout or missing key. [Confidence](https://docs.typesafe.ai/confidence) describes the classifier's decision. Observed success comes from the evidence.
 
+A measured call may incur charges even when its answer is uncertain. Uncertain or malformed responses leave no replay file. Include those calls in private attempt counts when computing abstention rates.
+
 Use `--observed PATH` with `--record` to store a separately measured result such as `{"model":"example/alpha","effort":"medium","accepted":false}`. A pending result uses `null` for acceptance. Without an observation the record stores `null`. Records include classifier results, policy version, source revision, margin, recommendation and an input digest. They are private and created exclusively with mode 0600. Protect them along with the original task. Only replay trusted files. The digest detects input changes, not tampering with the answers.
 
 ```sh

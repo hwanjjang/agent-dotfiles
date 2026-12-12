@@ -43,11 +43,7 @@
       "read_only_verified": false,
       "coverage": "",
       "verdict": "NOT_RUN",
-      "route": {
-        "kind": "jev-route",
-        "path": "",
-        "sha256": ""
-      }
+      "route": null
     },
     {
       "provider": "",
@@ -77,11 +73,7 @@
       "read_only_verified": false,
       "coverage": "",
       "verdict": "NOT_RUN",
-      "route": {
-        "kind": "jev-route",
-        "path": "",
-        "sha256": ""
-      }
+      "route": null
     }
   ],
   "findings": [],

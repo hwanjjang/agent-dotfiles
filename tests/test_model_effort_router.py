@@ -26,6 +26,18 @@ def request():
 
 
 class SelectionTests(unittest.TestCase):
+    def test_package_entry_points(self):
+        import subprocess
+        import sys
+        subprocess.run([sys.executable, '-c',
+                        'from skills.sdlc.scripts import route_assignment, sdlc_state'], check=True)
+
+    def test_blank_key_prevents_connection(self):
+        with patch.dict('os.environ', TYPESAFE_API_KEY='   '), patch('http.client.HTTPSConnection') as client:
+            with self.assertRaises(router.Abstain):
+                router.send({})
+            client.assert_not_called()
+
     def test_compare_cost_per_acceptance_within_inclusive_margin(self):
         task = request()
         self.assertEqual(router.choose(task, ["match", "match"], 1), B)

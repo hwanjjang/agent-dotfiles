@@ -146,7 +146,7 @@ def read_json(path):
 
 def send(body):
     key = os.environ.get("TYPESAFE_API_KEY")
-    require(key, "missing credential")
+    require(text(key), "missing credential")
     client = http.client.HTTPSConnection("api.typesafe.ai", timeout=8)
     try:
         client.request("POST", "/v1/systemone", body=encode(body), headers={

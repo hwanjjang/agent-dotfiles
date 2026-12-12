@@ -1352,7 +1352,7 @@
         ],
         "adaptation_notes": [
           "AK owns orchestration; focused skills own their methods and can run independently. Non-PR work receives no new lifecycle unless requested.",
-          "Non-trivial PR implementations pass an independent AI design and plan review at plan completion (3-slot fallback) with a structured design-review JSON deliverable before test-design or build; verified different-provider arena judges can satisfy the gate with plan-scope assessment, and trivial changes skipping design with all five non-trivial triggers false can record skipped.",
+          "Non-trivial PR implementations pass an independent AI design and plan review at plan completion (independent provider) with a structured design-review JSON deliverable before test-design or build; verified different-provider arena judges can satisfy the gate with plan-scope assessment, and trivial changes skipping design with all five non-trivial triggers false can record skipped.",
           "New main-endpoint PR tasks enforce merge Go/No-Go stop rules (exact 40-hex base_sha matching against pr-review and explicit residual_risk_status: clear with summary) inside the existing pre-merge and merge gates, stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk without adding a new stage.",
           "The PR implementation route has no separate independent-verification stage. The paired-v2 gate replays Jev decisions for independent reviewers against the full diff digest.",
           "Use reviewer_selection.py plan with the actual author provider. Keep both reviews outside the author provider and record actual model and effort in the PR or commit. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
@@ -2796,7 +2796,7 @@
       ],
       "usage": "Read for the primary-source design rationale, digest-bound receipt schema, deadlock limit and community evidence behind design_review_gate.",
       "behavior": [
-        "Blocks test-design and build until plan passes independent review (3-slot fallback) with structured design-review JSON, verified different-provider arena judge reuse, or a strict non-trivial trigger skip.",
+        "Blocks test-design and build until plan passes independent review (independent provider) with structured design-review JSON, verified different-provider arena judge reuse, or a strict non-trivial trigger skip.",
         "Preserves backward compatibility for pre-2026-12-09 tasks and keeps pre-merge authority account checks active."
       ],
       "outputs": [
