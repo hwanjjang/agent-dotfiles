@@ -18,7 +18,7 @@ links, and implementation status. Open the HTML from a local checkout; GitHub's
 file view shows source. See the [map guide](docs/map/README.md) for upkeep and
 the [screenshot walkthrough](docs/manual/catalog.pdf) for a usage example.
 
-**Status:** Initial content collection: 28 skill packages, ten portable policies,
+**Status:** Initial content collection: 29 skill packages, ten portable policies,
 three opt-in Claude Code MCP templates, and an external tool registry. Diagram
 production and screenshot-based PDF manuals are included. Source adoption and
 focused checks are documented. Codex 0.159.2 previously discovered the initial 18 packages in a
@@ -36,7 +36,7 @@ source and verifies discovery and applicable behavior in each intended client.
 Use the [account guide](account/README.md) for preview,
 install, update, uninstall and guarded rollback on macOS/Linux/WSL, and for
 [taking over an account managed by earlier tools](account/README.md#take-over-an-account-managed-by-earlier-tools). Codex and Claude
-Code are default; an installed Hermes is opt-in. See the [installation decision](docs/decisions/account-installation.md)
+Code are default; Hermes and [Antigravity CLI](account/README.md#antigravity-cli-agy) are opt-in. See the [installation decision](docs/decisions/account-installation.md)
 and the earlier [source selection](docs/decisions/account-source-import.md).
 Use `sh scripts/setup-account.sh doctor` for setup diagnostics, `--native` for
 client discovery and hook trust, and explicit `--model-smoke --client ... --model ...`

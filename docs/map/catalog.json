@@ -1663,7 +1663,7 @@
       "group": "content",
       "status": "available",
       "source": "mcp/claude-code/context7.json",
-      "summary": "Opt-in Claude Code template with a Codex account-install adapter; live connection requires verification.",
+      "summary": "Opt-in Claude Code template with Codex and Antigravity plugin adapters; live connection requires verification.",
       "when": [
         "The task needs this tool capability and access is authorized."
       ],
@@ -1689,7 +1689,7 @@
       "group": "content",
       "status": "available",
       "source": "mcp/claude-code/github.json",
-      "summary": "Opt-in Claude Code template with a Codex account-install adapter; live connection requires verification.",
+      "summary": "Opt-in Claude Code template with Codex and Antigravity plugin adapters; live connection requires verification.",
       "when": [
         "The task needs this tool capability and access is authorized."
       ],
@@ -1715,7 +1715,7 @@
       "group": "content",
       "status": "available",
       "source": "mcp/claude-code/playwright.json",
-      "summary": "Opt-in Claude Code template with a Codex account-install adapter; live connection requires verification.",
+      "summary": "Opt-in Claude Code template with Codex and Antigravity plugin adapters; live connection requires verification.",
       "when": [
         "The task needs this tool capability and access is authorized."
       ],
@@ -1741,7 +1741,7 @@
       "group": "content",
       "status": "available",
       "source": "tools/registry.json",
-      "summary": "Selected CLI, diagram, PDF, and MCP capabilities with prerequisites.",
+      "summary": "Selected CLI (including agy), diagram, PDF, and MCP capabilities with prerequisites.",
       "when": [
         "Choosing or verifying an external runtime dependency."
       ],
@@ -2971,7 +2971,7 @@
       ],
       "usage": "Preview installation with sh scripts/setup-account.sh install; run doctor after setup. For an account with an earlier manager, follow the takeover section: add each old receipt with --legacy-receipt, save the plan and apply that exact plan. Follow account/README.md for native and real-model verification.",
       "behavior": [
-        "Resolve paths on the destination host; deliver Codex and Claude skills/policies/hooks, with installed Hermes opt-in.",
+        "Resolve paths on the destination host; deliver Codex and Claude skills/policies/hooks, with optional Hermes and Antigravity CLI skills and policies. Select the Antigravity MCP plugin separately with --agy-mcp.",
         "Keep receipts and private backups; preserve Paseo, authentication and unrelated settings. Require exact-plan approval for conflicting selected assets.",
         "Edit a shared instruction file through its in-account links, keep the links, and retire only exact fragments named by repeatable legacy receipts; refuse unsafe links and unowned planning routes.",
         "Use doctor to separate offline ownership, native skill/hook readiness and explicitly selected real-model scenarios; Paseo checks are optional."
