@@ -1,0 +1,159 @@
+"""Exercise local state binding, offline recovery and conditional delivery."""
+import base64
+import hashlib
+import json
+import subprocess
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+import execution_records as records
+import sdlc_state as state
+
+
+def uid():
+    return str(uuid.uuid4())
+
+
+class RecordTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = Path(tmp.name).resolve()
+        self.config = dict(bucket='example-routing-data', owner='123456789012',
+                           region='ap-northeast-2', profile='example')
+        self.cfg = self.store / 'destination.json'
+        self.cfg.touch(mode=0o600)
+        self.cfg.write_text(json.dumps(self.config))
+        self.row = dict(version=1, kind='execution', id=uid(), task=uid(), comparison=uid(),
+                        stage='build', category='feature', origin='live', status='failed',
+                        at='2026-12-13T01:23:00Z', model='codex/gpt-6.2-sol', effort='high',
+                        mode='full-access', artifact=None, usage='snapshot', input_tokens=8,
+                        cached_tokens=12, cost_usd=None, cost_basis='unknown')
+        self.objects = {}
+        self.calls = []
+        self.event = self.store / 'input.json'
+        self.event.touch(mode=0o600)
+
+    def aws(self, args, **kwargs):
+        self.assertGreater(kwargs['timeout'], 0)
+        self.calls.append(args)
+        def value(k):
+            return args[args.index(k)+1]
+        self.assertEqual(value('--expected-bucket-owner'), self.config['owner'])
+        key = value('--key')
+        if 'put-object' in args:
+            self.assertEqual(value('--if-none-match'), '*')
+            self.assertEqual(value('--server-side-encryption'), 'aws:kms')
+            data = Path(value('--body')).read_bytes()
+            self.assertEqual(value('--checksum-sha256'), base64.b64encode(hashlib.sha256(data).digest()).decode())
+            self.objects.setdefault(key, data)
+            raise subprocess.TimeoutExpired('aws', 1)
+        self.assertIn('head-object', args)
+        self.assertEqual(value('--checksum-mode'), 'ENABLED')
+        digest = base64.b64encode(hashlib.sha256(self.objects[key]).digest()).decode()
+        return subprocess.CompletedProcess(args, 0, json.dumps(dict(
+            ChecksumSHA256=digest, ServerSideEncryption='aws:kms')).encode())
+
+    def call(self, row=None, **kw):
+        if row is not None:
+            self.event.write_text(json.dumps(row))
+        with patch.object(records, 'aws_run', side_effect=self.aws):
+            return records.process(self.store, self.event if row is not None else None, **kw)
+
+    def test_retry_and_readback_after_uncertain_put(self):
+        with patch.object(records, 'aws_run', side_effect=OSError):
+            self.event.write_text(json.dumps(self.row))
+            self.assertEqual(records.process(self.store, self.event)['pending'], 1)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertEqual(self.call(self.row)['pending'], 0)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(json.loads(next(iter(self.objects.values()))), self.row)
+        with self.assertRaises(ValueError):
+            self.call(dict(self.row, effort='low'))
+        self.assertEqual(len(self.objects), 1)
+
+    def test_conflict_is_retained_without_starving_next_record(self):
+        self.call(self.row, offline=True)
+        self.assertFalse(self.calls)
+        def collision(args, **kw):
+            self.objects[args[args.index('--key')+1]] = b'other content'
+            return self.aws(args, **kw)
+        with patch.object(records, 'aws_run', side_effect=collision):
+            self.assertEqual(records.process(self.store)['pending'], 1)
+        self.assertEqual(self.call(dict(self.row, id=uid(), retry_of=self.row['id'],
+                                        status='completed'))['pending'], 1)
+        self.assertIn(b'other content', self.objects.values())
+        self.cfg.write_text(json.dumps(dict(self.config, bucket='example-changed')))
+        with self.assertRaises(ValueError):
+            self.call()
+
+    def test_invalid_or_private_payload_never_sent(self):
+        for changes in [dict(prompt='private'), dict(model='/private/file'), dict(input_tokens=True),
+                        dict(cost_usd=0), dict(cost_basis='estimate'), dict(at='yesterday'),
+                        dict(artifact='https://example.com'), dict(retry_of=self.row['id']),
+                        dict(status='accepted'), dict(version=True), dict(task='../escape')]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.call(dict(self.row, **changes))
+        self.assertFalse(self.calls)
+
+    def test_evaluation_is_separate_and_can_arrive_later(self):
+        self.call(self.row)
+        result = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
+                      at=self.row['at'], outcome='unverified', method='review')
+        self.call(result)
+        self.call(dict(result, id=uid(), outcome='rejected', supersedes=result['id']))
+        self.assertEqual(len(self.objects), 3)
+
+    def test_stage_replay_reads_only_accepted_history(self):
+        root = self.store / 'checkout'
+        root.mkdir()
+        state.initialize(root, 'private-slug', 'implementation', 'behavior', 'local', ['A'])
+        state.begin(root, 'private-slug', 'triage', 'private objective')
+        binding = (root, 'private-slug', 'triage', 1)
+        manifest = dict(task=self.row['task'], version=1, origin='live')
+        with self.assertRaises(ValueError):
+            self.call(manifest, stage=binding)
+        state.finish(root, 'private-slug', 'triage', dict(iteration=1, decision='BLOCKED',
+            reason='Private reason', authority_source='fixture', candidate='c', next_action='Retry'))
+        for _ in range(2):
+            self.call(manifest, stage=binding)
+        self.assertEqual(len(self.objects), 1)
+        data = next(iter(self.objects.values()))
+        self.assertNotIn(b'private', data.lower())
+        self.assertEqual(json.loads(data)['decision'], 'BLOCKED')
+        with self.assertRaises(ValueError):
+            self.call(manifest, stage=(*binding[:3], 0))
+
+    def test_lost_local_ack_and_cli_recovery(self):
+        import sqlite3
+        self.call(self.row)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.execute('UPDATE events SET sent=0')
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertEqual(len(self.objects), 1)
+        self.assertEqual(len(self.calls), 4)
+
+    def test_private_files_and_duplicate_fields(self):
+        self.event.write_text(json.dumps(self.row))
+        self.event.chmod(0o644)
+        with self.assertRaises(ValueError):
+            records.process(self.store, self.event)
+        self.event.chmod(0o600)
+        self.event.write_text('{"kind":"secret",' + json.dumps(self.row)[1:])
+        with self.assertRaises(ValueError):
+            records.process(self.store, self.event)
+        self.assertNotIn('outbox.sqlite3', [f.name for f in self.store.iterdir()])
+
+    def test_refuse_worktree_and_symlinks(self):
+        child = self.store / 'child'
+        child.mkdir()
+        alias = self.store / 'alias'
+        alias.symlink_to(child)
+        with self.assertRaises(ValueError):
+            records.process(alias)
+        (child / '.git').mkdir()
+        with self.assertRaises(ValueError):
+            records.process(child)

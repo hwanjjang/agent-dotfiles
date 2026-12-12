@@ -61,6 +61,10 @@ synthetic offline replay or opt into a Jev shadow comparison without changing di
 The optional [Paseo catalog](docs/guides/model-effort-router/README.md#live-paseo-catalog)
 resolves each approved family to its latest release and supported efforts.
 
+On enabled hosts, [private SDLC records](skills/sdlc/references/execution-records.md)
+link individual attempts and evaluations to committed stage history. Delivery
+uses an explicit local outbox and conditional S3 writes.
+
 The shared [logging policy](policies/logging.md) combines Addy Osmani's severity
 and structured-event rules with Matt Pocock's temporary debug-log cleanup rules.
 

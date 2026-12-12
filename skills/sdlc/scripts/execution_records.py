@@ -1,0 +1,267 @@
+"""Explicit, private SDLC reporting. See references/execution-records.md."""
+import argparse
+import base64
+from contextlib import closing
+from datetime import datetime
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import uuid
+
+if __package__:
+    from . import sdlc_state as state
+else:
+    import sdlc_state as state
+
+PREFIX = 'model-effort-router/v1'
+TOKEN_FIELDS = {'input_tokens', 'output_tokens', 'cached_tokens', 'reasoning_tokens',
+                'cache_write_tokens'}
+aws_run = subprocess.run
+
+
+def require(condition):
+    if not condition:
+        raise ValueError('Invalid private record, store or destination conflict')
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs))
+    return obj
+
+
+def encode(row):
+    return json.dumps(row, sort_keys=True, allow_nan=False, separators=(',', ':')).encode()
+
+
+def opaque(value):
+    require(isinstance(value, str) and str(uuid.UUID(value)) == value
+            and uuid.UUID(value).version in (4, 5))
+    return value
+
+
+def keys(row, required, optional=()):
+    require(isinstance(row, dict) and set(required) <= row.keys() <= set(required) | set(optional))
+
+
+def valid_time(value):
+    require(isinstance(value, str) and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z', value))
+    datetime.fromisoformat(value.replace('Z', '+00:00'))
+
+
+def validate(row):
+    common = {'version', 'kind', 'id', 'at'}
+    require(isinstance(row, dict) and type(row.get('version')) is int and row['version'] == 1)
+    opaque(row['id'])
+    valid_time(row['at'])
+    if row['kind'] == 'evaluation':
+        keys(row, common | {'execution', 'outcome', 'method'}, {'supersedes'})
+        require(opaque(row['execution']) != row['id'])
+        require(row['outcome'] in ('accepted', 'rejected', 'unverified'))
+        require(row['method'] in ('test', 'review', 'user', 'integration', 'manual'))
+        if 'supersedes' in row:
+            require(opaque(row['supersedes']) not in (row['execution'], row['id']))
+        return
+    common.update(('task', 'stage', 'origin'))
+    opaque(row['task'])
+    require(row['origin'] in ('live', 'pilot', 'synthetic'))
+    require(row['stage'] in state.STAGES + ('design-review',))
+    if row['kind'] == 'stage':
+        keys(row, common | {'decision', 'iteration'})
+        require(row['decision'] in ('PROCEED', 'BLOCKED', 'NEEDS_HUMAN'))
+        require(type(row['iteration']) is int and 1 <= row['iteration'] <= state.LIMIT)
+        return
+    require(row['kind'] == 'execution')
+    keys(row, common | {'comparison', 'category', 'status', 'model', 'effort', 'mode',
+                        'artifact', 'usage', 'cost_usd', 'cost_basis'},
+         TOKEN_FIELDS | {'duration_ms', 'retry_of', 'route_digest', 'iteration'})
+    opaque(row['comparison'])
+    require(row['status'] in ('completed', 'failed', 'cancelled', 'blocked'))
+    require(row['category'] in ('feature', 'bug', 'test', 'docs', 'refactor', 'operations',
+                                'analysis', 'review', 'other'))
+    require(row['model'] == 'unknown' or re.fullmatch(
+        r'(?:claude|codex|antigravity)/(?:gpt-|claude-|gemini-)[a-z0-9][a-z0-9._-]{0,80}', row['model']))
+    require(row['effort'] in ('unknown', 'off', 'minimal', 'low', 'medium', 'high',
+                              'xhigh', 'max', 'ultra', 'persistent'))
+    require(row['mode'] in ('unknown', 'auto', 'full-access', 'bypassPermissions', 'plan', 'default'))
+    require(row['usage'] in ('unknown', 'snapshot', 'attempt'))
+    for k in TOKEN_FIELDS | {'duration_ms'}:
+        if row.get(k) is not None:
+            require(type(row[k]) is int and 0 <= row[k] < 2**63)
+            require(k == 'duration_ms' or row['usage'] != 'unknown')
+    cost = row['cost_usd']
+    if row['cost_basis'] == 'unknown':
+        require(cost is None)
+    else:
+        require(row['cost_basis'] in ('estimate', 'billed') and type(cost) in (float, int)
+                and math.isfinite(cost) and cost >= 0)
+    for k in ('artifact', 'route_digest'):
+        if row.get(k) is not None:
+            require(re.fullmatch('[0-9a-f]{64}', row[k]))
+    if 'iteration' in row:
+        require(type(row['iteration']) is int and 1 <= row['iteration'] <= state.LIMIT)
+    if 'retry_of' in row:
+        require(opaque(row['retry_of']) != row['id'])
+
+
+def stage_row(manifest, root, task, stage, iteration):
+    keys(manifest, {'version', 'task', 'origin'})
+    namespace = uuid.UUID(opaque(manifest['task']))
+    require(stage in state.STAGES and type(iteration) is int and iteration > 0)
+    saved = state.load(root, task)
+    history = saved['stages'][stage]['history']
+    require(iteration <= len(history))
+    item = history[iteration-1]
+    receipt = item.get('receipt')
+    require(item['iteration'] == iteration and isinstance(receipt, dict)
+            and receipt['iteration'] == iteration and item.get('finished_at'))
+    identity = encode([task, saved['created_at'], stage, iteration]).decode()
+    return dict(manifest, kind='stage', id=str(uuid.uuid5(namespace, identity)), stage=stage,
+                iteration=iteration, at=item['finished_at'].replace('+00:00', 'Z'),
+                decision=receipt['decision'])
+
+
+def private(path, directory=False):
+    require(path.is_absolute() and path.resolve(strict=True) == path)
+    require(not any((p / '.git').exists() for p in (path, *path.parents)))
+    info = path.stat()
+    require(info.st_uid == os.getuid() and not info.st_mode & 0o077)
+    require(path.is_dir() if directory else path.is_file() and info.st_nlink == 1)
+
+
+def read(path):
+    private(path)
+    require(path.stat().st_size <= 16384)
+    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
+def destination(store):
+    cfg = read(store / 'destination.json')
+    keys(cfg, {'bucket', 'owner', 'region', 'profile'})
+    for key, pattern in [('bucket', '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'),
+                         ('owner', '[0-9]{12}'), ('region', '[a-z][a-z0-9-]{4,40}'),
+                         ('profile', '[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}')]:
+        require(re.fullmatch(pattern, cfg[key]))
+    return cfg
+
+
+def deliver(store, cfg, data):
+    row = json.loads(data, object_pairs_hook=unique)
+    validate(row)
+    require(data == encode(row))
+    key = f"{PREFIX}/{row['kind']}s/{row['id']}.json"
+    checksum = base64.b64encode(hashlib.sha256(data).digest()).decode()
+    common = ['--bucket', cfg['bucket'], '--expected-bucket-owner', cfg['owner'],
+              '--key', key, '--region', cfg['region'], '--profile', cfg['profile'],
+              '--output', 'json', '--no-cli-pager']
+    env = dict(os.environ, AWS_IGNORE_CONFIGURED_ENDPOINT_URLS='true',
+               AWS_CLI_AUTO_PROMPT='off', AWS_MAX_ATTEMPTS='2')
+    env.pop('TYPESAFE_API_KEY', None)
+
+    def aws(action, *args):
+        return aws_run(['aws', 's3api', action, *common, *args], timeout=20, check=True,
+                       env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL).stdout
+
+    with tempfile.NamedTemporaryFile(dir=store) as body:
+        body.write(data)
+        body.flush()
+        try:
+            aws('put-object', '--body', body.name, '--content-type', 'application/json',
+                '--if-none-match', '*', '--server-side-encryption', 'aws:kms',
+                '--checksum-sha256', checksum)
+        except subprocess.SubprocessError:
+            # A duplicate or timeout may already have committed the exact bytes.
+            pass
+    head = json.loads(aws('head-object', '--checksum-mode', 'ENABLED'))
+    require(isinstance(head, dict) and head.get('ChecksumSHA256') == checksum
+            and head.get('ServerSideEncryption') == 'aws:kms')
+
+
+def process(store, event=None, *, stage=None, offline=False, limit=4):
+    private(store, directory=True)
+    cfg = destination(store)
+    require(type(limit) is int and 1 <= limit <= 32)
+    row = None
+    if event is not None:
+        row = read(event)
+        if stage:
+            row = stage_row(row, *stage)
+        else:
+            require(isinstance(row, dict) and row.get('kind') in ('execution', 'evaluation'))
+        validate(row)
+
+    db = store / 'outbox.sqlite3'
+    try:
+        db.touch(mode=0o600, exist_ok=False)
+    except FileExistsError:
+        pass
+    private(db)
+    with closing(sqlite3.connect(db, timeout=5)) as conn:
+        with conn:
+            conn.execute('CREATE TABLE IF NOT EXISTS target (id INTEGER PRIMARY KEY, config BLOB)')
+            conn.execute('CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, body BLOB, '
+                         'sent INTEGER DEFAULT 0, tries INTEGER DEFAULT 0)')
+            conn.execute('INSERT OR IGNORE INTO target VALUES (1, ?)', (encode(cfg),))
+            require(conn.execute('SELECT config FROM target WHERE id=1').fetchone()[0] == encode(cfg))
+            if row:
+                data = encode(row)
+                conn.execute('INSERT OR IGNORE INTO events(id,body) VALUES (?,?)', (row['id'], data))
+                require(conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()[0] == data)
+
+        sent = 0
+        if not offline:
+            batch = conn.execute('SELECT id,body FROM events WHERE sent=0 ORDER BY tries,rowid LIMIT ?',
+                                 (limit,)).fetchall()
+            for identity, body in batch:
+                try:
+                    require(json.loads(body)['id'] == identity)
+                    deliver(store, cfg, body)
+                except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+                    with conn:
+                        conn.execute('UPDATE events SET tries=tries+1 WHERE id=?', (identity,))
+                else:
+                    with conn:
+                        conn.execute('UPDATE events SET sent=1 WHERE id=?', (identity,))
+                    sent += 1
+        pending = conn.execute('SELECT count(*) FROM events WHERE sent=0').fetchone()[0]
+        return dict(id=row['id'] if row else None, delivered=sent, pending=pending)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('command', choices=('record', 'stage', 'flush'))
+    parser.add_argument('--store', type=Path, required=True)
+    parser.add_argument('--event', type=Path)
+    parser.add_argument('--offline', action='store_true')
+    parser.add_argument('--limit', type=int, default=4)
+    parser.add_argument('--root', type=Path)
+    parser.add_argument('--task')
+    parser.add_argument('--stage')
+    parser.add_argument('--iteration', type=int)
+    a = parser.parse_args()
+    binding = (a.root, a.task, a.stage, a.iteration)
+    try:
+        require(bool(a.event) == (a.command != 'flush'))
+        require(all(v is not None for v in binding) if a.command == 'stage'
+                else all(v is None for v in binding))
+        require(not a.offline or a.command != 'flush')
+        summary = process(a.store, a.event, stage=binding if a.command == 'stage' else None,
+                          offline=a.offline, limit=a.limit)
+    except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, OverflowError, RecursionError):
+        print('Check private inputs, committed history, store permissions and identity conflicts.',
+              file=sys.stderr)
+        return 2
+    print(json.dumps(summary))
+    return 1 if summary['pending'] and not a.offline else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
