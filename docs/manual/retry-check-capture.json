@@ -6,7 +6,7 @@
   "base_revision": "2d7ce8445eb8e58f6d2fed92218cb788908d0de0",
   "candidate": "working tree of the retry-check change before its commit; runtime digests below",
   "runtime_sha256": {
-    "skills/sdlc/scripts/sdlc_state.py": "7e545c46c68432507b6a75c8197c1b9ab2c211a37091766623df0a34a774af14",
+    "skills/sdlc/scripts/sdlc_state.py": "5f48970ce6ad737096ebb5c0bce38538212f9f2ac5df3193b0727e1616c3a150",
     "skills/sdlc/scripts/route_assignment.py": "336184f8d2a778fcb3ebad511b82a5f0bcde511ffaf49edb03ac684d4226c369",
     "skills/sdlc/scripts/model_effort_router.py": "5a84e25e8b4e3c935cbdbb11689481eb6246ddbc21d32b99706b6f019207f791"
   },
@@ -60,13 +60,18 @@
     "retry-check-continue.png": "3a0cd2c42a5c4e106840d24b6cdf6f66af12b191f9f7d02b27dd4b389fcdab29",
     "retry-check-reexamine.html": "d69e3f475ab3a595674c332f1fb6293e9054db084f617a867f7f6ebe63bcea7c",
     "retry-check-reexamine.png": "c46d118858c0efc8338703aea8e5b1deab0f3fba1d02ecbdb1f9b3e16a19eb7d",
-    "retry-check.json": "bfc4a995afc500c8c365e9936ab49092c03aac094d1c9231978b186bd3b7ff0b",
-    "retry-check.pdf": "ca2b923ed33f774bc86e30af544165fc0dcd3fe0a637a6adbbc001955de274c3"
+    "retry-check.json": "e91be1460960208f4b91bda3b4278b5b781301d1b27bb0b1bac0450fc1e09c17",
+    "retry-check.pdf": "1f1c5509d20f1b10a1381bca48c1fa3e91023f7f2e2be1b695be12e00d2291b8"
   },
   "limits": [
     "Synthetic tasks only; the live Jev answer to a real retry decision is not shown.",
     "The legacy limit of 10 is stated, not captured; the smoke of the change exercised it separately.",
     "jq selects parts of the output and writes the decision file; the helper does not require it.",
     "Images render the transcript text in a browser; they are not terminal screenshots."
-  ]
+  ],
+  "recheck": {
+    "date": "2026-12-13",
+    "reason": "after code review round 1: the decision record is read once and must be a regular file; the manual text names the recorded limit and marker instead of a calendar date",
+    "result": "the same 43 commands were run again on the corrected helper; both transcripts are byte-identical, so both screenshots are unchanged; the PDF was rebuilt from the revised source and both pages were rendered and read"
+  }
 }

@@ -352,6 +352,7 @@ def bad_retry_files():
         'last round decision not BLOCKED': with_round(2, decision='PROCEED'),
         'round decision another string': with_round(0, decision='FAILED'),
         'negative count': with_round(0, findings=-1),
+        'negative subordinate count': with_round(0, reopened=-1),
         'boolean count': with_round(0, reopened=True),
         'float count': with_round(1, findings=4.0),
         'open required above findings': with_round(0, open_required=4),

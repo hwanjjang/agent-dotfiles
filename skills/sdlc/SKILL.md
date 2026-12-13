@@ -43,7 +43,7 @@ Follow the selected route in [workflow](references/workflow.md) and its authorit
 - `NEEDS_HUMAN`: a consequential decision or scope/authority change is needed; prepare concrete options and continue unaffected work.
 - `BLOCKED`: an objective condition is unmet; attempt an authorized, evidence-informed repair or report the gap.
 
-**Each stable task stage has at most 5 total iterations, including its initial attempt** (tasks initialized before 2026-12-13 keep their recorded 10). Stop early on success or an earlier blocker. The coordinator and every stage role share the counter. Replacement, resume, changed input, replan, and downstream re-entry cannot reset it. A renewed corrective attempt consumes another iteration; tool reads and polls do not. Reconcile interrupted attempts and uncertain external results before retrying. No attempt beyond the recorded limit; preserve evidence and report `iteration-limit-reached`. This explicit limit supersedes supporting skills' three-strike retry guidance for this workflow, without weakening earlier safety or authority stops.
+**Each stable task stage has at most 5 total iterations, including its initial attempt** (the task state records its limit at initialization: the current state helper records 5 on every new task, and a state that records 10 keeps 10). Stop early on success or an earlier blocker. The coordinator and every stage role share the counter. Replacement, resume, changed input, replan, and downstream re-entry cannot reset it. A renewed corrective attempt consumes another iteration; tool reads and polls do not. Reconcile interrupted attempts and uncertain external results before retrying. No attempt beyond the recorded limit; preserve evidence and report `iteration-limit-reached`. This explicit limit supersedes supporting skills' three-strike retry guidance for this workflow, without weakening earlier safety or authority stops.
 
 **On a PR implementation task, no attempt follows a failed one until the failure has an answer.** For a `BLOCKED` attempt, the coordinator routes a [retry decision](references/assignment-routing.md#retry-decisions) from the helper's facts and the authoring role's response: `continue` allows the local correction; `reexamine` returns to `spec` or `design` for a new revision before anything is built; `human`, an abstention, a `NEEDS_HUMAN` attempt or no available routing goes to the maintainer, whose actual decision is recorded with `--resolution`. The [state contract](references/state-contract.md#retry-check-2026-12-13) defines the gate.
 
@@ -194,14 +194,18 @@ contract; historical receipts are unchanged.
 
 ## 2026-12-13 stage limit and retry check amendment
 
-Source: AK's decisions on 2026-12-13, issue #138. New tasks record a limit of 5
-attempts per stage instead of 10; tasks initialized earlier keep 10. New PR
-implementation tasks record `retry_check: "2026-12-13"`: after a `BLOCKED` or
-`NEEDS_HUMAN` attempt, every further `begin` needs a replayed retry decision or
+Source: AK's decisions on 2026-12-13, issue #138. A task records its limit and
+marker when it is initialized. The state helper of this amendment records a limit
+of 5 attempts per stage on every new task instead of 10, and
+`retry_check: "2026-12-13"` on new PR implementation tasks only; a state that
+records 10 keeps 10, and a state without the marker has no retry gate. With the
+marker, after a `BLOCKED` or `NEEDS_HUMAN` attempt, every further `begin` needs a
+replayed retry decision or
 a recorded human decision, checked from the first retry
 ([state contract](references/state-contract.md#retry-check-2026-12-13),
 [assignment routing](references/assignment-routing.md#retry-decisions)). Jev
 decides from the facts and the coordinator's summary; an answer below the
 confidence threshold, also `continue`, goes to a human. This supersedes the
-limit of 10 and the absence of an outside check before a retry for new tasks.
+limit of 10 and the absence of an outside check before a retry for tasks whose
+state records the new limit and marker.
 Earlier tasks keep their recorded limit and have no gate.

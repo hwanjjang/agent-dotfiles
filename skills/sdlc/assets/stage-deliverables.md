@@ -209,7 +209,7 @@ The independent-verification stage is historical only in the revised PR route; n
 
 ## Exhausted stage report
 
-- Stable task/stage, objective and every iteration up to the task's recorded limit (5, or 10 for tasks initialized before 2026-12-13).
+- Stable task/stage, objective and every iteration up to the task's recorded limit (5, or 10 in a state that records 10).
 - Each attempted approach, observed result and evidence references.
 - Remaining gap, risk, dependency impact and `iteration-limit-reached` BLOCKED status.
 - Recommended human decision; independent unaffected work that may continue.

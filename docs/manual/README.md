@@ -481,7 +481,7 @@ when the command's output changes.
 The [two-page walkthrough](retry-check.pdf), [editable source](retry-check.json)
 and [capture receipt](retry-check-capture.json) show the
 [retry check](../../skills/sdlc/references/state-contract.md#retry-check-2026-12-13)
-of SDLC tasks initialized from 2026-12-13 on synthetic tasks: a blocked attempt
+of SDLC tasks initialized by the current state helper, on synthetic tasks: a blocked attempt
 answered by a `continue` decision record, a `reexamine` record that keeps later
 stages refused until a new specification revision, and the stage limit of five
 attempts. The images are browser renderings of actual command transcripts

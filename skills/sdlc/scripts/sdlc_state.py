@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 
@@ -22,7 +23,7 @@ OUTPUTS.update({'design': ['design-source', 'design-html', 'design-validation'],
 MODES = ('implementation', 'review-only', 'plan-only')
 KINDS = ('behavior', 'refactor', 'non-executable', 'configuration')
 ENDPOINTS = ('local', 'pr', 'pre-merge', 'main')
-LIMIT = 5  # New tasks record this; tasks initialized before 2026-12-13 keep 10.
+LIMIT = 5  # init records this on every new task; a state that records 10 keeps 10.
 LIMITS = (5, 10)  # Limits a stored state may record.
 LEGACY_PAIR = 'paired-v1'
 PAIRED_POLICY = 'paired-v2'
@@ -1427,11 +1428,15 @@ def check_decision_record(root, state, relative):
     try:
         route_assignment = assignment_router()
         path = located(root, relative)
-        record = route_assignment.router.read_json(path)
+        # A FIFO or device could block the read while the task lock is held.
+        require(stat.S_ISREG(path.stat().st_mode), RETRY_INVALID)
+        # Read once: the stored digest is of the same bytes that are parsed and replayed.
+        raw = path.read_bytes()
+        record = json.loads(raw, object_pairs_hook=route_assignment.router.unique_object)
         recommendation = route_assignment.replay(record)
         task = record['task']
         kind, facts = task['kind'], task.get('facts')
-        sha = digest(path)
+        sha = hashlib.sha256(raw).hexdigest()
     except (OSError, KeyError, TypeError, ValueError, OverflowError, RuntimeError):
         # RuntimeError covers RecursionError; GateError is a ValueError. Print no path or exception text.
         raise GateError(RETRY_INVALID) from None

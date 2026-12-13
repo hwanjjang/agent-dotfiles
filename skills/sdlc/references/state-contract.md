@@ -85,7 +85,7 @@ State lives at `reports/sdlc/<task>/artifacts.json` in the ignored local reports
 
 ## Iterations and route changes
 
-Every applicable stage has a separate `iteration_limit`, `iterations_started`, and numbered `history`. Every stage of a task records the same limit: tasks initialized from 2026-12-13 record 5, earlier tasks keep 10, and no command changes a recorded limit. `begin` refuses an attempt beyond the recorded limit with `iteration-limit-reached`, and `finish` records that reason when the last allowed attempt ends blocked. `begin` reserves one iteration before work. Ordinary reads/tests within that bounded attempt do not start another iteration; a new corrective assessment does. A started attempt remains counted after interruption. `finish` it with BLOCKED and the interruption/reconciliation result before replacing it. A later `begin` after NEEDS_HUMAN requires `--resolution` containing the actual human decision/source; it is not a request to invent approval. On a task with the [retry check](#retry-check-2026-12-13), every `begin` after a failed attempt also needs an answer to that failure. No command resets an exhausted counter.
+Every applicable stage has a separate `iteration_limit`, `iterations_started`, and numbered `history`. Every stage of a task records the same limit, set at `init`: the current helper records 5 on every new task, a state that records 10 (initialized by an earlier helper) keeps 10, and no command changes a recorded limit. `begin` refuses an attempt beyond the recorded limit with `iteration-limit-reached`, and `finish` records that reason when the last allowed attempt ends blocked. `begin` reserves one iteration before work. Ordinary reads/tests within that bounded attempt do not start another iteration; a new corrective assessment does. A started attempt remains counted after interruption. `finish` it with BLOCKED and the interruption/reconciliation result before replacing it. A later `begin` after NEEDS_HUMAN requires `--resolution` containing the actual human decision/source; it is not a request to invent approval. On a task with the [retry check](#retry-check-2026-12-13), every `begin` after a failed attempt also needs an answer to that failure. No command resets an exhausted counter.
 
 Beginning an upstream stage again marks affected completed/blocked downstream stages stale, preserving their histories and counters. Finish/cancel a downstream running attempt before upstream re-entry. Use the same task/stage IDs. Changed scope does not replenish counters. An exhausted stage requires reporting the gap to AK, not silently minting a new task.
 
@@ -351,12 +351,13 @@ settings and the execution record remain the evidence for those.
 
 ## Retry check (2026-12-13)
 
-New PR implementation tasks (`mode: implementation`, `endpoint != local`) record
-`retry_check: "2026-12-13"` at `init`, the same population that records
-`role_contract`. `load` rejects any other non-null value, a marker on another
+At `init`, the current helper records `retry_check: "2026-12-13"` on new PR
+implementation tasks (`mode: implementation`, `endpoint != local`) only, the same
+population that records `role_contract`; it records limit 5 on every new task. `load` rejects any other non-null value, a marker on another
 route, and a marker with a limit other than 5; an explicit null reads as
-absent. `upgrade-review-workflow` does not add it. A task without the marker
-behaves as before, apart from its recorded limit.
+absent. `upgrade-review-workflow` does not add it. A state without the marker
+(another route, or a task initialized by an earlier helper) has no retry gate
+and keeps the limit it records.
 
 ### Open failure
 
@@ -426,11 +427,15 @@ unchanged into a [retry decision](assignment-routing.md#retry-decisions).
 `begin --retry-decision PATH` presents a repository-relative `retry-decision`
 route record; `--resolution TEXT` keeps its meaning: the actual human decision
 and its source. A presented record is checked first, also when a resolution is
-present: the file exists inside the root, reads, replays offline with
+present: the file exists inside the root, is a regular file (a FIFO, device or
+directory is refused before any read), is read once, replays offline with
 `route_assignment.replay`, has `task.kind: "retry-decision"` and `task.facts`
-equal to the facts computed now. A missing, unreadable, non-replaying or other
+equal to the facts computed now. The stored `record.sha256` is the digest of the
+bytes that were parsed and replayed. A missing, unreadable, non-replaying or other
 record fails with `retry-decision-invalid`; other facts fail with
-`retry-decision-stale`. No message prints a path or record content.
+`retry-decision-stale`. The `retry-decision-` refusals print no path and no record
+content. The existing predecessor and artifact diagnostics are unchanged and can
+name a local artifact path.
 
 | Open failure | Presented | Result |
 | --- | --- | --- |

@@ -6,6 +6,7 @@ checks), T11 (unreadable records) and T12 (marker scope). All data is synthetic.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -414,6 +415,46 @@ class AnswerGateTests(GateCase):
         self.refused('^retry-decision-invalid', 'spec', retry='../outside.json')
         self.begin('spec', retry=own)
 
+    def test_record_for_another_failure_of_the_same_task_is_stale(self):
+        """The record binds the full facts, not only the task: one difference at a time is stale."""
+        self.failed_task()
+        current = s.retry_facts(s.load(self.root, 'task'))
+        other_digest = 'e' * 64 if current['receipt_sha256'] != 'e' * 64 else 'f' * 64
+        first = current['rounds'][0]
+        variants = {
+            'another receipt digest': dict(current, receipt_sha256=other_digest),
+            'another stage': dict(current, stage='design'),
+            'another round count': dict(current, rounds=[dict(first, findings=first['findings'] + 1)]),
+        }
+        before = self.raw()
+        for label, facts in variants.items():
+            with self.subTest(changed=label):
+                answer = self.record('continue', facts=facts)
+                self.assertEqual(router.replay(router.router.read_json(self.root / answer)), dict(decision='continue'))
+                self.refused('^retry-decision-stale', 'spec', retry=answer)
+                self.refused('^retry-decision-stale', 'spec', retry=answer, resolution='Synthetic human decision')
+                self.assertEqual(self.raw(), before)
+
+    def test_record_replaced_after_the_read_pins_the_bytes_that_replayed(self):
+        """The stored reference is the digest of the bytes that were parsed and replayed."""
+        self.failed_task()
+        answer = self.record('continue')
+        replacement = (self.root / self.record('human')).read_bytes()
+        replayed = (self.root / answer).read_bytes()
+        real = router.replay
+
+        def replace_then_replay(record):
+            (self.root / answer).write_bytes(replacement)
+            return real(record)
+
+        with patch.object(router, 'replay', side_effect=replace_then_replay) as replay:
+            self.begin('spec', retry=answer)
+            replay.assert_called_once()
+        retry = s.load(self.root, 'task')['stages']['spec']['history'][-1]['retry']
+        self.assertEqual(retry['decision'], 'continue')
+        self.assertEqual(retry['record']['sha256'], hashlib.sha256(replayed).hexdigest())
+        self.assertNotEqual(retry['record']['sha256'], hashlib.sha256(replacement).hexdigest())
+
     def test_valid_answer_followed_by_a_failing_predecessor_writes_nothing(self):
         self.failed_task()
         answer = self.record('continue')
@@ -675,6 +716,14 @@ class FactsEdgeTests(FactsCase):
         self.assertEqual(self.rounds(), [row(1), row(2)])
 
 
+    def test_finding_absent_from_an_intervening_round_is_not_new(self):
+        self.review('c1', [finding('F1', resolved=True)])
+        self.attempt('pr-review', 'BLOCKED')  # Ended before a review.
+        self.review('c1', [finding('F1')])
+        self.assertEqual(self.rounds(), [row(1, findings=1, new_findings=1, new_required=1), row(2),
+                                         row(3, findings=1, open_required=1, reopened=1)])
+
+
 class ReexaminationTests(GateCase):
     """T9 (AC4): a reexamine answer leaves an obligation that only a new revision or a human ends."""
 
@@ -870,6 +919,28 @@ class UnreadableRecordTests(GateCase):
                 self.assertNotIn(SENTINEL, out + err)
                 self.assertNotIn('Permission denied', out + err)
             self.assertEqual(self.raw(), before)
+
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'needs FIFOs')
+    def test_special_file_is_refused_without_reading(self):
+        """A FIFO without a writer must not block the begin while the task lock is held."""
+        self.failed_task()
+        os.mkfifo(self.root / 'decisions.fifo')
+        (self.root / 'decisions.dir').mkdir()
+        before = self.raw()
+        for name in ('decisions.fifo', 'decisions.dir'):
+            with self.subTest(path=name):
+                try:
+                    result = subprocess.run(
+                        [sys.executable, str(Path(s.__file__)), 'begin', '--root', str(self.root), '--task', 'task',
+                         '--stage', 'spec', '--objective', 'Retry', '--retry-decision', name],
+                        text=True, capture_output=True, timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.fail(f'begin blocked on {name}')
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual(json.loads(result.stderr), dict(event='begin', error=s.RETRY_INVALID))
+                self.assertEqual(result.stdout, '')
+                self.assertEqual(self.raw(), before)
 
 
 class MarkerScopeTests(GateCase):

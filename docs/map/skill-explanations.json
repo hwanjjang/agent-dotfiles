@@ -209,7 +209,7 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "2b655c6055d858c06807ad1bce78af758867e89f879af35f8a8a0aed51dab253",
+      "local_skill_sha256": "0e16c3c03d49b29f7c3170548ee23ada6ad1092ff1cdbe587f8d45eb256e4c15",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "1d3208ca73e3ea71ecc04b5d6c7ac8bb365c6209ac9eda56bf69fb23eea28927",
         "skills/sdlc/references/verification.md": "f56de52eb1bb05697bd42f1c213e3a6315525597d4a87cd8468edbab8d834c51",
@@ -219,7 +219,7 @@
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
         "skills/sdlc/references/assignment-routing.md": "95bae7fd6c64fa98a939048fa9a09dca4f9825400df595f63b58ce688d73d8ad",
         "skills/sdlc/references/execution-records.md": "bf0374617c38915abc614e692f105c4d7800ee655d248e29aead45ee95668d99",
-        "skills/sdlc/references/subagents.md": "682393970aec150064d8ce8df2e1aa13c57d499fb26a349fd829b5b5de788853"
+        "skills/sdlc/references/subagents.md": "f1ed3a3b44c72482d3923c337fd391feebb2e29ca244531af6702f972165fa11"
       }
     },
     {

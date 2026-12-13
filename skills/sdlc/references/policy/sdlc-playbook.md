@@ -100,7 +100,7 @@ Start simple and add structure only as needed: Phase 1 developer + single agent 
 
 ## 2026-09-06 — HOTL execution amendment
 
-Source: AK requested the HOTL SDLC skill, autonomous stage decisions through authorized main integration, distinct stage artifacts, cross-provider PR review, and a per-stage iteration limit (10 at that time; 5 for tasks initialized from 2026-12-13, see the [2026-12-13 amendment](#2026-12-13--stage-limit-5-and-retry-check)); AK then authorized implementing that design. This amendment applies to tasks explicitly using or legitimately routed to the shared SDLC skill. It does not grant external authority merely by installation.
+Source: AK requested the HOTL SDLC skill, autonomous stage decisions through authorized main integration, distinct stage artifacts, cross-provider PR review, and a per-stage iteration limit (10 at that time; see the [2026-12-13 amendment](#2026-12-13--stage-limit-5-and-retry-check) for the limit the current state helper records); AK then authorized implementing that design. This amendment applies to tasks explicitly using or legitimately routed to the shared SDLC skill. It does not grant external authority merely by installation.
 
 **Superseded within this scope:** stage gates 1 and 3 no longer require a fresh routine human approval when intent and plan match already delegated authority. Stage gate 7's routine human review and gate 9's routine human waiting become stage-level PROCEED / NEEDS_HUMAN / BLOCKED decisions. Gate 7's cross-model preference was replaced by a mandatory different model provider for PR review, freshly verified latest GA flagship coding/reasoning model, maximum supported effort, and host auto execution within existing permissions. **Reviewer selection superseded on 2026-09-08:** apply the [reviewer and pre-merge amendment](#2026-09-08--pre-merge-endpoint-reviewer-configuration-and-pr-communication) below. Named profiles must be resolved and verified; unavailable eligible review remains incomplete.
 
@@ -108,7 +108,7 @@ Artifacts, independent verification, CI, unresolved human requests, and stricter
 
 For behavior changes and bug fixes, perform intended Red -> Green -> Refactor with tests green -> additional local smoke -> commit. For pure refactors retain behavior tests without fabricating Red. Non-executable documentation receives content checks rather than fake runtime smoke; active agent configuration requires relevant behavioral evaluations.
 
-Each stable task stage receives its own limit of total iterations including the first: 5 for tasks initialized from 2026-12-13, 10 for earlier tasks. Workflow totals may exceed a stage limit. Stop early on success or an earlier authority/capability blocker; replacements, retries, resume, replan and stage re-entry share the same stage counter. No attempt beyond the recorded limit. On exhaustion preserve evidence, stop dependent work, and report the unresolved decision to AK. This supersedes dependency-level three-strike retry guidance for the SDLC route without weakening earlier safety stops.
+Each stable task stage receives its own limit of total iterations including the first, as the task state records it at initialization: 5 from the current state helper, 10 in a state that records 10. Workflow totals may exceed a stage limit. Stop early on success or an earlier authority/capability blocker; replacements, retries, resume, replan and stage re-entry share the same stage counter. No attempt beyond the recorded limit. On exhaustion preserve evidence, stop dependent work, and report the unresolved decision to AK. This supersedes dependency-level three-strike retry guidance for the SDLC route without weakening earlier safety stops.
 
 The autonomy list above is descriptive, not a ceiling or a grant: authorized main integration may proceed automatically when current evidence, independent review and repository protections pass. Verify actual production coupling before merge. Production deployment remains human-owned and excluded; a merge that triggers it requires resolving that authority conflict before execution. Review-only and plan-only requests keep their established endpoints. The full role/workflow procedures live in the shared skill; this policy remains the normative source.
 
@@ -152,7 +152,7 @@ that checker; missing enforcement is reported separately from observed verificat
 
 ## 2026-10-01 — PR review loop, fallback, scenarios and user documentation
 
-Source: AK's explicit workflow update and subsequent clarifications in the SDLC discussion. This amendment supersedes earlier separate independent-verification gates for PR implementation, different-provider-only review with no fallback, exclusion of Recommended items from PR comments, and follow-up management of unselected recommendations. Retain existing authority/production boundaries, actual evidence requirements and the maximum 10 attempts per stable stage.
+Source: AK's explicit workflow update and subsequent clarifications in the SDLC discussion. This amendment supersedes earlier separate independent-verification gates for PR implementation, different-provider-only review with no fallback, exclusion of Recommended items from PR comments, and follow-up management of unselected recommendations. Retain existing authority/production boundaries, actual evidence requirements and the maximum 10 attempts per stable stage. **Attempt limit historical:** superseded for tasks whose state records limit 5 by the [2026-12-13 amendment](#2026-12-13--stage-limit-5-and-retry-check); a state that records 10 keeps 10.
 
 At every applicable stage, assess whether the linked issue needs a material update; post concise findings, decisions, plan changes, blockers, verification results or completion when useful. Do not post duplicates or manufacture issues to satisfy this step.
 
@@ -244,9 +244,12 @@ task-to-PR mapping follows the [PR workflow policy](../../../../policies/pr-work
 ## 2026-12-13 — Stage limit 5 and retry check
 
 Source: AK's decisions on 2026-12-13, issue #138: limit 5, a check before every
-retry from the first one, and Jev deciding. New tasks record 5 attempts per
-stage; tasks initialized earlier keep 10. On new PR implementation tasks no
-attempt follows a failed one until the failure has an answer: a replayed retry
+retry from the first one, and Jev deciding. A task records its limit and
+marker when it is initialized: the state helper of this amendment records 5
+attempts per stage on every new task and the retry-check marker on new PR
+implementation tasks only; a state that records 10 keeps 10, and a state without
+the marker has no retry gate. On a task with the marker no attempt follows a
+failed one until the failure has an answer: a replayed retry
 decision from Jev, computed from recorded facts and the coordinator's sanitized
 summary, or the maintainer's actual decision. `continue` allows a local
 correction; `reexamine` returns to the specification or design for a new
@@ -254,5 +257,5 @@ revision before anything is built; `human`, an abstention, a `NEEDS_HUMAN`
 attempt or no available routing goes to the maintainer. The
 [state contract](../state-contract.md#retry-check-2026-12-13) and
 [assignment routing](../assignment-routing.md#retry-decisions) define the gate
-and the request. This supersedes the limit of 10 for new tasks; it does not
-weaken earlier safety, authority or review stops.
+and the request. This supersedes the limit of 10 for tasks whose state records
+5; it does not weaken earlier safety, authority or review stops.
