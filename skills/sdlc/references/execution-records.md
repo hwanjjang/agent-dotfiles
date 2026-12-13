@@ -81,7 +81,7 @@ Keys use `model-effort-router/v1/{executions,stages,evaluations}/<id>.json`. The
 
 ## Report a snapshot
 
-`execution_report.py` reads a local copy of the records and prints outcome counts per origin and per model, effort, category, stage and permission mode. It needs no store, credentials or network, and it never changes the snapshot. It writes no file at all, not even Python's bytecode cache. Copy the three record prefixes into one directory as `executions`, `evaluations` and `stages`, keeping each file as `<id>.json` with its delivered bytes. Keep a real snapshot in a private directory outside Git. Run from the SDLC skill directory.
+`execution_report.py` reads a local copy of the records and prints outcome counts per origin and per model, effort, category, stage and permission mode. It needs no store, credentials or network, and it never changes the snapshot. Called as shown below, it writes no file and lets Python write no bytecode cache for the modules it imports. Python may still cache the modules of its own startup before the command runs, for example when `PYTHONPYCACHEPREFIX` names a new directory; start Python with `python3 -B` to prevent that. Copy the three record prefixes into one directory as `executions`, `evaluations` and `stages`, keeping each file as `<id>.json` with its delivered bytes. Keep a real snapshot in a private directory outside Git. Run from the SDLC skill directory.
 
 ```sh
 python3 scripts/execution_report.py references/execution-report-example/snapshot
