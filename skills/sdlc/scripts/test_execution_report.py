@@ -126,7 +126,9 @@ class UsageTests(SnapshotCase):
     def test_wrong_arguments_print_only_the_fixed_usage_line(self):
         extra = self.root / 'second-path'
         for args in ([], [self.snapshot, extra], ['--unexpected-option'],
-                     ['--unexpected-option', self.snapshot], [f'--snapshot={extra}']):
+                     ['--unexpected-option', self.snapshot], [f'--snapshot={extra}'],
+                     ['--unexpected-option', '-h'], ['-h', extra], [self.snapshot, '--help'],
+                     ['--', self.snapshot], ['--']):
             with self.subTest(args=args):
                 done = self.cli(*args)
                 self.assertEqual((done.returncode, done.stdout, done.stderr.decode()),
@@ -174,6 +176,16 @@ class RefusalTests(SnapshotCase):
             link.symlink_to(self.snapshot, target_is_directory=True)
             return f'{link}/'
 
+        def snapshot_is_a_symlink_followed_by_a_dot():
+            link = self.root / 'dot-link'
+            link.symlink_to(self.snapshot, target_is_directory=True)
+            return f'{link}/.'
+
+        def snapshot_is_a_symlink_reached_back_from_a_child():
+            link = self.root / 'child-link'
+            link.symlink_to(self.snapshot, target_is_directory=True)
+            return f'{link}/executions/..'
+
         def missing_directory():
             (self.snapshot / 'stages').rmdir()
 
@@ -202,8 +214,16 @@ class RefusalTests(SnapshotCase):
 
         self.each('layout', missing_snapshot, snapshot_is_a_file, snapshot_is_a_symlink,
                   snapshot_is_a_symlink_with_a_trailing_separator,
+                  snapshot_is_a_symlink_followed_by_a_dot,
+                  snapshot_is_a_symlink_reached_back_from_a_child,
                   missing_directory, extra_top_level_entry, symlinked_directory,
                   symlinked_record_file, oversized_file, nested_directory)
+
+    def test_empty_path_is_not_the_current_directory(self):
+        done = subprocess.run([sys.executable, str(SCRIPT), ''], capture_output=True, timeout=60,
+                              cwd=self.snapshot)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (
+            2, b'', b'Snapshot inconsistent: layout. Reconcile before analysis.\n'))
 
     def test_record(self):
         def invalid_json():
@@ -234,12 +254,16 @@ class RefusalTests(SnapshotCase):
         def name_differs_from_id():
             self.put(self.make_execution(), name=f'{self.uid()}.json')
 
+        def model_name_embeds_an_identifier():
+            row = self.make_execution()
+            self.put(dict(row, model='codex/gpt-' + row['task']))
+
         def kind_differs_from_directory():
             self.put(self.make_evaluation(self.execution()), directory='executions')
 
         self.each('record', invalid_json, not_utf8, not_an_object, duplicate_key,
                   schema_violation, missing_field, trailing_newline, name_differs_from_id,
-                  kind_differs_from_directory)
+                  model_name_embeds_an_identifier, kind_differs_from_directory)
 
     def test_duplicate_id(self):
         first, other = self.execution(), self.execution()
@@ -373,6 +397,34 @@ class MetricTests(SnapshotCase):
         self.assertEqual(self.synthetic(), dict(summary=expected, groups=[dict(
             expected, model='codex/gpt-6.2-sol', effort='high', category='feature',
             stage='build', mode='full-access')]))
+
+    def test_final_outcome_is_the_last_of_three_attempts(self):
+        first = self.execution(status='failed')
+        self.evaluation(first, 'rejected')
+        second = self.retry(first)
+        self.evaluation(second, 'accepted')
+        self.evaluation(self.retry(second), 'rejected')
+        summary = self.synthetic()['summary']
+        self.assertEqual(summary['first'], dict(accepted=0, rejected=1, unverified=0))
+        self.assertEqual(summary['final'], dict(accepted=0, rejected=1, unverified=0))
+        self.assertEqual((summary['attempts'], summary['retries']), (3, 2))
+
+    def test_cost_sum_keeps_small_terms_after_a_large_one(self):
+        # In ID order a running float sum gives 1e16; the exact sum is 1e16 + 2.
+        for number, cost in ((1, 1e16), (2, 1), (3, 1)):
+            self.evaluation(self.execution(id=f'00000000-0000-4000-8000-{number:012d}',
+                                           cost_usd=cost, cost_basis='billed'))
+        cost = self.synthetic()['summary']['cost']
+        self.assertEqual(cost['total_usd'], 10000000000000002.0)
+        self.assertEqual(cost['per_accepted_usd'], round(10000000000000002 / 3, 6))
+
+    def test_efforts_of_one_model_form_separate_groups(self):
+        for effort in ('low', 'high', 'low'):
+            self.execution(model='claude/claude-opus-5-5', effort=effort)
+        groups = self.synthetic()['groups']
+        self.assertEqual([(group['model'], group['effort'], group['comparisons'])
+                          for group in groups],
+                         [('claude/claude-opus-5-5', 'high', 1), ('claude/claude-opus-5-5', 'low', 2)])
 
     def test_origins_stay_separate(self):
         self.evaluation(self.execution(origin='live'))

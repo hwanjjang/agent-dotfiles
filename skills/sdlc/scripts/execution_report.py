@@ -1,10 +1,10 @@
 """Report execution outcomes per model and effort from a local record snapshot."""
-import argparse
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
+import re
 import sys
 
 if __package__:
@@ -17,6 +17,7 @@ KINDS = {'executions': 'execution', 'evaluations': 'evaluation', 'stages': 'stag
 ORIGINS = ('live', 'pilot', 'synthetic')
 FIELDS = ('model', 'effort', 'category', 'stage', 'mode')
 LIMIT = 16384
+UUID = re.compile('[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 
 
 class Inconsistent(Exception):
@@ -30,9 +31,10 @@ def entries(path):
 
 def load(snapshot):
     """Return the validated rows per kind and the digest of the files they came from."""
-    snapshot = os.fspath(snapshot)
+    # Normalize first, so the directory that is checked is the one that is read.
+    snapshot = os.path.abspath(snapshot) if os.fspath(snapshot) else ''
     try:
-        if os.path.islink(snapshot.rstrip(os.sep)):
+        if os.path.islink(snapshot):
             raise Inconsistent('layout')
         directories = entries(snapshot)
         if ([d.name for d in directories] != sorted(KINDS)
@@ -54,6 +56,8 @@ def load(snapshot):
             records.validate(row)
             records.require(data == records.encode(row) and file.name == row['id'] + '.json'
                             and row['kind'] == KINDS[directory])
+            # A model name is printed as a group field, so it must not carry a record ID.
+            records.require(row['kind'] != 'execution' or not UUID.search(row['model']))
         except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
             raise Inconsistent('record') from None
         rows[row['kind']][row['id']] = row
@@ -179,22 +183,17 @@ def report(snapshot):
                 origins=origins)
 
 
-class Parser(argparse.ArgumentParser):
-    """Print fixed text only, so no argument is ever repeated in the output."""
-
-    def error(self, message):
-        self.exit(2, USAGE + '\n')
-
-    def format_help(self):
-        return f'{USAGE}\n\n{__doc__}\n'
-
-
 def main(argv=None):
-    parser = Parser(allow_abbrev=False)
-    parser.add_argument('snapshot')
-    snapshot = parser.parse_args(argv).snapshot
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments in (['-h'], ['--help']):
+        print(f'{USAGE}\n\n{__doc__}')
+        return 0
+    if len(arguments) != 1 or arguments[0].startswith('-'):
+        # Fixed text only, so no argument is ever repeated in the output.
+        print(USAGE, file=sys.stderr)
+        return 2
     try:
-        result = report(snapshot)
+        result = report(arguments[0])
     except Inconsistent as stop:
         print(f'Snapshot inconsistent: {stop}. Reconcile before analysis.', file=sys.stderr)
         return 2

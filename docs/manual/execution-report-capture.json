@@ -5,7 +5,7 @@
   "not_terminal_capture": true,
   "base_revision": "b968f1745e310fd5b3f835d861a15f838abab689",
   "runtime_sha256": {
-    "skills/sdlc/scripts/execution_report.py": "e96e3340041517919d86082e4dd0c8dda2c7d8fdcf3ef638bb7af3e4e59e6cc1",
+    "skills/sdlc/scripts/execution_report.py": "a90fbc3599cf47079378db3b2036616b7f7eb66e0d1d2de069d6fa668c750ed5",
     "skills/sdlc/scripts/execution_records.py": "db1535399f283521886363e13f6ffa6c04e6790fe18a496ec10da10f4e9fc7d0",
     "skills/sdlc/scripts/sdlc_state.py": "39bd10ee499da0f21f1811b965f018b279f5a2f51f6210ab8bbcc91df98bc7cb"
   },
@@ -68,5 +68,10 @@
     "Synthetic example only; no statement about real record populations.",
     "jq appears only to show parts of the report and is not required by the command.",
     "Images render the transcript text in a browser; they are not terminal screenshots."
-  ]
+  ],
+  "recheck": {
+    "date": "2026-12-13",
+    "reason": "command corrected after code review (symlink path forms, model names with a UUID, help combined with other arguments)",
+    "result": "the same twelve commands were run again on the corrected command; all three transcripts are byte-identical, so the images and the PDF are unchanged"
+  }
 }

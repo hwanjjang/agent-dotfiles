@@ -92,7 +92,7 @@ This [synthetic example](execution-report-example/) prints exactly its [expected
 | Reason | The snapshot has |
 | --- | --- |
 | `layout` | Anything other than the three directories of regular files of at most 16384 bytes. Symlinks are refused |
-| `record` | A file that fails the schema, differs from its canonical bytes, is not named after its ID or sits in the wrong directory |
+| `record` | A file that fails the schema, differs from its canonical bytes, is not named after its ID or sits in the wrong directory. An execution whose model name contains a UUID is refused too, because the model name is printed |
 | `duplicate-id` | One ID in two directories |
 | `orphan-evaluation` | An evaluation of an absent execution |
 | `retry-link` | A `retry_of` whose target is absent or has another task, comparison or origin |
@@ -109,6 +109,7 @@ Read the report, format 1, as follows.
 
 - `input_sha256` identifies the snapshot. It is the SHA-256 of one line `<directory>/<id>.json <SHA-256 of the file>` per record, sorted. `records` counts the files per directory. Stage records appear there only.
 - `origins` always holds `live`, `pilot` and `synthetic`, each with a `summary` and its `groups`. Origins are never combined.
+- `tasks` counts the distinct tasks among the comparisons of that summary or group. A task with comparisons in several groups counts once in each, so group values can add up to more than the summary. `status` counts attempts by their recorded status.
 - An attempt is one execution. A comparison is a first attempt with its retries, and `retries` is attempts minus comparisons. A group holds the comparisons whose first attempt used that model, effort, category, stage and mode. Its retries count in the same group even when they used another model.
 - `first` and `final` count comparisons by the outcome of their first and last attempt. An attempt takes the outcome of its current evaluation, or `unverified` without one.
 - `duration_ms.total` sums the `known` attempts. `missing` counts absent or null durations.
