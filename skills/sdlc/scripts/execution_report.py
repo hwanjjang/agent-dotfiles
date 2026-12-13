@@ -205,4 +205,7 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    # The same bytes whatever encoding or newline convention the environment sets.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8', newline='\n')
     sys.exit(main())

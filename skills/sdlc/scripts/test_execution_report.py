@@ -1,6 +1,7 @@
 """Exercise the offline execution outcome report on built snapshots."""
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -95,9 +96,9 @@ class SnapshotCase(unittest.TestCase):
         row.update(fields)
         return self.put(row)
 
-    def cli(self, *args):
+    def cli(self, *args, env=None):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
-                              capture_output=True, timeout=60, cwd=self.root)
+                              capture_output=True, timeout=60, cwd=self.root, env=env)
 
     def refuse(self, reason, snapshot=None):
         done = self.cli(snapshot or self.snapshot)
@@ -599,6 +600,20 @@ class MetricTests(SnapshotCase):
 
 
 class ExampleTests(SnapshotCase):
+    def test_output_bytes_do_not_depend_on_the_stream_encoding(self):
+        report = (EXAMPLE / 'report.json').read_bytes()
+        refusal = b'Snapshot inconsistent: layout. Reconcile before analysis.\n'
+        for encoding in ('utf-8-sig', 'utf-16', 'latin-1'):
+            env = dict(os.environ, PYTHONIOENCODING=encoding)
+            for args, expected in (
+                    ([EXAMPLE / 'snapshot'], (0, report, b'')),
+                    (['-h'], (0, self.cli('-h').stdout, b'')),
+                    ([], (2, b'', USAGE.encode())),
+                    ([self.root / 'missing'], (2, b'', refusal))):
+                with self.subTest(encoding=encoding, args=args):
+                    done = self.cli(*args, env=env)
+                    self.assertEqual((done.returncode, done.stdout, done.stderr), expected)
+
     def test_documented_example_gives_the_documented_report_on_every_run(self):
         runs = [self.cli(EXAMPLE / 'snapshot') for _ in range(2)]
         for done in runs:
