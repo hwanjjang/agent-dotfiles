@@ -87,7 +87,7 @@ Keys use `model-effort-router/v1/{executions,stages,evaluations}/<id>.json`. The
 python3 scripts/execution_report.py references/execution-report-example/snapshot
 ```
 
-This [synthetic example](execution-report-example/) prints exactly its [expected report](execution-report-example/report.json). The same snapshot always gives the same bytes, in UTF-8 whatever output encoding the environment sets. Exit 0 prints the report as JSON. Exit 2 prints nothing on standard output. Standard error then holds the fixed usage line for wrong arguments, or `Snapshot inconsistent: <reason>. Reconcile before analysis.` Error text never repeats a path, an ID or record content. No partial statistics are reported. Correct the snapshot or its source records and rerun. Put `--` before a path that starts with a hyphen.
+This [synthetic example](execution-report-example/) prints exactly its [expected report](execution-report-example/report.json). The same snapshot always gives the same bytes, in UTF-8 whatever output encoding the environment sets. Exit 0 prints the report as JSON. Exit 2 prints nothing on standard output. Standard error then holds the fixed usage line for wrong arguments, or `Snapshot inconsistent: <reason>. Reconcile before analysis.` Error text never repeats a path, an ID or record content. No partial statistics are reported. Correct the snapshot or its source records and rerun. Exit 1 means that the result did not reach standard output completely, for example on a full disk or a closed pipe. Standard error then says `Output incomplete: writing to standard output failed.` Discard whatever arrived and rerun. Put `--` before a path that starts with a hyphen.
 
 | Reason | The snapshot has |
 | --- | --- |

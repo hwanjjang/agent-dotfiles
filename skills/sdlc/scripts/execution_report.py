@@ -13,6 +13,8 @@ else:
     import execution_records as records
 
 USAGE = 'usage: execution_report.py SNAPSHOT'
+# Not taken from the module docstring, which Python drops at optimization level 2.
+DESCRIPTION = 'Report execution outcomes per model and effort from a local record snapshot.'
 KINDS = {'executions': 'execution', 'evaluations': 'evaluation', 'stages': 'stage'}
 ORIGINS = ('live', 'pilot', 'synthetic')
 FIELDS = ('model', 'effort', 'category', 'stage', 'mode')
@@ -184,28 +186,53 @@ def report(snapshot):
                 origins=origins)
 
 
+def write(stream, text):
+    """Write one message and flush it; tell whether all of it left the process."""
+    if stream is None:  # The caller closed that descriptor.
+        return False
+    try:
+        stream.write(text + '\n')
+        stream.flush()
+    except (OSError, ValueError):
+        # Python flushes once more at exit. Point the descriptor at the null device, so that
+        # what is left in the buffer goes nowhere instead of failing a second time.
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+        except (OSError, ValueError):
+            pass
+        return False
+    return True
+
+
+def deliver(text):
+    """Return the exit status for a result that goes to standard output."""
+    if write(sys.stdout, text):
+        return 0
+    write(sys.stderr, 'Output incomplete: writing to standard output failed.')
+    return 1
+
+
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else list(argv)
     if arguments in (['-h'], ['--help']):
-        print(f'{USAGE}\n\n{__doc__}')
-        return 0
+        return deliver(f'{USAGE}\n\n{DESCRIPTION}')
     separated = arguments[:1] == ['--']
     paths = arguments[1:] if separated else arguments
     if len(paths) != 1 or not separated and paths[0].startswith('-'):
         # Fixed text only, so no argument is ever repeated in the output.
-        print(USAGE, file=sys.stderr)
+        write(sys.stderr, USAGE)
         return 2
     try:
         result = report(paths[0])
     except Inconsistent as stop:
-        print(f'Snapshot inconsistent: {stop}. Reconcile before analysis.', file=sys.stderr)
+        write(sys.stderr, f'Snapshot inconsistent: {stop}. Reconcile before analysis.')
         return 2
-    sys.stdout.write(json.dumps(result, sort_keys=True, indent=2) + '\n')
-    return 0
+    return deliver(json.dumps(result, sort_keys=True, indent=2))
 
 
 if __name__ == '__main__':
     # The same bytes whatever encoding or newline convention the environment sets.
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding='utf-8', newline='\n')
+        if stream is not None:
+            stream.reconfigure(encoding='utf-8', newline='\n')
     sys.exit(main())

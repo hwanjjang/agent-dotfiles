@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,8 @@ import execution_report
 SCRIPT = Path(__file__).with_name('execution_report.py')
 EXAMPLE = Path(__file__).resolve().parent.parent / 'references' / 'execution-report-example'
 USAGE = 'usage: execution_report.py SNAPSHOT\n'
+HELP = (USAGE + '\nReport execution outcomes per model and effort from a local record snapshot.\n')
+UNWRITTEN = b'Output incomplete: writing to standard output failed.\n'
 AT = '2026-12-13T01:23:00Z'
 DIRECTORIES = ('executions', 'evaluations', 'stages')
 
@@ -145,12 +148,12 @@ class UsageTests(SnapshotCase):
 
     def test_help_prints_the_usage_line_and_one_description_line(self):
         for flag in ('-h', '--help'):
-            with self.subTest(flag=flag):
-                done = self.cli(flag)
-                self.assertEqual((done.returncode, done.stderr), (0, b''))
-                lines = [line for line in done.stdout.decode().splitlines() if line]
-                self.assertEqual(lines[0], USAGE.strip())
-                self.assertEqual(len(lines), 2)
+            for options in ([], ['-OO']):
+                with self.subTest(flag=flag, options=options):
+                    done = subprocess.run([sys.executable, *options, str(SCRIPT), flag],
+                                          capture_output=True, timeout=60)
+                    self.assertEqual((done.returncode, done.stdout.decode(), done.stderr),
+                                     (0, HELP, b''))
 
 
 class EmptySnapshotTests(SnapshotCase):
@@ -600,6 +603,57 @@ class MetricTests(SnapshotCase):
 
 
 class ExampleTests(SnapshotCase):
+    def test_closed_standard_stream_is_not_written_and_not_an_error_by_itself(self):
+        def run(closed, *args):
+            return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
+                                  capture_output=True, timeout=60,
+                                  preexec_fn=lambda: os.close(closed))
+
+        report = (EXAMPLE / 'report.json').read_bytes()
+        refusal = b'Snapshot inconsistent: layout. Reconcile before analysis.\n'
+        for closed, args, expected in (
+                (2, [EXAMPLE / 'snapshot'], (0, report, b'')),
+                (2, [self.root / 'missing'], (2, b'', b'')),
+                (2, [], (2, b'', b'')),
+                (1, [self.root / 'missing'], (2, b'', refusal)),
+                (1, [], (2, b'', USAGE.encode())),
+                (1, [EXAMPLE / 'snapshot'], (1, b'', UNWRITTEN)),
+                (1, ['-h'], (1, b'', UNWRITTEN))):
+            with self.subTest(closed=closed, args=args):
+                done = run(closed, *args)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), expected)
+
+    def test_report_that_cannot_be_written_completely_is_a_failure(self):
+        def closed_pipe():
+            reader, writer = os.pipe()
+            os.close(reader)
+            return writer
+
+        def full_device():
+            return os.open('/dev/full', os.O_WRONLY)
+
+        targets = [closed_pipe] + ([full_device] if os.path.exists('/dev/full') else [])
+        for target in targets:
+            for args in ([EXAMPLE / 'snapshot'], ['-h']):
+                with self.subTest(target=target.__name__, args=args):
+                    stdout = target()
+                    try:
+                        done = subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
+                                              stdout=stdout, stderr=subprocess.PIPE, timeout=60)
+                    finally:
+                        os.close(stdout)
+                    self.assertEqual((done.returncode, done.stderr), (1, UNWRITTEN))
+
+        # A file size limit cuts the report short; the exit status must say so.
+        cut = self.root / 'cut.json'
+        with cut.open('wb') as stdout:
+            done = subprocess.run(
+                [sys.executable, str(SCRIPT), str(EXAMPLE / 'snapshot')], stdout=stdout,
+                stderr=subprocess.PIPE, timeout=60,
+                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024)))
+        self.assertEqual((done.returncode, done.stderr), (1, UNWRITTEN))
+        self.assertLess(cut.stat().st_size, len((EXAMPLE / 'report.json').read_bytes()))
+
     def test_output_bytes_do_not_depend_on_the_stream_encoding(self):
         report = (EXAMPLE / 'report.json').read_bytes()
         refusal = b'Snapshot inconsistent: layout. Reconcile before analysis.\n'
@@ -607,7 +661,7 @@ class ExampleTests(SnapshotCase):
             env = dict(os.environ, PYTHONIOENCODING=encoding)
             for args, expected in (
                     ([EXAMPLE / 'snapshot'], (0, report, b'')),
-                    (['-h'], (0, self.cli('-h').stdout, b'')),
+                    (['-h'], (0, HELP.encode(), b'')),
                     ([], (2, b'', USAGE.encode())),
                     ([self.root / 'missing'], (2, b'', refusal))):
                 with self.subTest(encoding=encoding, args=args):
