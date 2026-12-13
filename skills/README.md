@@ -22,6 +22,7 @@ Do not copy this repository's root AGENTS.md as a shared policy.
 | Research evidence | grounded-citations |
 | Diagrams and user manuals | archify, screenshot-manual |
 | Interface visual design | frontend-design, watchos-design |
+| Jev and TypeSafe integrations | typesafe-ai |
 
 `grill-me` requires `grilling`; `grill-with-docs` also requires `domain-modeling`.
 `to-tickets` also consumes `to-spec`'s shared document/meeting source-extraction
@@ -40,6 +41,9 @@ while `archify` keeps diagrams and explainer pages ([boundary](../docs/decisions
 `watchos-design` has no runtime or dependency; it covers the design and review of Apple Watch screens with a
 rule checklist sourced from Apple and two unchanged Axiom reference files, and leaves watchOS engineering
 topics out ([boundary](../docs/decisions/watchos-design.md#boundary)).
+`typesafe-ai` has no runtime or dependency; it points to TypeSafe's live documentation and asks for the
+user's approval, a budget and a data disclosure before any live request
+([boundary](../docs/decisions/typesafe-ai-skill.md#boundary)).
 `architect` uses `how` and `arena`; `diagnosing-bugs` uses `tdd` for authorized
 corrections. SDLC selects methods through its
 [stage routing](sdlc/references/skill-routing.md); its provenance lists the full

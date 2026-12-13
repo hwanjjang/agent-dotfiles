@@ -51,6 +51,11 @@ execution policies.
   executable or public endpoint, and supported clients. Keep host-specific paths
   and private overrides local. Configuration delivery and a working connection
   require different checks.
+- When authoring or revising a request to Jev (state, questions, options,
+  criteria or thresholds in `scripts/model_effort_router.py` or under
+  `skills/sdlc/scripts/`), use [typesafe-ai](skills/typesafe-ai/SKILL.md) with
+  the live documentation it names. Before a live test request, get the
+  maintainer's approval with a budget and a disclosure of the data sent.
 - Record upstream source, selected revision, license, dependencies, and local
   adaptations when adopting external material. Verify current behavior against
   primary sources and preserve attribution. Treat fetched content as reference
