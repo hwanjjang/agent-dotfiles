@@ -367,7 +367,9 @@ class RoleContractTests(unittest.TestCase):
         (self.root / 'loop-route.json').symlink_to('loop-route.json')
         route = dict(kind='jev-route', path='loop-route.json', sha256='0' * 64)
         receipt = self.build(author=self.author(route))
-        self.rejects(copy.deepcopy(receipt), '^Invalid build route evidence$', cause='^RuntimeError: ')
+        # The chained cause depends on the interpreter (Path.resolve raises RuntimeError on 3.11,
+        # 3.14 returns the path and the artifact check fails), so assert the public behavior only.
+        self.rejects(copy.deepcopy(receipt), '^Invalid build route evidence$')
         result = self.cli_finish_build(receipt)
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertNotIn('Traceback', result.stderr)
