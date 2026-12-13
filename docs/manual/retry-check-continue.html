@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Answer a blocked attempt before retrying</title><style>*{box-sizing:border-box}body{margin:0;padding:22px;background:#eef2f7;font:17px "DejaVu Sans",sans-serif;color:#14283c}article{background:#fff;border:1px solid #c9d5e3;border-radius:14px;padding:22px 24px;width:876px}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px;color:#47607a}pre{margin:0;padding:16px 18px;border-radius:10px;background:#0f1b2a;color:#dfe8f2;font:15px/1.5 "DejaVu Sans Mono",monospace;white-space:pre-wrap;word-break:break-all}b{color:#8fd3ff;font-weight:400}footer{margin-top:12px;font-size:14px;color:#56657c}</style><article><h1>Answer a blocked attempt before retrying</h1><p>Actual commands and output in an empty temporary repository root outside the checkout. Browser rendering of the transcript, not a terminal screenshot. <code>$SKILL</code> is a copy of the SDLC skill directory; <code>$STUB</code> runs route_assignment.py with the Jev send replaced by the answer in <code>CHOICE</code>. Set up before: a <code>pr</code> task whose first triage attempt finished <code>BLOCKED</code>.</p><pre><b>$ python3 &quot;$SKILL/scripts/sdlc_state.py&quot; begin --root . --task demo --stage triage --objective &quot;Attempt 2&quot;; echo &quot;exit $?&quot;</b>
+{&quot;event&quot;: &quot;begin&quot;, &quot;error&quot;: &quot;retry-decision-required: answer the failed triage attempt 1 with a decision record or a recorded human decision&quot;}
+exit 2
+<b>$ python3 &quot;$SKILL/scripts/sdlc_state.py&quot; retry-facts --root . --task demo &gt; facts.json; jq -c &#x27;.result | del(.rounds)&#x27; facts.json</b>
+{&quot;version&quot;:1,&quot;task&quot;:&quot;demo&quot;,&quot;stage&quot;:&quot;triage&quot;,&quot;iteration&quot;:1,&quot;decision&quot;:&quot;BLOCKED&quot;,&quot;receipt_sha256&quot;:&quot;15d376491608d50f5265ecc26d9f64746d29d0e27ab30df0e8d6b4693828b603&quot;,&quot;iterations_used&quot;:1,&quot;iteration_limit&quot;:5}
+<b>$ jq &#x27;{kind: &quot;retry-decision&quot;, summary: &quot;Narrow the reference sentence; no code change.&quot;, facts: .result}&#x27; facts.json &gt; decisions/demo-1.json</b>
+<b>$ python3 &quot;$SKILL/scripts/route_assignment.py&quot; decisions/demo-1.json --check</b>
+{&quot;valid&quot;:true}
+<b>$ CHOICE=continue python3 &quot;$STUB&quot; decisions/demo-1.json --send-to-jev --record decisions/demo-1-record.json</b>
+{&quot;decision&quot;: &quot;continue&quot;}
+<b>$ python3 &quot;$SKILL/scripts/route_assignment.py&quot; decisions/demo-1-record.json --replay</b>
+{&quot;decision&quot;: &quot;continue&quot;}
+<b>$ python3 &quot;$SKILL/scripts/sdlc_state.py&quot; begin --root . --task demo --stage triage --objective &quot;Attempt 2&quot; --retry-decision decisions/demo-1-record.json | jq -c &#x27;.result | {iterations_started, status, answer: .history[-1].retry.decision}&#x27;</b>
+{&quot;iterations_started&quot;:2,&quot;status&quot;:&quot;running&quot;,&quot;answer&quot;:&quot;continue&quot;}
+</pre><footer>2026-12-13 | Synthetic task state only | Jev send stubbed, no network</footer></article></html>

@@ -209,17 +209,17 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "9b69c32e21fccba6075957abae2925ce1330c97f79e5026d0066b5cf1ab5e94e",
+      "local_skill_sha256": "2b655c6055d858c06807ad1bce78af758867e89f879af35f8a8a0aed51dab253",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "1d3208ca73e3ea71ecc04b5d6c7ac8bb365c6209ac9eda56bf69fb23eea28927",
-        "skills/sdlc/references/verification.md": "e959ac9bd109baea4d3620bcc13bb69060c4826b15a70f522950f1c35ba13be7",
+        "skills/sdlc/references/verification.md": "f56de52eb1bb05697bd42f1c213e3a6315525597d4a87cd8468edbab8d834c51",
         "skills/sdlc/references/optional-reviewers.md": "397f27f7c85dad5372e0248ed79c9dd0233de59cab1780aeb059abd225eacf44",
         "skills/sdlc/references/host-adapters.md": "482ded339abfcd2e58822cb09a74af366d8cdcbe6adac5a435c709b695d21661",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
-        "skills/sdlc/references/assignment-routing.md": "3177876fd2b20bf5332d3d795281ba28cc359e86245e9a6dd658599639ffcdcd",
+        "skills/sdlc/references/assignment-routing.md": "95bae7fd6c64fa98a939048fa9a09dca4f9825400df595f63b58ce688d73d8ad",
         "skills/sdlc/references/execution-records.md": "bf0374617c38915abc614e692f105c4d7800ee655d248e29aead45ee95668d99",
-        "skills/sdlc/references/subagents.md": "fdf299643b5f0fa91b87c4e0c706121242c7cff76f2fc023951f097e7c093bb0"
+        "skills/sdlc/references/subagents.md": "682393970aec150064d8ce8df2e1aa13c57d499fb26a349fd829b5b5de788853"
       }
     },
     {

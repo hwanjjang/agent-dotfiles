@@ -100,7 +100,7 @@ Start simple and add structure only as needed: Phase 1 developer + single agent 
 
 ## 2026-09-06 — HOTL execution amendment
 
-Source: AK requested the HOTL SDLC skill, autonomous stage decisions through authorized main integration, distinct stage artifacts, cross-provider PR review, and at most 10 iterations per stage; AK then authorized implementing that design. This amendment applies to tasks explicitly using or legitimately routed to the shared SDLC skill. It does not grant external authority merely by installation.
+Source: AK requested the HOTL SDLC skill, autonomous stage decisions through authorized main integration, distinct stage artifacts, cross-provider PR review, and a per-stage iteration limit (10 at that time; 5 for tasks initialized from 2026-12-13, see the [2026-12-13 amendment](#2026-12-13--stage-limit-5-and-retry-check)); AK then authorized implementing that design. This amendment applies to tasks explicitly using or legitimately routed to the shared SDLC skill. It does not grant external authority merely by installation.
 
 **Superseded within this scope:** stage gates 1 and 3 no longer require a fresh routine human approval when intent and plan match already delegated authority. Stage gate 7's routine human review and gate 9's routine human waiting become stage-level PROCEED / NEEDS_HUMAN / BLOCKED decisions. Gate 7's cross-model preference was replaced by a mandatory different model provider for PR review, freshly verified latest GA flagship coding/reasoning model, maximum supported effort, and host auto execution within existing permissions. **Reviewer selection superseded on 2026-09-08:** apply the [reviewer and pre-merge amendment](#2026-09-08--pre-merge-endpoint-reviewer-configuration-and-pr-communication) below. Named profiles must be resolved and verified; unavailable eligible review remains incomplete.
 
@@ -108,7 +108,7 @@ Artifacts, independent verification, CI, unresolved human requests, and stricter
 
 For behavior changes and bug fixes, perform intended Red -> Green -> Refactor with tests green -> additional local smoke -> commit. For pure refactors retain behavior tests without fabricating Red. Non-executable documentation receives content checks rather than fake runtime smoke; active agent configuration requires relevant behavioral evaluations.
 
-Each stable task stage receives its own maximum of 10 total iterations including the first. Workflow totals may exceed 10. Stop early on success or an earlier authority/capability blocker; replacements, retries, resume, replan and stage re-entry share the same stage counter. No 11th attempt. On exhaustion preserve evidence, stop dependent work, and report the unresolved decision to AK. This supersedes dependency-level three-strike retry guidance for the SDLC route without weakening earlier safety stops.
+Each stable task stage receives its own limit of total iterations including the first: 5 for tasks initialized from 2026-12-13, 10 for earlier tasks. Workflow totals may exceed a stage limit. Stop early on success or an earlier authority/capability blocker; replacements, retries, resume, replan and stage re-entry share the same stage counter. No attempt beyond the recorded limit. On exhaustion preserve evidence, stop dependent work, and report the unresolved decision to AK. This supersedes dependency-level three-strike retry guidance for the SDLC route without weakening earlier safety stops.
 
 The autonomy list above is descriptive, not a ceiling or a grant: authorized main integration may proceed automatically when current evidence, independent review and repository protections pass. Verify actual production coupling before merge. Production deployment remains human-owned and excluded; a merge that triggers it requires resolving that authority conflict before execution. Review-only and plan-only requests keep their established endpoints. The full role/workflow procedures live in the shared skill; this policy remains the normative source.
 
@@ -240,3 +240,19 @@ supersedes earlier wording that let the driving session build its own task and
 that let the builder or author select finding dispositions. The "1 task = 1
 agent session" wording of the Build rule above names the builder session; the
 task-to-PR mapping follows the [PR workflow policy](../../../../policies/pr-workflow.md).
+
+## 2026-12-13 — Stage limit 5 and retry check
+
+Source: AK's decisions on 2026-12-13, issue #138: limit 5, a check before every
+retry from the first one, and Jev deciding. New tasks record 5 attempts per
+stage; tasks initialized earlier keep 10. On new PR implementation tasks no
+attempt follows a failed one until the failure has an answer: a replayed retry
+decision from Jev, computed from recorded facts and the coordinator's sanitized
+summary, or the maintainer's actual decision. `continue` allows a local
+correction; `reexamine` returns to the specification or design for a new
+revision before anything is built; `human`, an abstention, a `NEEDS_HUMAN`
+attempt or no available routing goes to the maintainer. The
+[state contract](../state-contract.md#retry-check-2026-12-13) and
+[assignment routing](../assignment-routing.md#retry-decisions) define the gate
+and the request. This supersedes the limit of 10 for new tasks; it does not
+weaken earlier safety, authority or review stops.

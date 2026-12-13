@@ -251,7 +251,9 @@ class MergeStopRulesTests(unittest.TestCase):
         blocked.update(decision='BLOCKED', reason='Correction required')
         finish('pr-review', blocked)
         for stage in ('build', 'self-verification', 'pr-review', 'correction'):
-            self.cli('begin', '--stage', stage, '--objective', 'Verify corrected candidate')
+            resolution = (('--resolution', 'Synthetic human decision: retry after the recorded failure (fixture)')
+                          if stage == 'build' else ())
+            self.cli('begin', '--stage', stage, '--objective', 'Verify corrected candidate', *resolution)
             if stage == 'build':
                 change = self.ref('fixed.diff', b'+fix', 'change-record')
                 value = receipt(stage, [change, self.ref('fixed.md', b'fixed', 'candidate-source')],

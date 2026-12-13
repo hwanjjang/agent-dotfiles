@@ -1,0 +1,20 @@
+{
+  "title": "Answer a failed SDLC attempt before retrying",
+  "scenario": "A coordinator runs an SDLC task initialized on or after 2026-12-13. Such a task records a limit of five attempts per stage, and on PR implementation tasks every failed attempt needs an answer before the next one. Requires Python 3.11+, jq and the SDLC skill directory. The screenshots are browser renderings of actual command transcripts on synthetic tasks, not terminal screenshots; the Jev send was replaced by a canned answer, so no network or credential was used.",
+  "steps": [
+    {
+      "title": "Answer a blocked attempt with a decision record",
+      "instruction": "When begin refuses with retry-decision-required, run sdlc_state.py retry-facts and write a decision file with exactly the keys kind, summary and facts: facts is the unchanged result, summary is a sanitized summary of the planned correction. Run route_assignment.py with --check, then --send-to-jev --record with a fresh record path, then --replay. When the replayed decision is continue, begin the next attempt with --retry-decision and the record's repository-relative path.",
+      "screenshot": "retry-check-continue.png",
+      "caption": "The second triage attempt is refused until the failure is answered. The facts carry the stage, the failed iteration, the receipt digest and the recorded limit of 5. The checked file is routed, the record replays to continue, and begin then starts attempt 2 and stores the answer in the attempt's history.",
+      "expected": "begin exits 2 with retry-decision-required before an answer and starts the attempt after it. The task ID and the receipt digest stay local; Jev receives the stage, the counts, the rounds and the summary. A NEEDS_HUMAN failure, a human or unknown result or an unavailable service goes to a human, whose decision is recorded with --resolution."
+    },
+    {
+      "title": "Re-examine the specification, and stop at the limit",
+      "instruction": "When the replayed decision is reexamine, begin spec or design with the record. Later stages stay refused until spec or design finishes with a new authoritative revision, or until a human decision is recorded. When a stage has used every recorded attempt, report the failure to the maintainer instead of retrying.",
+      "screenshot": "retry-check-reexamine.png",
+      "caption": "With a reexamine record, begin plan is refused and begin spec starts attempt 2. Finishing spec with a new spec digest records reexamination-ended. On a second task, five blocked triage attempts end the stage with iteration-limit-reached, and a sixth attempt is refused even with a human decision.",
+      "expected": "Stages after the re-examined one stay refused while the re-examination is pending. A new task never starts a sixth attempt of a stage. A task initialized before 2026-12-13 keeps its recorded limit of 10 and has no retry check."
+    }
+  ]
+}

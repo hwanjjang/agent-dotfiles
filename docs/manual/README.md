@@ -475,3 +475,20 @@ No real record, credential or network call was involved. All three PDF pages wer
 rendered and visually checked for clipping, readable text and pagination. Rebuild
 with the screenshot-manual scripts above and `execution-report.json`; recapture
 when the command's output changes.
+
+## Retry check walkthrough
+
+The [two-page walkthrough](retry-check.pdf), [editable source](retry-check.json)
+and [capture receipt](retry-check-capture.json) show the
+[retry check](../../skills/sdlc/references/state-contract.md#retry-check-2026-12-13)
+of SDLC tasks initialized from 2026-12-13 on synthetic tasks: a blocked attempt
+answered by a `continue` decision record, a `reexamine` record that keeps later
+stages refused until a new specification revision, and the stage limit of five
+attempts. The images are browser renderings of actual command transcripts
+([continue](retry-check-continue.html), [re-examine](retry-check-reexamine.html)),
+not terminal screenshots. The commands ran on 2026-12-13 in an empty temporary
+root with a copy of the SDLC skill directory outside the checkout. The Jev send
+was replaced by a canned answer; no real task state, credential or network call
+was involved. Both PDF pages were rendered and visually checked for clipping,
+readable text and pagination. Rebuild with the screenshot-manual scripts above
+and `retry-check.json`; recapture when the helper's or router's output changes.

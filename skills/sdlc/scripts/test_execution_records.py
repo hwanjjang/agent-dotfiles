@@ -127,6 +127,36 @@ class RecordTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call(manifest, stage=(*binding[:3], 0))
 
+    def test_iterations_up_to_ten_stay_valid_after_the_new_task_limit(self):
+        # Issue 138, T3: records made under the earlier limit of 10 keep validating.
+        stage = dict(version=1, kind='stage', id=uid(), task=uid(), stage='build', origin='synthetic',
+                     at='2026-12-13T01:23:00Z', decision='BLOCKED')
+        for kind, row in (('stage', stage), ('execution', self.row)):
+            for iteration in (1, 5, 6, 8, 10):
+                with self.subTest(kind=kind, iteration=iteration):
+                    records.validate(dict(row, iteration=iteration))
+            for iteration in (0, 11, 10.0, True):
+                with self.subTest(kind=kind, iteration=iteration), self.assertRaises(ValueError):
+                    records.validate(dict(row, iteration=iteration))
+
+    def test_stage_row_of_a_legacy_task_above_five(self):
+        # Issue 138, T3: a task that records limit 10 still yields rows for attempts 6 to 10.
+        root = self.store / 'checkout'
+        root.mkdir()
+        state.initialize(root, 'legacy', 'implementation', 'behavior', 'local', ['A'])
+        saved = state.load(root, 'legacy')
+        for record in saved['stages'].values():
+            record['iteration_limit'] = 10
+        state.atomic_json(state.state_path(root, 'legacy'), saved)
+        for i in range(1, 9):
+            state.begin(root, 'legacy', 'triage', 'Synthetic attempt')
+            state.finish(root, 'legacy', 'triage', dict(iteration=i, decision='BLOCKED',
+                reason='Synthetic', authority_source='fixture', candidate='c', next_action='Retry'))
+        manifest = dict(task=self.row['task'], version=1, origin='synthetic')
+        row = records.stage_row(manifest, root, 'legacy', 'triage', 8)
+        self.assertEqual((row['iteration'], row['decision']), (8, 'BLOCKED'))
+        records.validate(row)
+
     def test_lost_local_ack_and_cli_recovery(self):
         import sqlite3
         self.call(self.row)

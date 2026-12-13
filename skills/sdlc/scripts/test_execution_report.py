@@ -587,6 +587,17 @@ class MetricTests(SnapshotCase):
         self.assertEqual(report['records'], dict(evaluations=1, executions=1, stages=1))
         self.assertEqual(report['origins']['synthetic']['summary']['attempts'], 1)
 
+    def test_stage_records_above_the_new_task_limit_still_report(self):
+        # Issue 138, T3 and scenario S5: snapshots made under the earlier limit of 10.
+        self.stage(iteration=8, decision='BLOCKED')
+        self.stage(iteration=10)
+        done = self.cli(self.snapshot)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout)['records'], dict(evaluations=0, executions=0, stages=2))
+        self.empty()
+        self.stage(iteration=11)
+        self.refuse('record')
+
     def test_report_names_no_record_and_digests_every_record_file(self):
         first = self.execution()
         self.evaluation(self.retry(first))
