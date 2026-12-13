@@ -291,7 +291,8 @@ New `main`-endpoint PR implementation tasks (`mode: implementation`, `endpoint: 
 
 New PR implementation tasks (`mode: implementation`, `endpoint != local`) record
 `role_contract: "2026-12-13"` at `init`; it requires the paired PR review route.
-`load` rejects any other value. `upgrade-review-workflow` does not add it. The
+`load` rejects any other non-null value; an explicit null reads as absent, as
+for the other markers. `upgrade-review-workflow` does not add it. The
 [role contract](subagents.md) defines the coordinator and stage roles; this
 section defines the record.
 

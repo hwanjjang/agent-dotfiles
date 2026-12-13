@@ -600,12 +600,14 @@ def verify_build_roles(root, state, build):
         pair = route_assignment.replay(record)
         task = record['task']
         kind, revision = task['kind'], task['revision']
-    except (KeyError, TypeError, ValueError, OverflowError, RecursionError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError, RuntimeError) as exc:
+        # RuntimeError covers RecursionError and the symlink loop Path.resolve raises on Python 3.11.
         raise GateError('Invalid build route evidence') from exc
     require(kind == 'build', 'Build route evidence is not a build assignment')
     require(revision == completed_plan_revision(state),
             'Build route names another task or plan iteration')
-    require(isinstance(pair, dict) and pair.get('model') == author.get('model')
+    require(isinstance(pair, dict), 'Build route has no recommendation')
+    require(pair.get('model') == author.get('model')
             and pair.get('effort') == author.get('effort'), 'Build route recommends another model or effort')
 
 

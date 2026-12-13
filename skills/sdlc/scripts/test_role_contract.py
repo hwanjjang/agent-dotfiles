@@ -149,11 +149,13 @@ class RoleContractTests(unittest.TestCase):
     def finish_build(self, receipt, task='task'):
         return s.finish(self.root, task, 'build', receipt)
 
-    def rejects(self, receipt, pattern=None, task='task'):
+    def rejects(self, receipt, pattern=None, task='task', cause=None):
         with self.assertRaises(s.GateError) as caught:
             self.finish_build(receipt, task)
         if pattern:
             self.assertRegex(str(caught.exception), pattern)
+        if cause:
+            self.assertRegex(f'{type(caught.exception.__cause__).__name__}: {caught.exception.__cause__}', cause)
         self.assertEqual(s.load(self.root, task)['stages']['build']['status'], 'running')
         return str(caught.exception)
 
@@ -284,6 +286,13 @@ class RoleContractTests(unittest.TestCase):
                              contributing_providers=['openai', 'openai'])
         self.rejects(self.build(author=author), 'coordinator')
 
+    def test_padded_contributor_equals_coordinator_rejected(self):
+        self.started()
+        route = build_route(self.root, 'task', 1)
+        author = self.author(route, contributing_contexts=['helper-context', f' {COORDINATOR}\n'],
+                             contributing_providers=['openai', 'openai'])
+        self.rejects(self.build(author=author), '^The coordinator context cannot author or contribute to the build$')
+
     def test_missing_coordinator_context_rejected(self):
         self.started()
         route = build_route(self.root, 'task', 1)
@@ -316,20 +325,55 @@ class RoleContractTests(unittest.TestCase):
                            checks=['Review the change'], scope='task', author='openai', provider='anthropic',
                            candidates=[dict(model='claude/claude-sonnet-5-5', effort='medium',
                                             capabilities='Can review the diff')])
+        missing, invalid = '^Missing build route evidence$', '^Invalid build route evidence$'
         cases = {
-            'missing': None,
-            'wrong-kind': dict(good, kind='route'),
-            'outside-root': dict(good, path='../route.json'),
-            'missing-file': dict(good, path='absent-route.json'),
-            'digest-mismatch': dict(good, sha256='0' * 64),
-            'stale-record': variant('stale-route.json', edited),
-            'changed-decision': variant('changed-route.json', changed),
-            'unparsable': variant('broken-route.json', b'{"version": 1'),
-            'review-route': write_route(self.root, review_task),
+            'missing': (None, missing, None),
+            'wrong-kind': (dict(good, kind='route'), missing, None),
+            'outside-root': (dict(good, path='../route.json'), invalid, 'Path escapes repository'),
+            'missing-file': (dict(good, path='absent-route.json'), invalid, 'Missing/empty artifact'),
+            'digest-mismatch': (dict(good, sha256='0' * 64), invalid, 'Stale artifact'),
+            'stale-record': (variant('stale-route.json', edited), invalid, 'Stale route'),
+            'changed-decision': (variant('changed-route.json', changed), invalid, 'Changed decision'),
+            'unparsable': (variant('broken-route.json', b'{"version": 1'), invalid, 'JSONDecodeError'),
+            'review-route': (write_route(self.root, review_task), '^Build route evidence is not a build assignment$', None),
         }
-        for label, ref in cases.items():
+        for label, (ref, pattern, cause) in cases.items():
             with self.subTest(case=label):
-                self.rejects(self.build(author=self.author(ref)), 'route|artifact|Path|Stale')
+                self.rejects(self.build(author=self.author(ref)), pattern, cause=cause)
+
+    def test_review_route_recommending_the_builder_pair_rejected(self):
+        # Matches revision, model and effort, so only the build-kind check rejects it.
+        self.started()
+        review_task = dict(kind='review', task_id='candidate', revision='task@plan-1', summary=SUMMARY,
+                           checks=['Review the change'], scope='task', author='anthropic', provider='openai',
+                           candidates=[dict(model=MODEL, effort='medium', capabilities='Can review the diff')])
+        route = write_route(self.root, review_task)
+        self.assertEqual(json.loads((self.root / route['path']).read_text())['recommendation'],
+                         dict(model=MODEL, effort='medium'))
+        self.rejects(self.build(author=self.author(route)), '^Build route evidence is not a build assignment$')
+
+    def test_valid_route_outside_the_root_rejected(self):
+        # A correctly hashed, otherwise valid build route in a sibling directory: only containment rejects it.
+        self.started()
+        sibling = tempfile.TemporaryDirectory(dir=self.root.parent)
+        self.addCleanup(sibling.cleanup)
+        outside = build_route(sibling.name, 'task', 1)
+        route = dict(outside, path=f'../{Path(sibling.name).name}/{outside["path"]}')
+        self.rejects(self.build(author=self.author(route)), '^Invalid build route evidence$',
+                     cause='^GateError: Path escapes repository$')
+
+    def test_looping_route_path_rejected(self):
+        self.started()
+        (self.root / 'loop-route.json').symlink_to('loop-route.json')
+        route = dict(kind='jev-route', path='loop-route.json', sha256='0' * 64)
+        receipt = self.build(author=self.author(route))
+        self.rejects(copy.deepcopy(receipt), '^Invalid build route evidence$', cause='^RuntimeError: ')
+        result = self.cli_finish_build(receipt)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+        self.assertEqual(json.loads(result.stderr), {'event': 'finish', 'error': 'Invalid build route evidence'})
+        self.assertNotIn(str(self.root.resolve()), result.stderr)
+        self.assertEqual(s.load(self.root, 'task')['stages']['build']['status'], 'running')
 
     def test_route_for_other_task_rejected(self):
         self.started()
@@ -379,7 +423,17 @@ class RoleContractTests(unittest.TestCase):
         route = build_route(self.root, 'task', 1, confidence=.1)
         record = json.loads((self.root / route['path']).read_text())
         self.assertIsNone(record['recommendation'])
-        self.rejects(self.build(author=self.author(route)), 'route')
+        self.rejects(self.build(author=self.author(route)), '^Build route has no recommendation$')
+
+    def test_abstaining_route_reports_its_own_failure_through_cli(self):
+        self.started()
+        route = build_route(self.root, 'task', 1, confidence=.1)
+        result = self.cli_finish_build(self.build(author=self.author(route)))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        error = json.loads(result.stderr)['error']
+        self.assertEqual(error, 'Build route has no recommendation')
+        self.assertNotIn('model or effort', error)
+        self.assertEqual(s.load(self.root, 'task')['stages']['build']['status'], 'running')
 
     def test_failure_messages_do_not_print_route_contents(self):
         import route_assignment as router
