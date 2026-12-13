@@ -204,29 +204,39 @@ and 7 apply here too. With n options, the confidence rule means a top probabilit
    vendor's agent skill page.
 2. Replace the whole `skills/typesafe-ai` directory with `SKILL.md` and `LICENSE` from the
    new revision. Copy no other upstream file.
-3. Move every record of the pin together:
-   - `provenance.json`: revision, tree, digests, and the short pins in selection and
-     validation;
+3. Move every declaration of the pin together:
+   - `provenance.json`: `revision`, `tree` and the file digests;
    - the three constants `UPSTREAM_REVISION`, `UPSTREAM_TREE` and `UPSTREAM_BLOBS` in
      [tests/test_typesafe_ai_vendored.py](../../tests/test_typesafe_ai_vendored.py);
    - `docs/map/skill-explanations.json`: `adopted_revision` and `local_skill_sha256`;
-   - `docs/map/catalog.json`: the upstream link, its "pinned to" label and the short pin in
-     the adaptation notes;
+   - `docs/map/catalog.json`: the upstream `SKILL.md` link of the `typesafe-ai` entry;
    - this note's "Selected typesafe-ai/skills revision" line;
-   - the import entry in [the upstream records](../upstream/README.md).
-4. Regenerate both viewers with `python3 scripts/build_map.py` and
+   - the first ten characters of the revision in the import entry of
+     [the upstream records](../upstream/README.md).
+4. Review the prose that names the release in words (tag and date in the provenance
+   selection, the catalog adaptation note and this note). The test does not check it.
+5. Regenerate both viewers with `python3 scripts/build_map.py` and
    `python3 scripts/build_workflow.py` ([map guide](../map/README.md)).
-5. Run `python3 -m unittest tests.test_typesafe_ai_vendored`,
+6. Run `python3 -m unittest tests.test_typesafe_ai_vendored`,
    `python3 scripts/build_map.py --check` and `python3 scripts/build_workflow.py --check`.
 
 ## Verification and limits
 
-[tests/test_typesafe_ai_vendored.py](../../tests/test_typesafe_ai_vendored.py) compares the
-vendored bytes with the upstream git blob IDs recorded in the test. It also checks:
+[tests/test_typesafe_ai_vendored.py](../../tests/test_typesafe_ai_vendored.py) first checks,
+without following links, that `skills/typesafe-ai` is a directory holding exactly
+`SKILL.md`, `LICENSE` and `provenance.json` as regular files. It reads them only after that
+check. It then checks:
 
-- that every package entry is a regular file, not a link;
-- the provenance digests, the file set and the MIT declaration;
-- the revision each record declares, and the short pins the records display.
+- the vendored bytes against the upstream git blob IDs recorded in the test, and the
+  provenance digests;
+- the MIT declaration;
+- the one declaration of the pin in each of five records: the provenance revision, tree and
+  digests; the explanation entry; the catalog entry's upstream link; this note's revision
+  line; the upstream import entry.
+
+Two limits are accepted. A revision, tag or date written into free prose is not checked, so
+prose needs review when the pin moves. The guard assumes a stable checkout: it does not
+detect an entry replaced after the inspection.
 
 On 2026-12-13, Claude Code ran headless with the skill in a scratch project, no
 `TYPESAFE_API_KEY` set, and no shell or web tools. It invoked the skill for a brief to

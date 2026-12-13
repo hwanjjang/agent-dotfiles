@@ -1343,14 +1343,14 @@
           ]
         ],
         "adaptation_notes": [
-          "Vendored unchanged from typesafe-ai/skills 302eea6 (v0.6.2, 2026-10-23); the live TypeSafe documentation stays the source of truth for request syntax.",
+          "Vendored unchanged from typesafe-ai/skills release v0.6.2 (2026-10-23); the live TypeSafe documentation stays the source of truth for request syntax.",
           "Selection is provisional with respect to community validation; the one reported failure is a stale copy that makes an agent invent request fields.",
           "Install one copy only, not together with the vendor's Claude Code plugin or the npx skills copy. The example is illustrative."
         ],
         "calls": [],
         "sources": [
           {
-            "label": "Adopted upstream method (pinned to 302eea6)",
+            "label": "Adopted upstream method",
             "url": "https://github.com/typesafe-ai/skills/blob/302eea662c54bca6730873fe245bec1d69ebc23d/skills/typesafe-ai/SKILL.md"
           },
           {
