@@ -1,11 +1,18 @@
 """Report execution outcomes per model and effort from a local record snapshot."""
+import sys
+
+if __name__ == '__main__':
+    # The command writes no file, so the interpreter must not cache what it imports
+    # (a file size limit would cut the cache short). A program that imports this module
+    # keeps its own setting.
+    sys.dont_write_bytecode = True
+
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import re
-import sys
 
 if __package__:
     from . import execution_records as records

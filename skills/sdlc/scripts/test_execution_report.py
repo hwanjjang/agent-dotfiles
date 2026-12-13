@@ -780,6 +780,49 @@ class ExampleTests(SnapshotCase):
                     done = self.cli(*args, env=env)
                     self.assertEqual((done.returncode, done.stdout, done.stderr), expected)
 
+    def test_run_writes_no_bytecode_cache_even_under_a_file_size_limit(self):
+        report = (EXAMPLE / 'report.json').read_bytes()
+        scripts = ('execution_report.py', 'execution_records.py', 'sdlc_state.py')
+        env = {name: value for name, value in os.environ.items()
+               if name not in ('PYTHONDONTWRITEBYTECODE', 'PYTHONPYCACHEPREFIX')}
+        for flags in ([], ['-u'], ['-OO']):
+            copy = self.root / ('copy' + ''.join(flags))
+            copy.mkdir()
+            for name in scripts:
+                shutil.copy(SCRIPT.with_name(name), copy / name)
+            # The 5326 bytes of the report also cut a cache file short, as an
+            # interpreter would write one for an imported module.
+            for limit in (5326, None):
+                with self.subTest(flags=flags, limit=limit):
+                    done = subprocess.run(
+                        [sys.executable, *flags, str(copy / 'execution_report.py'),
+                         str(EXAMPLE / 'snapshot')],
+                        capture_output=True, timeout=60, cwd=self.root, env=env,
+                        preexec_fn=(lambda: resource.setrlimit(
+                            resource.RLIMIT_FSIZE, (limit, limit))) if limit else None)
+                    self.assertEqual((done.returncode, done.stdout, done.stderr),
+                                     (0, report, b''))
+                    self.assertEqual(sorted(path.name for path in copy.iterdir()),
+                                     sorted(scripts))
+
+    def test_importing_the_module_keeps_the_bytecode_setting_of_the_program(self):
+        copy = self.root / 'copy'
+        copy.mkdir()
+        for name in ('execution_report.py', 'execution_records.py', 'sdlc_state.py'):
+            shutil.copy(SCRIPT.with_name(name), copy / name)
+        env = {name: value for name, value in os.environ.items()
+               if name not in ('PYTHONDONTWRITEBYTECODE', 'PYTHONPYCACHEPREFIX')}
+        for setting in (False, True):
+            with self.subTest(setting=setting):
+                done = subprocess.run(
+                    [sys.executable, '-c',
+                     'import sys; sys.dont_write_bytecode = %r; sys.path.insert(0, %r); '
+                     'import execution_report; print(sys.dont_write_bytecode)'
+                     % (setting, str(copy))],
+                    capture_output=True, timeout=60, cwd=self.root, env=env)
+                self.assertEqual((done.returncode, done.stdout, done.stderr),
+                                 (0, b'%s\n' % str(setting).encode(), b''))
+
     def test_documented_example_gives_the_documented_report_on_every_run(self):
         runs = [self.cli(EXAMPLE / 'snapshot') for _ in range(2)]
         for done in runs:
