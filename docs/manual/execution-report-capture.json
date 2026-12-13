@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "capture_kind": "browser-rendered actual CLI transcripts",
+  "captured_at": "2026-12-13",
+  "not_terminal_capture": true,
+  "base_revision": "b968f1745e310fd5b3f835d861a15f838abab689",
+  "runtime_sha256": {
+    "skills/sdlc/scripts/execution_report.py": "e96e3340041517919d86082e4dd0c8dda2c7d8fdcf3ef638bb7af3e4e59e6cc1",
+    "skills/sdlc/scripts/execution_records.py": "db1535399f283521886363e13f6ffa6c04e6790fe18a496ec10da10f4e9fc7d0",
+    "skills/sdlc/scripts/sdlc_state.py": "39bd10ee499da0f21f1811b965f018b279f5a2f51f6210ab8bbcc91df98bc7cb"
+  },
+  "example": {
+    "snapshot_input_sha256": "61c5ec4aa67b5eaa440b77704909f7a38140e08dc544d2da4759705cc3483b45",
+    "skills/sdlc/references/execution-report-example/report.json": "acd9b50cda46679fedcd54ea8284b251c3f0bc4e30efeb1aa270b11bfb6803e5"
+  },
+  "actual_journey": {
+    "layout": "copy of the SDLC skill directory outside the checkout, removed afterwards",
+    "commands": 12,
+    "report_runs": {
+      "exit_0_matching_documented_report": 1,
+      "exit_2_refusals": 2
+    },
+    "refusal_reasons": [
+      "orphan-evaluation",
+      "usage"
+    ],
+    "refused_standard_output_bytes": 0,
+    "network_or_credentials_used": false,
+    "real_records_used": false
+  },
+  "captures": [
+    {
+      "scenario": "S1 report a snapshot",
+      "html": "execution-report-run.html",
+      "screenshot": "execution-report-run.png"
+    },
+    {
+      "scenario": "S2 cost coverage",
+      "html": "execution-report-cost.html",
+      "screenshot": "execution-report-cost.png"
+    },
+    {
+      "scenario": "S3 inconsistent snapshot",
+      "html": "execution-report-refusal.html",
+      "screenshot": "execution-report-refusal.png"
+    }
+  ],
+  "verification": {
+    "browser": "headless Chromium 153 from an existing Playwright cache",
+    "transcripts_checked_for_local_paths": true,
+    "PDF_pages": 3,
+    "PDF_text_checked": true,
+    "every_page_rendered_and_visually_reviewed": true,
+    "visual_result": "All three pages legible; no crop, overlap or missing glyphs; captions and expected results agree with the transcripts."
+  },
+  "guide": "../../skills/sdlc/references/execution-records.md#report-a-snapshot",
+  "artifacts_sha256": {
+    "execution-report-cost.html": "c3d75e3088b6cf04ea7f0cf7db46b292a6adb440f677576e610bf3b21b1e8f17",
+    "execution-report-cost.png": "658faa5d56af26bdf2d469a22324d21652d6f1bf773daea46f87aebe54ba62e0",
+    "execution-report-refusal.html": "bb1b75a197e7c032145155c67c310b2dd2e4c0d070bb31fc8e09ed48734a25fc",
+    "execution-report-refusal.png": "d9b98e476699fc94cb5210c0e4547425baf3845021cbabf44f90abb5233c2d4c",
+    "execution-report-run.html": "44d3f7a1d5e7c89b51af46cbad27a0165d2400f64f8e26f1de7c0b9a77f8e274",
+    "execution-report-run.png": "4152e8a8204e37714810a75aaf35409e4a776b1074a188d7d742d9de99bc011a",
+    "execution-report.json": "a1e71fe4a7695348c7fa925743af93335525556fd1c0e5aca1fcd24c63894e2c",
+    "execution-report.pdf": "581047f7351eb80851c2751a44fd67167e5ec7c8e699b8a3fd5c437c1f21f19e"
+  },
+  "limits": [
+    "Synthetic example only; no statement about real record populations.",
+    "jq appears only to show parts of the report and is not required by the command.",
+    "Images render the transcript text in a browser; they are not terminal screenshots."
+  ]
+}

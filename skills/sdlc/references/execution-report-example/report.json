@@ -1,0 +1,241 @@
+{
+  "format": 1,
+  "input_sha256": "61c5ec4aa67b5eaa440b77704909f7a38140e08dc544d2da4759705cc3483b45",
+  "origins": {
+    "live": {
+      "groups": [],
+      "summary": {
+        "attempts": 0,
+        "comparisons": 0,
+        "cost": {
+          "basis": {
+            "billed": 0,
+            "estimate": 0,
+            "unknown": 0
+          },
+          "missing": 0,
+          "per_accepted_usd": null,
+          "total_usd": null,
+          "usage": {
+            "attempt": 0,
+            "snapshot": 0,
+            "unknown": 0
+          }
+        },
+        "duration_ms": {
+          "known": 0,
+          "missing": 0,
+          "total": 0
+        },
+        "final": {
+          "accepted": 0,
+          "rejected": 0,
+          "unverified": 0
+        },
+        "first": {
+          "accepted": 0,
+          "rejected": 0,
+          "unverified": 0
+        },
+        "retries": 0,
+        "status": {
+          "blocked": 0,
+          "cancelled": 0,
+          "completed": 0,
+          "failed": 0
+        },
+        "tasks": 0
+      }
+    },
+    "pilot": {
+      "groups": [],
+      "summary": {
+        "attempts": 0,
+        "comparisons": 0,
+        "cost": {
+          "basis": {
+            "billed": 0,
+            "estimate": 0,
+            "unknown": 0
+          },
+          "missing": 0,
+          "per_accepted_usd": null,
+          "total_usd": null,
+          "usage": {
+            "attempt": 0,
+            "snapshot": 0,
+            "unknown": 0
+          }
+        },
+        "duration_ms": {
+          "known": 0,
+          "missing": 0,
+          "total": 0
+        },
+        "final": {
+          "accepted": 0,
+          "rejected": 0,
+          "unverified": 0
+        },
+        "first": {
+          "accepted": 0,
+          "rejected": 0,
+          "unverified": 0
+        },
+        "retries": 0,
+        "status": {
+          "blocked": 0,
+          "cancelled": 0,
+          "completed": 0,
+          "failed": 0
+        },
+        "tasks": 0
+      }
+    },
+    "synthetic": {
+      "groups": [
+        {
+          "attempts": 2,
+          "category": "review",
+          "comparisons": 2,
+          "cost": {
+            "basis": {
+              "billed": 0,
+              "estimate": 0,
+              "unknown": 2
+            },
+            "missing": 2,
+            "per_accepted_usd": null,
+            "total_usd": null,
+            "usage": {
+              "attempt": 0,
+              "snapshot": 0,
+              "unknown": 2
+            }
+          },
+          "duration_ms": {
+            "known": 0,
+            "missing": 2,
+            "total": 0
+          },
+          "effort": "high",
+          "final": {
+            "accepted": 0,
+            "rejected": 1,
+            "unverified": 1
+          },
+          "first": {
+            "accepted": 0,
+            "rejected": 1,
+            "unverified": 1
+          },
+          "mode": "auto",
+          "model": "antigravity/gemini-4-neon",
+          "retries": 0,
+          "stage": "pr-review",
+          "status": {
+            "blocked": 0,
+            "cancelled": 0,
+            "completed": 2,
+            "failed": 0
+          },
+          "tasks": 1
+        },
+        {
+          "attempts": 3,
+          "category": "feature",
+          "comparisons": 2,
+          "cost": {
+            "basis": {
+              "billed": 0,
+              "estimate": 3,
+              "unknown": 0
+            },
+            "missing": 0,
+            "per_accepted_usd": 0.3,
+            "total_usd": 0.6,
+            "usage": {
+              "attempt": 3,
+              "snapshot": 0,
+              "unknown": 0
+            }
+          },
+          "duration_ms": {
+            "known": 3,
+            "missing": 0,
+            "total": 120000
+          },
+          "effort": "high",
+          "final": {
+            "accepted": 2,
+            "rejected": 0,
+            "unverified": 0
+          },
+          "first": {
+            "accepted": 1,
+            "rejected": 1,
+            "unverified": 0
+          },
+          "mode": "full-access",
+          "model": "codex/gpt-6.2-sol",
+          "retries": 1,
+          "stage": "build",
+          "status": {
+            "blocked": 0,
+            "cancelled": 0,
+            "completed": 2,
+            "failed": 1
+          },
+          "tasks": 2
+        }
+      ],
+      "summary": {
+        "attempts": 5,
+        "comparisons": 4,
+        "cost": {
+          "basis": {
+            "billed": 0,
+            "estimate": 3,
+            "unknown": 2
+          },
+          "missing": 2,
+          "per_accepted_usd": null,
+          "total_usd": null,
+          "usage": {
+            "attempt": 3,
+            "snapshot": 0,
+            "unknown": 2
+          }
+        },
+        "duration_ms": {
+          "known": 3,
+          "missing": 2,
+          "total": 120000
+        },
+        "final": {
+          "accepted": 2,
+          "rejected": 1,
+          "unverified": 1
+        },
+        "first": {
+          "accepted": 1,
+          "rejected": 2,
+          "unverified": 1
+        },
+        "retries": 1,
+        "status": {
+          "blocked": 0,
+          "cancelled": 0,
+          "completed": 4,
+          "failed": 1
+        },
+        "tasks": 2
+      }
+    }
+  },
+  "records": {
+    "evaluations": 5,
+    "executions": 5,
+    "stages": 1
+  }
+}

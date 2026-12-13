@@ -64,6 +64,8 @@ resolves each approved family to its latest release and supported efforts.
 On enabled hosts, [private SDLC records](skills/sdlc/references/execution-records.md)
 link individual attempts and evaluations to committed stage history. Delivery
 uses an explicit local outbox and conditional S3 writes.
+An offline [report](skills/sdlc/references/execution-records.md#report-a-snapshot)
+summarizes a local snapshot of them per model and effort.
 
 The shared [logging policy](policies/logging.md) combines Addy Osmani's severity
 and structured-event rules with Matt Pocock's temporary debug-log cleanup rules.
