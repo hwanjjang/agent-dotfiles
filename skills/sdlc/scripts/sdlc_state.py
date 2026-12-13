@@ -28,6 +28,7 @@ PAIRED_POLICY = 'paired-v2'
 REVIEW_WORKFLOW = '2026-10-01'
 DESIGN_REVIEW_GATE = '2026-12-09'
 MERGE_STOP_GATE = '2026-12-12'
+ROLE_CONTRACT = '2026-12-13'
 RESIDUAL_RISK_STATUSES = ('clear', 'needs-human', 'unknown')
 # New tasks record this; tasks initialized before 2026-10-30 have no field and keep medium.
 REVIEWER_EFFORT_DEFAULT = 'high'
@@ -67,6 +68,10 @@ def has_design_review_gate(state):
 
 def has_merge_stop_gate(state):
     return state.get('merge_stop_gate') == MERGE_STOP_GATE
+
+
+def has_role_contract(state):
+    return state.get('role_contract') == ROLE_CONTRACT
 
 
 def is_commit_sha(value):
@@ -155,11 +160,15 @@ def load(root, task):
                 and state.get('reviewer_policy') in (LEGACY_PAIR, PAIRED_POLICY), 'Missing or changed paired reviewer policy')
     require(state.get('design_review_gate') in (None, DESIGN_REVIEW_GATE), 'Unknown design review gate revision')
     require(state.get('merge_stop_gate') in (None, MERGE_STOP_GATE), 'Unknown merge stop gate revision')
+    require(state.get('role_contract') in (None, ROLE_CONTRACT), 'Unknown role contract revision')
     if has_design_review_gate(state):
         require(revised_review(state), 'Design review gate requires the revised PR workflow')
     if has_merge_stop_gate(state):
         require(state['mode'] == 'implementation' and state['endpoint'] == 'main' and revised_review(state),
                 'Merge stop gate requires a main-endpoint PR implementation route')
+    if has_role_contract(state):
+        require(revised_review(state) and state.get('reviewer_policy') == PAIRED_POLICY,
+                'The role contract requires the paired PR review route')
     if revised_review(state):
         require(state['mode'] == 'implementation' and state['endpoint'] != 'local',
                 'PR review workflow requires a PR implementation route')
@@ -233,6 +242,7 @@ def initialize(root, task, mode, change_kind, endpoint, criteria):
             state['design_review_gate'] = DESIGN_REVIEW_GATE
             if endpoint == 'main':
                 state['merge_stop_gate'] = MERGE_STOP_GATE
+            state['role_contract'] = ROLE_CONTRACT
         event(state, 'initialized', reviewer_policy=state.get('reviewer_policy'))
         atomic_json(path, state)
     return state
@@ -397,7 +407,7 @@ def reviewer_effort_default(state):
 def reviewer_effort_authority(root, state, intent_receipt=None):
     """Derive effort only from assessed intent outputs, never reviewer assertions.
 
-    This checks structure and freshness. The main/adapter must authenticate and
+    This checks structure and freshness. The coordinator/adapter must authenticate and
     interpret the user instruction before recording an intent authority output.
     """
     default = reviewer_effort_default(state)  # checked even when an authority applies
@@ -560,6 +570,45 @@ def verify_route(root, run, kind, author, candidate, revision, effort=None):
     require(pair['model'] == run.get('model') and pair['effort'] == run.get('requested_effort')
             and (effort is None or pair['effort'] == effort), 'Wrong reviewer model or effort')
     return pair['effort']
+
+
+def completed_plan_revision(state):
+    """Build routes name the task and its latest completed plan iteration."""
+    plan = state['stages']['plan']
+    require(plan['status'] == 'complete' and plan['history'], 'Build route needs a completed plan')
+    return f"{state['task_id']}@plan-{plan['history'][-1]['iteration']}"
+
+
+def verify_build_roles(root, state, build):
+    """Role contract: a routed builder distinct from the coordinator authored this build.
+
+    This checks the record only. It cannot show which session typed the change or
+    which model a host actually ran; the coordinator's observations remain the evidence.
+    """
+    coordinator = build.get('coordinator')
+    require(isinstance(coordinator, dict) and nonempty(coordinator.get('context_id')),
+            'Build receipt needs the coordinator context')
+    author = build['author']
+    contexts = [author['context_id'], *author.get('contributing_contexts', [])]
+    require(coordinator['context_id'].strip() not in {c.strip() for c in contexts},
+            'The coordinator context cannot author or contribute to the build')
+    ref = author.get('route')
+    require(isinstance(ref, dict) and ref.get('kind') == 'jev-route', 'Missing build route evidence')
+    try:
+        route_assignment = assignment_router()
+        record = route_assignment.router.read_json(check_ref(root, ref))
+        pair = route_assignment.replay(record)
+        task = record['task']
+        kind, revision = task['kind'], task['revision']
+    except (KeyError, TypeError, ValueError, OverflowError, RuntimeError) as exc:
+        # RuntimeError covers RecursionError and the symlink loop Path.resolve raises on Python 3.11.
+        raise GateError('Invalid build route evidence') from exc
+    require(kind == 'build', 'Build route evidence is not a build assignment')
+    require(revision == completed_plan_revision(state),
+            'Build route names another task or plan iteration')
+    require(isinstance(pair, dict), 'Build route has no recommendation')
+    require(pair.get('model') == author.get('model')
+            and pair.get('effort') == author.get('effort'), 'Build route recommends another model or effort')
 
 
 def review_scope(root, build, version=PAIRED_POLICY):
@@ -1102,6 +1151,8 @@ def check_receipt(root, state, stage, receipt):
     for ref in inputs + refs: check_ref(root, ref)
     if stage == 'build' and 'reviewer_policy' in state:
         review_scope(root, receipt, state['reviewer_policy'])
+        if has_role_contract(state):
+            verify_build_roles(root, state, receipt)
     if revised_review(state) and stage in ('plan', 'self-verification'):
         kind = 'user-scenarios' if stage == 'plan' else 'documentation'
         matches = [ref for ref in refs if ref['kind'] == kind]

@@ -74,9 +74,9 @@ python3 <skill>/scripts/sdlc_state.py validate --root <repo> --task issue-123 --
 
 Replace angle-bracket paths; these examples are syntax, not commands to run literally. `init` rejects an existing task. Resume via `inspect`, not reinitialization. Choose mode `review-only`, `plan-only`, or `implementation`; non-implementation modes require local endpoint. Change kinds are `behavior`, `refactor`, `non-executable`, `configuration`. Endpoint is an intent constraint, not proof of authority.
 
-New PR implementation tasks use `review_workflow: "2026-10-01"`, `design_review_gate: "2026-12-09"`, and `reviewer_effort_default: "high"` (and `main`-endpoint PR implementation tasks also record `merge_stop_gate: "2026-12-12"`; see [design and plan review gate](#design-and-plan-review-gate-2026-12-09), [merge Go/No-Go stop rules](#merge-gono-go-stop-rules-2026-12-12), and [reviewer effort authority](#reviewer-effort-authority)); do not add or edit them by hand. The historical 14 stage IDs remain readable, but independent-verification is excluded in this route. Do not initialize or manage non-PR work unless AK asks.
+New PR implementation tasks use `review_workflow: "2026-10-01"`, `design_review_gate: "2026-12-09"`, and `reviewer_effort_default: "high"` (and `main`-endpoint PR implementation tasks also record `merge_stop_gate: "2026-12-12"`; new tasks from 2026-12-13 also record `role_contract: "2026-12-13"`; see [design and plan review gate](#design-and-plan-review-gate-2026-12-09), [merge Go/No-Go stop rules](#merge-gono-go-stop-rules-2026-12-12), [role contract](#role-contract-2026-12-13), and [reviewer effort authority](#reviewer-effort-authority)); do not add or edit them by hand. The historical 14 stage IDs remain readable, but independent-verification is excluded in this route. Do not initialize or manage non-PR work unless AK asks.
 
-State lives at `reports/sdlc/<task>/artifacts.json` in the ignored local reports tree; paths may not escape the target root. Follow [artifact retention](artifact-retention.md) to retain required evidence and transfer real files with matching digests to other contexts. Ignore status does not waive any file or gate check. This helper does not enforce Git content, outgoing commit history or CI retention; use the repository's separate read-only checker for those concerns. Task IDs use lowercase letters, digits, hyphens and underscores. Do not edit counters by hand. The main agent is the sole writer; flock and atomic replacement prevent concurrent helper writes from losing updates. Record actual assignment identities in the stage objective/receipts and [delegation records](../assets/delegation-receipt.json).
+State lives at `reports/sdlc/<task>/artifacts.json` in the ignored local reports tree; paths may not escape the target root. Follow [artifact retention](artifact-retention.md) to retain required evidence and transfer real files with matching digests to other contexts. Ignore status does not waive any file or gate check. This helper does not enforce Git content, outgoing commit history or CI retention; use the repository's separate read-only checker for those concerns. Task IDs use lowercase letters, digits, hyphens and underscores. Do not edit counters by hand. The coordinator is the sole writer; flock and atomic replacement prevent concurrent helper writes from losing updates. Record actual assignment identities in the stage objective/receipts and [delegation records](../assets/delegation-receipt.json).
 
 ## Iterations and route changes
 
@@ -104,7 +104,7 @@ Required output kinds by stage:
 | plan | plan; plus user-scenarios in revised PR routes, and for tasks with `design_review_gate: "2026-12-09"`, the `design_review` receipt and structured `design-review` JSON deliverable (omitted only for valid `skipped`) per the [design review gate contract](#design-and-plan-review-gate-2026-12-09) |
 | design | design-source, design-html, design-validation; plus optional `arena-judge` JSON deliverable when reusing an `arena` judge at `plan` |
 | test-design | test-plan |
-| build | build, change-record (actual diff/versioned change reference), candidate-source (actual source/test file snapshots) |
+| build | build, change-record (actual diff/versioned change reference), candidate-source (actual source/test file snapshots); under `role_contract: "2026-12-13"` the receipt also carries `coordinator` and `author.route` per the [role contract](#role-contract-2026-12-13) |
 | self-verification | self-verification, test-results, hashed execution-log references; plus documentation in the revised PR route |
 | independent-verification (legacy) | independent-verification; excluded in revised PR tasks |
 | pr-review | pr-review |
@@ -201,7 +201,7 @@ Mode discovery evidence must distinguishunknown metadata from verified execution
 
 ## Reviewer effort authority
 
-Without an override or a new shared-review selection, the task's recorded default applies: `init` records `reviewer_effort_default: "high"`, and a state without the field (created before 2026-10-30) keeps `medium`, so existing schema-1 histories remain valid under their recorded configuration. Any other recorded value rejects the gate. The main/host adapter first authenticates and interprets an explicit task-scoped AK user instruction. Only then may the latest successful, complete persisted intent receipt include one additional output of kind `reviewer-effort-authority`. No new CLI command, launch setting or permission grant is introduced. Structural checks do not authenticate a user: a JSON flag or source-kind label alone is not authorization.
+Without an override or a new shared-review selection, the task's recorded default applies: `init` records `reviewer_effort_default: "high"`, and a state without the field (created before 2026-10-30) keeps `medium`, so existing schema-1 histories remain valid under their recorded configuration. Any other recorded value rejects the gate. The coordinator/host adapter first authenticates and interprets an explicit task-scoped AK user instruction. Only then may the latest successful, complete persisted intent receipt include one additional output of kind `reviewer-effort-authority`. No new CLI command, launch setting or permission grant is introduced. Structural checks do not authenticate a user: a JSON flag or source-kind label alone is not authorization.
 
 That hashed, repository-relative JSON has this exact required structure (extra fields grant no authority):
 
@@ -286,3 +286,60 @@ New `main`-endpoint PR implementation tasks (`mode: implementation`, `endpoint: 
 
 - **`base_sha` commit pinning:** Commit SHAs must be exact 40-character lowercase hex strings (`re.fullmatch(r'[0-9a-f]{40}', value)`), rejecting branch names, uppercase hex, trailing newlines, and non-string values. Under `merge_stop_gate: "2026-12-12"`, `pr-review` (`review.base_sha`), `merge-gate.json` (`gate.base_sha`), and `merge` receipts (`merge.base_sha`) all require matching 40-hex commit SHAs; base drift fails the gate. Even without `merge_stop_gate` (legacy `main` tasks and `pre-merge` readiness), supplying a non-empty `base_sha` on either side enforces symmetric 40-hex matching.
 - **Residual / irreversible risk Go/No-Go (`residual_risk_status`):** Allowed values are `clear`, `needs-human`, and `unknown` (the template default). Under `merge_stop_gate: "2026-12-12"`, `validate_merge_gate` requires `residual_risk_status: "clear"` plus nonempty `residual_risk_summary`, and `merge` receipts require `merge.residual_risk_status: "clear"`. Unassessed (`unknown`) or escalated (`needs-human`) risk fails the gate so the coordinator stops with `NEEDS_HUMAN` instead of merging. Even without `merge_stop_gate`, explicitly recording `residual_risk_status` on `merge_gate`, `merge-ready`, or `merge` requires `clear` (and nonempty `residual_risk_summary` on gate/readiness).
+
+## Role contract (2026-12-13)
+
+New PR implementation tasks (`mode: implementation`, `endpoint != local`) record
+`role_contract: "2026-12-13"` at `init`; it requires the paired PR review route.
+`load` rejects any other non-null value; an explicit null reads as absent, as
+for the other markers. `upgrade-review-workflow` does not add it. The
+[role contract](subagents.md) defines the coordinator and stage roles; this
+section defines the record.
+
+On a task with the marker, a `PROCEED` receipt on `build` must also carry:
+
+- `coordinator.context_id`: the coordinator's context, a nonempty string.
+- `author.context_id` and every `author.contributing_contexts` entry different
+  from it after trimming whitespace.
+- `author.route`: a `jev-route` reference (`kind`, repository-relative `path`,
+  `sha256`) to a build route record that exists, matches its digest and replays
+  offline with `route_assignment.replay`.
+- In the replayed record, `task.kind: "build"` and `task.revision` equal to
+  `<SDLC task ID>@plan-<n>`, where `n` is the iteration number of the task's
+  latest completed `plan` attempt. The validator derives this value from task
+  state. The routed `task_id` is not compared, because it can be a tracker
+  reference such as a split child; the coordinator checks the tracker
+  relationship under [assignment routing](assignment-routing.md).
+- A replayed recommendation whose `model` and `effort` equal `author.model` and
+  `author.effort`. A record that replays to no recommendation fails.
+
+```json
+{
+  "coordinator": {"context_id": "COORDINATOR-CONTEXT"},
+  "author": {
+    "provider": "openai", "model": "codex/gpt-6.2-sol", "effort": "medium",
+    "account": "ACCOUNT", "context_id": "BUILDER-CONTEXT",
+    "route": {"kind": "jev-route", "path": "reports/sdlc/TASK/routes/build.json", "sha256": "SHA-256"}
+  }
+}
+```
+
+All existing build checks still apply. Failure messages name the missing or
+mismatched item without printing route contents. `BLOCKED` and `NEEDS_HUMAN`
+build receipts need no route. Each build receipt records one author and one
+candidate, so it represents one routed build unit. Because `pr-review` binds to
+the latest build receipt and `review.author` must equal the build author, every
+corrected candidate passes this gate again and carries the same route
+reference. A correction on an unchanged plan reuses the route record;
+re-entering `plan` gives a new iteration number, so the build needs a new route.
+A router abstention or outage leaves the build pending; there is no override.
+
+Task states without the marker validate exactly as before. After a revert of
+this rule the earlier validator ignores the marker: tasks that carry it stay
+readable but the gate is no longer enforced.
+
+Limits: the gate checks the record. It does not establish which session typed
+the change, cannot observe the model a host actually ran, and cannot tell a
+replacement builder with the same model and effort from the original, because
+the route carries no session identity. The coordinator's observation of actual
+settings and the execution record remain the evidence for those.

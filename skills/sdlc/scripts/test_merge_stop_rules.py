@@ -9,6 +9,7 @@ import unittest
 
 import sdlc_state as s
 from test_paired_review import legacy_state
+from test_role_contract import COORDINATOR, add_build_route
 from test_route_assignment import routed_fixture as pair_fixture
 
 SHA_A = 'a' * 40
@@ -147,7 +148,12 @@ class MergeStopRulesTests(unittest.TestCase):
                         new_feature=False, ux_ui_changed=False, updates=[], manual=None,
                     ), 'documentation'),
                 ])
-            finish(stage, receipt(stage, extra, **fields))
+            value = receipt(stage, extra, **fields)
+            if stage == 'build':
+                # New PR tasks bind the routed builder; reviews carry the same author record.
+                add_build_route(self.root, task, value)
+                pair['author'] = copy.deepcopy(build['author'])
+            finish(stage, value)
 
         self.cli('begin', '--stage', 'pr-review', '--objective', 'Review candidate', task=task)
         review = dict(
@@ -249,7 +255,7 @@ class MergeStopRulesTests(unittest.TestCase):
             if stage == 'build':
                 change = self.ref('fixed.diff', b'+fix', 'change-record')
                 value = receipt(stage, [change, self.ref('fixed.md', b'fixed', 'candidate-source')],
-                                author=original['author'])
+                                author=original['author'], coordinator=dict(context_id=COORDINATOR))
             elif stage == 'self-verification':
                 log = self.ref('new.log', b'checked again', 'execution-log')
                 results = dict(candidate='fixed', scenarios=[], not_applicable_reason='Fixture',
@@ -267,6 +273,7 @@ class MergeStopRulesTests(unittest.TestCase):
                 _, renewed = pair_fixture(self.root, failed=(0,), candidate='fixed', diff=change['sha256'])
                 for record in [renewed, *renewed['attempts']]:
                     record.update(candidate='fixed', head='8'*40, diff_sha256=change['sha256'])
+                renewed['author'] = copy.deepcopy(original['author'])
                 value = receipt(stage, review=renewed)
                 finish(stage, dict(value, candidate='fixed'), success=False)
                 renewed['findings'] = [finding('ANT-1')]

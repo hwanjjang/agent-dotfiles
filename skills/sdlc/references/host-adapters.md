@@ -10,7 +10,7 @@ For Codex, inspect the exposed delegation tools and their schema or installed CL
 
 If a native mechanism exposes only one provider, changing its role or model name does not produce another provider. An external provider may be used only through an available authenticated launcher whose supported configuration and actual provider can be verified, with available permission/isolation observations recorded. Do not install profiles, authenticate accounts or elevate permissions as an implicit fallback.
 
-If explicitly required file/tool boundaries cannot be represented, report the gap. Read-only isolation is otherwise optional: prefer supported restrictions and continue with recorded limitations when unavailable. Missing optional delegation permits main-agent fallback for non-independent duties; an unavailable PR reviewer triggers the next eligible reviewer; exhaustion leaves review incomplete.
+If explicitly required file/tool boundaries cannot be represented, report the gap. Read-only isolation is otherwise optional: prefer supported restrictions and continue with recorded limitations when unavailable. Without delegation the coordinator session may fill only the planner and researcher roles; a host that cannot dispatch a builder holds the build and reports the gap under the [role contract](subagents.md#who-fills-a-role). An unavailable PR reviewer triggers the next eligible reviewer; exhaustion leaves review incomplete.
 
 ## Required PR reviewer selection
 
@@ -39,7 +39,7 @@ escalate privileges to satisfy this preference.
 
 Give the reviewer a bounded review-only assignment: inspect and return findings;
 no source edits, commits/pushes, external messages/publication, production/provider
-mutations or further delegation. Main publishes findings within its authority.
+mutations or further delegation. The coordinator publishes findings within its authority.
 Prefer immutable scoped input and separate scratch for generated checks, retain
 actual tool/launcher observations, and compare source hashes after the return.
 Inspect available tool/action records alongside the findings; the reviewer's final

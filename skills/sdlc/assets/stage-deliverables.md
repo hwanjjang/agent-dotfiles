@@ -44,7 +44,7 @@ Every deliverable begins with:
 - In scope, out of scope and constraints.
 - Task mode and authorized actions/endpoint with source. For pre-merge: scoped implementation/test/smoke/commit/push/PR/CI and code/test/evidence transfer among specified configured accounts/agents; excluded secrets/new accounts/permission changes, merge/auto-merge/queue and production.
 - Assumptions, risks and open questions; resolution evidence.
-- Intent gate and consumers (spec, builder, reviewer).
+- Intent gate and consumers by [role](../references/subagents.md#stage-roles) (planner, researcher, builder, design reviewer, code reviewer).
 - Dated amendment history: source, reason, changed scope/ACs, superseded revision and downstream impact.
 
 ## Investigation: reports/sdlc/TASK/investigation.md
@@ -101,6 +101,7 @@ Required as structured JSON (`kind: "design-review"`) in `plan` outputs when `de
 
 `ID | Required/Recommended | Severity | Category | Location | Finding | Evidence | Impact | Reproduction/Verification | Related requirement/policy | Confidence | Author response/selection | Reviewer resolution`
 
+- The `Author response/selection` column mirrors receipt keys: record the planner's technical response and the coordinator's disposition; the planner revises the spec or plan and only the reviewer resolves a Required finding ([role contract](../references/subagents.md#findings)).
 - Verdict (`PASS`, `CHANGES_REQUIRED`, or `NEEDS_HUMAN`) and confirmation that `author_changes_remaining` is empty; escalate unresolved findings to `NEEDS_HUMAN` after the initial review plus two corrective rounds (three total review passes).
 
 ## Test design: reports/sdlc/TASK/test-plan.md
@@ -117,7 +118,7 @@ Required as structured JSON (`kind: "design-review"`) in `plan` outputs when `de
 ## Build: reports/sdlc/TASK/build.md
 
 - Plan-step-to-diff mapping and changed files with purpose.
-- Candidate identity and author/provider/context.
+- Candidate identity and author/provider/context; the coordinator context, the dispatched builder context (different from the coordinator) and the build route reference for PR implementation tasks ([role contract](../references/state-contract.md#role-contract-2026-12-13)).
 - Deviations, reasons and upstream amendments.
 - Actual execution IDs/results/evidence under the selected tdd or alternative verification mode; applicable post-change checks and refactor/non-executable rationale.
 - Documentation/observability updates; applicable user manual source, screenshots and rendered PDF; remaining risks.
@@ -157,15 +158,16 @@ The independent-verification stage is historical only in the revised PR route; n
 
 `ID | Required/Recommended | Severity | Category | Location | Finding | Evidence | Impact | Reproduction/Verification | Related requirement/policy | Confidence | Author response/selection | Reviewer resolution`
 
+- The `Author response/selection` column mirrors receipt keys: record the builder's technical response and the coordinator's disposition ([role contract](../references/subagents.md#findings)).
 - PASS, CHANGES_REQUIRED or NEEDS_HUMAN with evidence; actual repository approval status separately.
 - Concise Required/Recommended PR comments plus blockers/final readiness; full evidence/configuration in this report.
 - Unselected recommendations end here; no follow-up issue, owner, reminder or separate tracking.
-- PASS plus no remaining author-selected changes before completion.
+- PASS plus no remaining selected changes before completion.
 
 ## Correction and re-review: revisioned review record
 
-- Finding ID, author acceptance/rebuttal or unselected recommendation reason, supporting evidence; preserve IDs across reviewer replacements.
-- Corrective diff/candidate, affected upstream artifacts and test/smoke reruns.
+- The coordinator's assessment: finding ID, the authoring role's technical response, the coordinator's disposition or unselected recommendation reason, supporting evidence; preserve IDs across reviewer replacements.
+- Corrective diff/candidate from the builder's renewed build, affected upstream artifacts and test/smoke reruns.
 - Reviewer examination/resolution and updated verdict on exact revision.
 - Unresolved Must Fix items and human decisions; never author-only closure.
 - Evidence reused with explicit unchanged-scope rationale and relevant stage iterations consumed.
@@ -196,7 +198,7 @@ The independent-verification stage is historical only in the revised PR route; n
 
 - Outcome per AC and complete artifact/evidence index.
 - Changed files and reasons; actual test/smoke scenarios/results and limitations.
-- Self-verification and PR review state; final documentation/diagram check and no remaining author-selected changes.
+- Self-verification and PR review state; final documentation/diagram check and no remaining selected changes.
 - Actual authorized endpoint reached, PR/main commit when applicable.
 - Post-merge cleanup summary (when merged): task-owned build outputs, temp/scratch files, booted emulators/simulators, services, worktrees/branches cleaned, items intentionally preserved with rationale, and any skipped/failed cleanup step.
 - Assumptions and unresolved risks; unselected recommendations remain in the review record without separate management.

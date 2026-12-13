@@ -19,6 +19,7 @@ MATRIX = {'openai': ('anthropic', 'google', 'openai'),
 def legacy_state(state):
     """Represent a task initialized before paired review existed."""
     state.pop('reviewer_policy')
+    state.pop('role_contract', None)  # The 2026-12-13 role contract is newer still.
     state['events'][0].pop('reviewer_policy')
     return state
 

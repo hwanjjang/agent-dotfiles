@@ -61,6 +61,9 @@ publication. Include [actual execution](../../../policies/pr-workflow.md#record-
 for each contributor and reviewer. Append `--attribution TASK` to the offline
 check below to render the primary builder and completed code reviewers for
 that head. Add other contributors, earlier attempts and design reviews separately.
+A published `role=reviewer` line denotes a code reviewer; add a design review
+as `role=design-reviewer` and the builder as `role=builder`, following the
+[role contract](subagents.md#stage-roles).
 Check for earlier comments and preserve failed publication records.
 Keep the detailed evidence private and durable under the existing retention rules.
 

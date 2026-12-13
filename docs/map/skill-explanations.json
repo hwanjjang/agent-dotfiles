@@ -184,7 +184,7 @@
       "adopted_revision": "aeac41d4d005999432bb7312f7ff06383a91d59d",
       "adopted_path": "skills/planning-and-task-breakdown",
       "supporting_sources": {
-        "policies/pr-workflow.md": "14df55aa3841537ddd3d7fe3fd7ff3e78e50cb03e083a4efa6eb5d75d6d754b4"
+        "policies/pr-workflow.md": "5dc884d3dbc033818ee7148e705ca868cd6a7d6ec7357aab14d8b4a5b4c86acd"
       }
     },
     {
@@ -209,16 +209,17 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "8566a66e1d91db70323deed1b2c247016dfeb0bf1e746e5f5706d3cc854e8e64",
+      "local_skill_sha256": "9b69c32e21fccba6075957abae2925ce1330c97f79e5026d0066b5cf1ab5e94e",
       "supporting_sources": {
-        "skills/sdlc/references/skill-routing.md": "7124d49efbbe3d72a82185a710ef3142f45489b735483d7ee3c94d686c726ab7",
-        "skills/sdlc/references/verification.md": "066a47fa5152f5acdf56023521f673da70be73cb7aa65f0ba4152ed992b2f049",
-        "skills/sdlc/references/optional-reviewers.md": "615a8903226eac92e38064fac3da6ebebeb62d075dfac2f9387a9af98118856b",
-        "skills/sdlc/references/host-adapters.md": "d860109c67b0c836cac7256e683bb166d2bdfa8bc9272249145963fee2b8805f",
+        "skills/sdlc/references/skill-routing.md": "1d3208ca73e3ea71ecc04b5d6c7ac8bb365c6209ac9eda56bf69fb23eea28927",
+        "skills/sdlc/references/verification.md": "e959ac9bd109baea4d3620bcc13bb69060c4826b15a70f522950f1c35ba13be7",
+        "skills/sdlc/references/optional-reviewers.md": "397f27f7c85dad5372e0248ed79c9dd0233de59cab1780aeb059abd225eacf44",
+        "skills/sdlc/references/host-adapters.md": "482ded339abfcd2e58822cb09a74af366d8cdcbe6adac5a435c709b695d21661",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
-        "skills/sdlc/references/assignment-routing.md": "47b88e4484f215eeb6263c325ed886c84df82d1fd31f5f88233851a077ca0ab8",
-        "skills/sdlc/references/execution-records.md": "bf0374617c38915abc614e692f105c4d7800ee655d248e29aead45ee95668d99"
+        "skills/sdlc/references/assignment-routing.md": "3177876fd2b20bf5332d3d795281ba28cc359e86245e9a6dd658599639ffcdcd",
+        "skills/sdlc/references/execution-records.md": "bf0374617c38915abc614e692f105c4d7800ee655d248e29aead45ee95668d99",
+        "skills/sdlc/references/subagents.md": "fdf299643b5f0fa91b87c4e0c706121242c7cff76f2fc023951f097e7c093bb0"
       }
     },
     {
