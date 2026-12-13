@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Report the documented example snapshot</title><style>*{box-sizing:border-box}body{margin:0;padding:22px;background:#eef2f7;font:17px "DejaVu Sans",sans-serif;color:#14283c}article{background:#fff;border:1px solid #c9d5e3;border-radius:14px;padding:22px 24px;width:876px}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px;color:#47607a}pre{margin:0;padding:16px 18px;border-radius:10px;background:#0f1b2a;color:#dfe8f2;font:15px/1.5 "DejaVu Sans Mono",monospace;white-space:pre-wrap;word-break:break-all}b{color:#8fd3ff;font-weight:400}footer{margin-top:12px;font-size:14px;color:#56657c}</style><article><h1>Report the documented example snapshot</h1><p>Actual commands and output, run from a copy of the SDLC skill directory outside the checkout. Browser rendering of the transcript, not a terminal screenshot. <code>$OUT</code> is an empty temporary directory.</p><pre><b>$ python3 scripts/execution_report.py references/execution-report-example/snapshot &gt; &quot;$OUT/report.json&quot;; echo &quot;exit $?&quot;</b>
+exit 0
+<b>$ cmp &quot;$OUT/report.json&quot; references/execution-report-example/report.json &amp;&amp; echo &quot;same bytes as the documented report&quot;</b>
+same bytes as the documented report
+<b>$ jq -c &#x27;.records&#x27; &quot;$OUT/report.json&quot;</b>
+{&quot;evaluations&quot;:5,&quot;executions&quot;:5,&quot;stages&quot;:1}
+<b>$ jq -c &#x27;.origins.synthetic.groups[] | {model, effort, category, stage, mode}&#x27; &quot;$OUT/report.json&quot;</b>
+{&quot;model&quot;:&quot;antigravity/gemini-4-neon&quot;,&quot;effort&quot;:&quot;high&quot;,&quot;category&quot;:&quot;review&quot;,&quot;stage&quot;:&quot;pr-review&quot;,&quot;mode&quot;:&quot;auto&quot;}
+{&quot;model&quot;:&quot;codex/gpt-6.2-sol&quot;,&quot;effort&quot;:&quot;high&quot;,&quot;category&quot;:&quot;feature&quot;,&quot;stage&quot;:&quot;build&quot;,&quot;mode&quot;:&quot;full-access&quot;}
+<b>$ jq -c &#x27;.origins.synthetic.groups[] | {comparisons, attempts, retries, first, final}&#x27; &quot;$OUT/report.json&quot;</b>
+{&quot;comparisons&quot;:2,&quot;attempts&quot;:2,&quot;retries&quot;:0,&quot;first&quot;:{&quot;accepted&quot;:0,&quot;rejected&quot;:1,&quot;unverified&quot;:1},&quot;final&quot;:{&quot;accepted&quot;:0,&quot;rejected&quot;:1,&quot;unverified&quot;:1}}
+{&quot;comparisons&quot;:2,&quot;attempts&quot;:3,&quot;retries&quot;:1,&quot;first&quot;:{&quot;accepted&quot;:1,&quot;rejected&quot;:1,&quot;unverified&quot;:0},&quot;final&quot;:{&quot;accepted&quot;:2,&quot;rejected&quot;:0,&quot;unverified&quot;:0}}
+</pre><footer>2026-12-13 | Synthetic example records only</footer></article></html>

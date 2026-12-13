@@ -1,0 +1,27 @@
+{
+  "title": "Report execution outcomes from a record snapshot",
+  "scenario": "A maintainer has a local copy of private execution records and wants outcome counts per model and effort before any routing decision. Requires Python 3.11+ and the SDLC skill directory; no store, credentials or network. Screenshots are browser renderings of actual command transcripts on the synthetic example, not terminal screenshots. jq is used only to show parts of the report.",
+  "steps": [
+    {
+      "title": "Run the report on a snapshot",
+      "instruction": "From the SDLC skill directory run python3 scripts/execution_report.py SNAPSHOT, where SNAPSHOT holds the directories executions, evaluations and stages. Redirect standard output to keep the JSON report. Keep a snapshot of real records in a private directory outside Git.",
+      "screenshot": "execution-report-run.png",
+      "caption": "The documented example exits 0 and reproduces its expected report byte for byte. Two groups appear; the retry that used another model counts in the group of its first attempt.",
+      "expected": "Exit 0 and one JSON report. Each origin has a summary and groups by model, effort, category, stage and mode. first and final count comparisons by the outcome of their first and last attempt."
+    },
+    {
+      "title": "Read cost only where coverage is complete",
+      "instruction": "Look at cost.basis, cost.usage and cost.missing before using a total. total_usd sums every attempt of the group, failed ones included. per_accepted_usd divides that sum by the comparisons whose final outcome is accepted.",
+      "screenshot": "execution-report-cost.png",
+      "caption": "The build group has three estimated costs, so it reports 0.6 in total and 0.3 per accepted comparison. The review group and the origin summary include unknown costs and report null.",
+      "expected": "A total appears only when every attempt carries a cost on one basis. Otherwise both values are null and missing shows how many attempts lack a cost. Do not promote a model from a pilot or from a small group."
+    },
+    {
+      "title": "Reconcile an inconsistent snapshot",
+      "instruction": "When the command exits 2, read the reason code on standard error, correct the snapshot or its source records and run it again. The reason codes are listed in the execution records reference.",
+      "screenshot": "execution-report-refusal.png",
+      "caption": "Removing one execution leaves its evaluation without a target. The command prints the reason only, writes nothing to standard output and exits 2. A missing argument prints the fixed usage line.",
+      "expected": "No partial statistics are printed. Error text never repeats a path, an ID or record content."
+    }
+  ]
+}
