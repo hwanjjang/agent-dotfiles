@@ -223,3 +223,20 @@ New `main`-endpoint PR implementation tasks (`merge_stop_gate: "2026-12-12"`) ad
 ## 2026-12-12 post-merge cleanup
 
 After verifying remote `main` integration and publishing durable post-merge records, clean up task-owned disposable build artifacts, temporary/scratch files, booted emulators/simulators, ephemeral containers/servers, temporary review checkouts/worktrees, and merged local branches under the [PR workflow post-merge cleanup policy](../../../../policies/pr-workflow.md#post-merge-cleanup) and [artifact retention ordering](../artifact-retention.md#post-merge-cleanup). Preserve referenced receipts until `validate --checkpoint completion` passes, never delete pre-existing user resources or durable evidence, and report cleaned, preserved, and skipped/failed items in completion.
+
+## 2026-12-13 coordinator and stage role contract
+
+Each task has one coordinator and five stage roles (planner, researcher,
+builder, design reviewer and code reviewer) under the
+[role contract](../subagents.md). On a PR implementation task a separately
+dispatched builder, selected by a build route, makes every tracked change,
+including corrections and rebase fixes; when none can be routed or dispatched
+the build is held. The authoring role responds to review findings, the
+coordinator decides each disposition and only reviewer resolution closes a
+Required finding. New PR implementation tasks record
+`role_contract: "2026-12-13"` and their build receipts are checked under the
+[state contract](../state-contract.md#role-contract-2026-12-13). This
+supersedes earlier wording that let the driving session build its own task and
+that let the builder or author select finding dispositions. The "1 task = 1
+agent session" wording of the Build rule above names the builder session; the
+task-to-PR mapping follows the [PR workflow policy](../../../../policies/pr-workflow.md).

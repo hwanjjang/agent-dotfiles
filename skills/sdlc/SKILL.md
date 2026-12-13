@@ -43,11 +43,18 @@ Follow the selected route in [workflow](references/workflow.md) and its authorit
 - `NEEDS_HUMAN`: a consequential decision or scope/authority change is needed; prepare concrete options and continue unaffected work.
 - `BLOCKED`: an objective condition is unmet; attempt an authorized, evidence-informed repair or report the gap.
 
-**Each stable task stage has at most 10 total iterations, including its initial attempt.** Stop early on success or an earlier blocker. Main and children share the counter. Replacement, resume, changed input, replan, and downstream re-entry cannot reset it. A renewed corrective attempt consumes another iteration; tool reads and polls do not. Reconcile interrupted attempts and uncertain external results before retrying. No iteration 11; preserve evidence and report `iteration-limit-reached`. This explicit limit supersedes supporting skills' three-strike retry guidance for this workflow, without weakening earlier safety or authority stops.
+**Each stable task stage has at most 10 total iterations, including its initial attempt.** Stop early on success or an earlier blocker. The coordinator and every stage role share the counter. Replacement, resume, changed input, replan, and downstream re-entry cannot reset it. A renewed corrective attempt consumes another iteration; tool reads and polls do not. Reconcile interrupted attempts and uncertain external results before retrying. No iteration 11; preserve evidence and report `iteration-limit-reached`. This explicit limit supersedes supporting skills' three-strike retry guidance for this workflow, without weakening earlier safety or authority stops.
 
-Use `begin` before a renewed stage attempt, `finish` with its evidence receipt, and `validate` before dependent handoff, pre-commit, pre-merge, and completion. Only main writes shared state. Structural validation supplements semantic assessment and actual host/repository permissions; it is not GitHub enforcement.
+Use `begin` before a renewed stage attempt, `finish` with its evidence receipt, and `validate` before dependent handoff, pre-commit, pre-merge, and completion. Only the coordinator writes shared state. Structural validation supplements semantic assessment and actual host/repository permissions; it is not GitHub enforcement.
 
 ## Assignment and attribution
+
+One coordinator drives each task; planner, researcher, builder, design reviewer
+and code reviewer produce the stage deliverables under the
+[role contract](references/subagents.md). On a PR implementation task the
+builder is always a separately dispatched session selected by a build route,
+including for small edits and corrections; if none can be routed or dispatched,
+hold the build. The coordinator decides every finding's disposition.
 
 For an issue with independent outcomes, materialize the checked plan as
 linked children. Keep an unsplit issue intact. Apply [builder readiness](../planning-and-task-breakdown/SKILL.md#check-builder-readiness)
@@ -66,14 +73,14 @@ Without an authorized private destination, skip reporting.
 
 ## Supporting roles and verification
 
-- Delegate only bounded useful work when delegation is authorized. Read [subagent contracts](references/subagents.md) and [host adapters](references/host-adapters.md) before dispatch. Permission-mode configuration and enforced read-only isolation are optional; continue under existing permissions with actual observations and limitations when either is unavailable. `plan` owns design/planning, `research` investigation, `dev` implementation, and `qa` PR review. Do not spawn every role mechanically.
+- Delegate only bounded useful work when delegation is authorized. Read [subagent contracts](references/subagents.md) and [host adapters](references/host-adapters.md) before dispatch. Permission-mode configuration and enforced read-only isolation are optional; continue under existing permissions with actual observations and limitations when either is unavailable. The [role contract](references/subagents.md) names the roles and their stages. Do not spawn every role mechanically.
 - Apply Archify to meaningful structural or flow design. Discover and read its actual installed contract, preserve source JSON and delivered HTML, and run its artifact, browser, and visual checks. Record a justified exclusion for small changes unrelated to structure/flow; a failed required diagram remains blocked.
 - Read [verification and review](references/verification.md) before test design, implementation, or review. Use the single `tdd` skill for behavior checks and its practical exceptions; verification defines candidate-bound receipts and **additional local functional smoke**. Record alternatives explicitly instead of manufacturing Red or silently waiving checks. Non-executable changes receive appropriate content checks; active agent/configuration changes need meaningful behavior evaluation.
 - The plan must include user scenarios (user, goal, prerequisites, ordered actions, expected result and relevant failure path), mapped to acceptance criteria and test coverage.
 - For PR implementation tasks (`design_review_gate: "2026-12-09"`), pass the pre-build [design and plan review gate](references/verification.md#pre-build-design-and-plan-review-gate) (`design_review` PASS plus structured `design-review` JSON covering frozen `spec`, applicable `design`, `plan`, `user-scenarios`, and any `reports/sdlc/<task>/` evidence snapshots) in a fresh independent context under host-adapter eligibility (review-only assignment, optional enforced isolation, different-provider assignments for `reviewed`) before `test-design`/`build`. Competing designs judged `PASS` by a different-provider `arena` judge persisted on `design` qualify via `arena-judge` with plan-scope assessment; trivial changes with `design` skipped and all five non-trivial triggers `false` may record `skipped` unless review findings or a non-`PASS` verdict already exist.
 - After self-verification, request [both independent code reviews](references/optional-reviewers.md#one-assignment-per-reviewer). Apply the same selection to direct code review requests without adding PR stages. Verify each actual model and effort against its Jev decision. Require a complete PASS from every available reviewer and evidence for every unavailable one. If neither can proceed, hold for recovery. Carry all findings forward. Never count disagreement as unavailability.
 - New PR tasks use [paired review evidence](references/state-contract.md#paired-review-evidence). This supersedes earlier single-review and optional-roster instructions for code reviews. Keep the design gate separate and preserve historical records. No separate independent-verification stage applies on the revised PR route.
-- Publish concise **Required / Recommended** findings in the PR. The builder assesses each finding, selects and applies changes, verifies and pushes; repeat review until PASS and no author-selected change remains. Unselected recommendations end in the review record: no follow-up issue, owner, reminder or separate tracking.
+- Publish concise **Required / Recommended** findings in the PR. The builder gives a technical response to each finding, the coordinator decides its disposition, and the builder applies the selected changes and renews the affected checks; repeat review until PASS and no selected change remains. Unselected recommendations end in the review record: no follow-up issue, owner, reminder or separate tracking.
 - For new features or UX/UI changes, update the user manual with actual scenario screenshots and deliver a visually checked PDF plus editable source. Use the installed `screenshot-manual` skill for screenshot-based PDFs and an available PDF/document skill where applicable. Before completion, check affected manuals, README/API/operations docs and diagrams; update them and renew affected checks/review before final PASS.
 
 ## Completion
@@ -165,3 +172,20 @@ New `main`-endpoint PR implementation tasks record `merge_stop_gate: "2026-12-12
 ## 2026-12-12 post-merge cleanup amendment
 
 After a verified merge and durable post-merge record publication, clean up task-owned disposable build outputs, one-off temporary/scratch files, booted emulators/simulators, ephemeral services/containers, temporary review checkouts/worktrees, and merged local branches under the [portable post-merge cleanup policy](../../policies/pr-workflow.md#post-merge-cleanup) and [SDLC cleanup ordering](references/artifact-retention.md#post-merge-cleanup), preserving referenced receipts until `validate --checkpoint completion` passes and never touching pre-existing user resources or durable evidence. Report cleaned, preserved, and skipped/failed items in completion.
+
+## 2026-12-13 role contract amendment
+
+Source: AK's decision on 2026-12-13, issue #139. Each task has one coordinator
+and five stage roles: planner, researcher, builder, design reviewer and code
+reviewer ([role contract](references/subagents.md)). On a PR implementation
+task a separately dispatched, routed builder makes every tracked change,
+including corrections; when no builder can be routed or dispatched the build is
+held. The authoring role responds to findings and the coordinator decides their
+dispositions. New PR implementation tasks record `role_contract: "2026-12-13"`,
+and their build receipts need the coordinator context, a different builder
+context and a matching build route
+([state contract](references/state-contract.md#role-contract-2026-12-13)). This
+supersedes the earlier permission for the driving session to build, the
+main-agent fallback for building, the `plan`/`research`/`dev`/`qa` role names
+and builder-selected finding dispositions. Earlier tasks keep their recorded
+contract; historical receipts are unchanged.

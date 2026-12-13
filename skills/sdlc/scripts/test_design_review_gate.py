@@ -173,6 +173,7 @@ class DesignReviewGateTests(unittest.TestCase):
         if not routed:
             # Exercise the original design receipts including historical slot 3.
             state['reviewer_policy'] = state['events'][0]['reviewer_policy'] = s.LEGACY_PAIR
+            state.pop('role_contract', None)  # Historical paired-v1 tasks predate the role contract.
             s.atomic_json(s.state_path(self.root, 'task'), state)
         for stage in ('triage', 'intent', 'investigation', 'spec'):
             s.begin(self.root, 'task', stage, f'Execute {stage}')
@@ -612,6 +613,7 @@ class DesignReviewGateTests(unittest.TestCase):
     def test_reviewed_works_with_intent_effort_authority_and_skipped_design(self):
         state = s.initialize(self.root, 'task', 'implementation', 'behavior', 'pre-merge', ['AC1'])
         state['reviewer_policy'] = state['events'][0]['reviewer_policy'] = s.LEGACY_PAIR
+        state.pop('role_contract', None)  # Historical paired-v1 tasks predate the role contract.
         s.atomic_json(s.state_path(self.root, 'task'), state)
         for stage in ('triage', 'intent', 'investigation', 'spec'):
             s.begin(self.root, 'task', stage, f'Execute {stage}')

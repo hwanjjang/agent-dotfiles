@@ -62,8 +62,8 @@ Route implementation through all applicable stages up to verified PR review/corr
 For authorized PR work, assess the linked issue at every applicable stage under
 the [shared issue workflow policy](../../../policies/issue-workflow.md). Record
 the published update URL, no useful new information, no linked issue, or the actual
-publication blocker in the stage receipt. Main is the policy's coordinator for
-this task. Keep non-PR work within the existing intake scope; this integration
+publication blocker in the stage receipt. The task's coordinator is the policy's
+coordinator. Keep non-PR work within the existing intake scope; this integration
 does not require new tracking for local work. The shared policy owns issue update
 triggers, publication safety, handoff and closure rules.
 
@@ -75,7 +75,7 @@ assessment inform the human handoff without authorizing or executing production.
 
 ## Deliverable handoff
 
-The [stage templates](../assets/stage-deliverables.md) define minimum content. Record owner, status, input revisions/digests, output digests, evidence, acceptance coverage, authority source, and HOTL decision in the artifact index. Consumers read those inputs rather than rely on inherited conversation.
+The [stage templates](../assets/stage-deliverables.md) define minimum content. Record owner, status, input revisions/digests, output digests, evidence, acceptance coverage, authority source, and HOTL decision in the artifact index. Consumers read those inputs rather than rely on inherited conversation. The [role contract](subagents.md) names the role that produces each deliverable; triage, correction, merge and completion records are coordinator gate records.
 
 | Stable stage ID | Deliverable and next consumer |
 | --- | --- |
@@ -90,7 +90,7 @@ The [stage templates](../assets/stage-deliverables.md) define minimum content. R
 | self-verification | `R/self-verification.md`, `R/test-results.json`, `R/documentation.json` and applicable screenshot PDF manual/source, retained execution evidence: distinct test/smoke outcomes, candidate/environment, counts/commands/exit codes, eligibility → PR review. |
 | independent-verification (legacy) | Historical stage ID retained for existing records; excluded from the revised PR route. No separate report or execution is required. |
 | pr-review | Actual authorized PR review/comment plus `R/pr-review.md` index: stable record ID/URL, exact head/base, eligible configuration receipt, findings/verdict → corrections/merge. |
-| correction | Revisioned finding-response/re-review records, corrective diff, renewed affected checks and reviewer resolution → merge. Skip with reason when no correction is needed. |
+| correction | Coordinator's assessment of finding dispositions and corrective evidence: revisioned finding-response/re-review records, the builder's corrective diff from a renewed build, renewed affected checks and reviewer resolution → merge. Skip with reason when no correction is needed. |
 | merge | Pre-merge gate and durable post-merge receipt: expected head/base, exact `base_sha` match, `residual_risk_status: "clear"` with summary (for `merge_stop_gate: "2026-12-12"`), CI/review IDs, authority, actual merge/main result and required checks → completion. |
 | completion | Authorized durable PR/task record, or `R/completion.md` locally: AC outcomes, artifact index, changes/tests/review, endpoint result, post-merge cleanup outcomes, risks and deployment handoff → AK. Pre-merge also requires the `merge-ready` output and receipt with `merge_authorized: false`. |
 
@@ -100,7 +100,7 @@ The CLI is stage-aware; future reports are not prerequisites for an earlier gate
 
 Resolve `planning-with-files` and `archify` from the host's loaded skill catalog or actual user/repository discovery paths; record resolved paths and version/content identity. Read their SKILL.md before use. Never assume a user's absolute path, silently download a replacement, or claim a missing dependency ran.
 
-SDLC owns task routing. Use planning-with-files as the execution notebook: one named plan ID, main as writer, canonical intent/spec/plan references, concise discoveries and checks. Children return receipts; they do not maintain competing notebooks. Follow its selected-plan initialization/resume protocol but use this workflow's 10-per-stage limit. Do not install dependency lifecycle hooks as an incidental task action. On resume reconcile actual diff, outstanding assignments, artifact freshness, and existing counters before new work. Do not access session history unless authorized.
+SDLC owns task routing. Use planning-with-files as the execution notebook: one named plan ID, the coordinator as writer, canonical intent/spec/plan references, concise discoveries and checks. Children return receipts; they do not maintain competing notebooks. Follow its selected-plan initialization/resume protocol but use this workflow's 10-per-stage limit. Do not install dependency lifecycle hooks as an incidental task action. On resume reconcile actual diff, outstanding assignments, artifact freshness, and existing counters before new work. Do not access session history unless authorized.
 
 Archify applies to ordinary development and high-risk structure/flow changes; select architecture, workflow, sequence, dataflow, or state views that aid a real design decision. For a small change unrelated to structure or flow, record a reasoned skip. Follow installed `validate`, `deliver`, and `visual-check` contracts; distinguish artifact checks, browser execution, and perceptual review. If required capability is unavailable, preserve partial design and report the missing gate. Refresh diagrams when the implementation changes the design.
 

@@ -92,7 +92,12 @@ prepares reviewer guidance. See the [source comparison and adaptations](docs/dec
 SDLC [requests both external reviewers](skills/sdlc/references/optional-reviewers.md#one-assignment-per-reviewer)
 for code reviews. [Assignment routing](skills/sdlc/references/assignment-routing.md)
 checks the builder brief after any issue split and lets Jev select a model
-and effort within each eligible reviewer provider. New PRs or commits
+and effort within each eligible reviewer provider. Under the
+[role contract](skills/sdlc/references/subagents.md) one coordinator drives each
+task and, on PR implementation tasks, a separately dispatched and routed builder
+makes every tracked change; the build gate rejects a build receipt that records the
+coordinator as author or contributor. It checks the record, not who typed the change.
+New PRs or commits
 [record actual execution](policies/pr-workflow.md#record-actual-execution). Each
 selected reviewer uses [code-review-and-quality](skills/code-review-and-quality/SKILL.md)
 inside that context; the method also works standalone. Non-trivial PR designs and plans

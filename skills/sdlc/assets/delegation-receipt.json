@@ -1,6 +1,7 @@
 {
   "record_kind": "assignment-and-return-template",
   "task_id": "TASK",
+  "coordinator_context_id": null,
   "assignment_id": "ASSIGNMENT",
   "stage": "STAGE",
   "iteration": 1,
@@ -23,7 +24,7 @@
   "conflict_risks": [],
   "verification_method": "Observable check",
   "deadline": "Assigned deadline if applicable",
-  "host_dispatch": {"tool": null, "context_id": null, "status": "not-dispatched"},
+  "host_dispatch": {"tool": null, "context_id": null, "status": "not-dispatched", "route": null},
   "return": {
     "status": "pending",
     "actual_provider": null,
@@ -42,5 +43,5 @@
     "next_action": null,
     "review_configuration_receipt": null
   },
-  "main_assessment": {"content": null, "scope": null, "freshness": null, "eligibility": null, "decision": null}
+  "coordinator_assessment": {"content": null, "scope": null, "freshness": null, "eligibility": null, "decision": null}
 }

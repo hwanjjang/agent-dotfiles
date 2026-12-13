@@ -27,7 +27,7 @@ Prepare a private JSON file. This fictional build uses one supported combination
 {
   "kind": "build",
   "task_id": "T1",
-  "revision": "client-v2",
+  "revision": "upload-retry@plan-1",
   "scope": "task",
   "summary": "Retry an interrupted upload after reconnecting.",
   "checks": ["Exactly one file exists after reconnecting.", "An offline retry stays queued."],
@@ -47,6 +47,12 @@ Prepare a private JSON file. This fictional build uses one supported combination
 }
 ```
 
+- For a build on a PR implementation task, set `revision` to
+  `<SDLC task ID>@plan-<n>`: the local task ID and the iteration number of the
+  task's latest completed plan attempt, read from task state before the live
+  call. Keep the unit or child tracker reference in `task_id`. The build gate
+  compares this `revision` with task state. A correction on an unchanged plan
+  reuses the record; re-entering the plan needs a new route.
 - Set `split` to true for a child and supply `parent`, `child` (distinct
   tracker references) and `linked: true` in readiness. Set `scope` to `task` and `task_id` to the exact child reference. For each prerequisite
   give `task`, `verified: true` and `evidence` identifying the check and result.
@@ -92,6 +98,7 @@ The projection sends the work kind, scope, summary, checks, anonymous candidate
 capabilities and effort, and measured cohort and counts when present. Review
 all free text for leaks. Keep the task and record private. Bind a review's
 `route` to the record using its repository-relative path and file SHA-256.
+Bind the build receipt's `author.route` to the build record the same way.
 The replay checks the request binding and decision offline. It cannot prove
 who generated the record or what the host ran.
 

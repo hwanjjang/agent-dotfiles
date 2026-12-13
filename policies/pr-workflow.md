@@ -13,8 +13,12 @@ Use the destination template and existing publication authority.
 
 ```text
 AI-Execution: task=T1 role=builder model=codex/gpt-6.2-sol effort=medium
+AI-Execution: task=T1 role=design-reviewer model=claude/claude-sonnet-5-5 effort=high
 AI-Execution: task=T1 role=reviewer model=antigravity/gemini-4-neon effort=high
 ```
+
+`role=builder` is the routed builder, `role=design-reviewer` the pre-build
+design and plan reviewer and `role=reviewer` a code reviewer.
 
 Record the observed launcher/model ID and effective effort, including changes
 during fixes. Distinguish each reviewer and design reviewer. Append the reviewed
