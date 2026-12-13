@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+from unittest import mock
 from pathlib import Path
 
 import execution_records as records
@@ -627,32 +628,143 @@ class ExampleTests(SnapshotCase):
         def closed_pipe():
             reader, writer = os.pipe()
             os.close(reader)
+            return [writer]
+
+        def full_device():
+            return [os.open('/dev/full', os.O_WRONLY)]
+
+        def full_pipe_that_does_not_block():
+            reader, writer = os.pipe()
+            os.set_blocking(writer, False)
+            for size in (65536, 1):
+                try:
+                    while True:
+                        os.write(writer, b'\0' * size)
+                except BlockingIOError:
+                    pass
+            return [writer, reader]
+
+        targets = [closed_pipe, full_pipe_that_does_not_block]
+        targets += [full_device] if os.path.exists('/dev/full') else []
+        for flags in ([], ['-u']):
+            for target in targets:
+                for args in ([EXAMPLE / 'snapshot'], ['-h']):
+                    with self.subTest(flags=flags, target=target.__name__, args=args):
+                        opened = target()
+                        try:
+                            done = subprocess.run(
+                                [sys.executable, *flags, str(SCRIPT), *map(str, args)],
+                                stdout=opened[0], stderr=subprocess.PIPE, timeout=60)
+                        finally:
+                            for descriptor in opened:
+                                os.close(descriptor)
+                        self.assertEqual((done.returncode, done.stderr), (1, UNWRITTEN))
+
+            # A file size limit cuts the result short; the exit status must say so.
+            for args, limit, complete in (([EXAMPLE / 'snapshot'], 1024,
+                                           (EXAMPLE / 'report.json').read_bytes()),
+                                          (['-h'], 16, HELP.encode())):
+                with self.subTest(flags=flags, args=args, limit=limit):
+                    cut = self.root / 'cut'
+                    with cut.open('wb') as stdout:
+                        done = subprocess.run(
+                            [sys.executable, *flags, str(SCRIPT), *map(str, args)],
+                            stdout=stdout, stderr=subprocess.PIPE, timeout=60,
+                            preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE,
+                                                                  (limit, limit)))
+                    self.assertEqual((done.returncode, done.stderr), (1, UNWRITTEN))
+                    self.assertEqual(cut.read_bytes(), complete[:limit])
+
+    def test_failing_standard_error_does_not_change_the_exit_status(self):
+        def closed_pipe():
+            reader, writer = os.pipe()
+            os.close(reader)
             return writer
 
         def full_device():
             return os.open('/dev/full', os.O_WRONLY)
 
         targets = [closed_pipe] + ([full_device] if os.path.exists('/dev/full') else [])
-        for target in targets:
-            for args in ([EXAMPLE / 'snapshot'], ['-h']):
-                with self.subTest(target=target.__name__, args=args):
-                    stdout = target()
+        for flags in ([], ['-u']):
+            for target in targets:
+                for args in ([self.root / 'missing'], []):
+                    with self.subTest(flags=flags, target=target.__name__, args=args):
+                        stderr = target()
+                        try:
+                            done = subprocess.run(
+                                [sys.executable, *flags, str(SCRIPT), *map(str, args)],
+                                stdout=subprocess.PIPE, stderr=stderr, timeout=60)
+                        finally:
+                            os.close(stderr)
+                        self.assertEqual((done.returncode, done.stdout), (2, b''))
+                with self.subTest(flags=flags, target=target.__name__, both=True):
+                    stdout, stderr = target(), target()
                     try:
-                        done = subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
-                                              stdout=stdout, stderr=subprocess.PIPE, timeout=60)
+                        done = subprocess.run(
+                            [sys.executable, *flags, str(SCRIPT), str(EXAMPLE / 'snapshot')],
+                            stdout=stdout, stderr=stderr, timeout=60)
                     finally:
                         os.close(stdout)
-                    self.assertEqual((done.returncode, done.stderr), (1, UNWRITTEN))
+                        os.close(stderr)
+                    self.assertEqual(done.returncode, 1)
 
-        # A file size limit cuts the report short; the exit status must say so.
-        cut = self.root / 'cut.json'
-        with cut.open('wb') as stdout:
+    def test_write_repeats_until_every_byte_is_accepted(self):
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, reader)
+        self.addCleanup(os.close, writer)
+        calls = []
+
+        def seven_bytes_at_most(descriptor, data):
+            calls.append(len(data))
+            return os_write(descriptor, data[:7])
+
+        os_write = os.write
+        with mock.patch.object(execution_report.os, 'write', seven_bytes_at_most):
+            self.assertIs(execution_report.write(writer, 'twenty-one characters'), True)
+        self.assertEqual(os.read(reader, 100), b'twenty-one characters\n')
+        self.assertEqual(calls, [22, 15, 8, 1])
+
+        with mock.patch.object(execution_report.os, 'write', lambda descriptor, data: 0):
+            self.assertIs(execution_report.write(writer, 'never accepted'), False)
+
+    @unittest.skipUnless(os.path.exists('/dev/full'), 'needs a device that is always full')
+    def test_failed_write_leaves_the_descriptors_of_the_process_as_they_were(self):
+        child = ('import json, os, sys\n'
+                 'import execution_report\n'
+                 'before = sorted(os.listdir("/dev/fd"))\n'
+                 'codes = [execution_report.main(["--help"]) for _ in range(3)]\n'
+                 'same = os.fstat(1).st_rdev == os.stat("/dev/full").st_rdev\n'
+                 'after = sorted(os.listdir("/dev/fd"))\n'
+                 'os.write(3, json.dumps([codes, same, before == after]).encode())\n')
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, reader)
+        full = os.open('/dev/full', os.O_WRONLY)
+        try:
+            os.set_inheritable(writer, True)
             done = subprocess.run(
-                [sys.executable, str(SCRIPT), str(EXAMPLE / 'snapshot')], stdout=stdout,
-                stderr=subprocess.PIPE, timeout=60,
-                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024)))
-        self.assertEqual((done.returncode, done.stderr), (1, UNWRITTEN))
-        self.assertLess(cut.stat().st_size, len((EXAMPLE / 'report.json').read_bytes()))
+                [sys.executable, '-c', child], cwd=SCRIPT.parent, stdout=full,
+                stderr=subprocess.PIPE, timeout=60, close_fds=False,
+                preexec_fn=lambda: os.dup2(writer, 3))
+        finally:
+            os.close(full)
+            os.close(writer)
+        self.assertEqual((done.returncode, done.stderr), (0, UNWRITTEN * 3))
+        self.assertEqual(json.loads(os.read(reader, 100)), [[1, 1, 1], True, True])
+
+    def test_output_bytes_do_not_depend_on_buffering_or_optimization(self):
+        report = (EXAMPLE / 'report.json').read_bytes()
+        refusal = b'Snapshot inconsistent: layout. Reconcile before analysis.\n'
+        for flags in (['-u'], ['-OO'], ['-u', '-OO']):
+            for args, expected in (
+                    ([EXAMPLE / 'snapshot'], (0, report, b'')),
+                    (['-h'], (0, HELP.encode(), b'')),
+                    ([], (2, b'', USAGE.encode())),
+                    ([self.root / 'missing'], (2, b'', refusal))):
+                with self.subTest(flags=flags, args=args):
+                    done = subprocess.run(
+                        [sys.executable, *flags, str(SCRIPT), *map(str, args)],
+                        capture_output=True, timeout=60)
+                    self.assertEqual((done.returncode, done.stdout, done.stderr), expected)
 
     def test_output_bytes_do_not_depend_on_the_stream_encoding(self):
         report = (EXAMPLE / 'report.json').read_bytes()

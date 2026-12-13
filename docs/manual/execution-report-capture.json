@@ -5,7 +5,7 @@
   "not_terminal_capture": true,
   "base_revision": "b968f1745e310fd5b3f835d861a15f838abab689",
   "runtime_sha256": {
-    "skills/sdlc/scripts/execution_report.py": "b3f71f9f96418e7dda8cbd1f4953ccd3ac4dcf6c1864f7e1f22258cad455e3cb",
+    "skills/sdlc/scripts/execution_report.py": "3ff3ebfbccfbcc5e949fed01c2967b23133d1739ba21bf56cba6d37d89282e8d",
     "skills/sdlc/scripts/execution_records.py": "db1535399f283521886363e13f6ffa6c04e6790fe18a496ec10da10f4e9fc7d0",
     "skills/sdlc/scripts/sdlc_state.py": "39bd10ee499da0f21f1811b965f018b279f5a2f51f6210ab8bbcc91df98bc7cb"
   },
@@ -71,7 +71,7 @@
   ],
   "recheck": {
     "date": "2026-12-13",
-    "reason": "command corrected four times after code review (symlink and parent path forms, model names with a UUID, help combined with other arguments, the -- separator, output encoding, output that cannot be written)",
+    "reason": "command corrected five times after code review (symlink and parent path forms, model names with a UUID, help combined with other arguments, the -- separator, output encoding, output that cannot be written, checked writes to the descriptor)",
     "result": "the same twelve commands were run again on the corrected command; all three transcripts are byte-identical, so the images and the PDF are unchanged"
   }
 }

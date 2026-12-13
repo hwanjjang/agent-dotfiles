@@ -186,29 +186,29 @@ def report(snapshot):
                 origins=origins)
 
 
-def write(stream, text):
-    """Write one message and flush it; tell whether all of it left the process."""
-    if stream is None:  # The caller closed that descriptor.
-        return False
+def write(descriptor, text):
+    """Hand one message to the operating system; tell whether it accepted every byte.
+
+    Python's stream objects are not used: an unbuffered one hides a short write, and a
+    buffered one writes again at exit. Standard output is descriptor 1, standard error 2.
+    """
+    data = (text + '\n').encode()
     try:
-        stream.write(text + '\n')
-        stream.flush()
-    except (OSError, ValueError):
-        # Python flushes once more at exit. Point the descriptor at the null device, so that
-        # what is left in the buffer goes nowhere instead of failing a second time.
-        try:
-            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
-        except (OSError, ValueError):
-            pass
+        while data:
+            accepted = os.write(descriptor, data)
+            if not accepted:
+                return False
+            data = data[accepted:]
+    except OSError:  # Closed, full, limited, or unable to take the bytes now.
         return False
     return True
 
 
 def deliver(text):
     """Return the exit status for a result that goes to standard output."""
-    if write(sys.stdout, text):
+    if write(1, text):
         return 0
-    write(sys.stderr, 'Output incomplete: writing to standard output failed.')
+    write(2, 'Output incomplete: writing to standard output failed.')
     return 1
 
 
@@ -220,19 +220,15 @@ def main(argv=None):
     paths = arguments[1:] if separated else arguments
     if len(paths) != 1 or not separated and paths[0].startswith('-'):
         # Fixed text only, so no argument is ever repeated in the output.
-        write(sys.stderr, USAGE)
+        write(2, USAGE)
         return 2
     try:
         result = report(paths[0])
     except Inconsistent as stop:
-        write(sys.stderr, f'Snapshot inconsistent: {stop}. Reconcile before analysis.')
+        write(2, f'Snapshot inconsistent: {stop}. Reconcile before analysis.')
         return 2
     return deliver(json.dumps(result, sort_keys=True, indent=2))
 
 
 if __name__ == '__main__':
-    # The same bytes whatever encoding or newline convention the environment sets.
-    for stream in (sys.stdout, sys.stderr):
-        if stream is not None:
-            stream.reconfigure(encoding='utf-8', newline='\n')
     sys.exit(main())
