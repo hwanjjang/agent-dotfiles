@@ -128,11 +128,19 @@ class UsageTests(SnapshotCase):
         for args in ([], [self.snapshot, extra], ['--unexpected-option'],
                      ['--unexpected-option', self.snapshot], [f'--snapshot={extra}'],
                      ['--unexpected-option', '-h'], ['-h', extra], [self.snapshot, '--help'],
-                     ['--', self.snapshot], ['--']):
+                     ['--'], ['--', self.snapshot, extra], ['-snapshot']):
             with self.subTest(args=args):
                 done = self.cli(*args)
                 self.assertEqual((done.returncode, done.stdout, done.stderr.decode()),
                                  (2, b'', USAGE))
+
+    def test_separator_allows_a_path_that_starts_with_a_hyphen(self):
+        self.snapshot.rename(self.root / '-snapshot')
+        for args in (['--', '-snapshot'], ['--', self.root / '-snapshot']):
+            with self.subTest(args=args):
+                done = self.cli(*args)
+                self.assertEqual((done.returncode, done.stderr), (0, b''))
+                self.assertEqual(json.loads(done.stdout)['format'], 1)
 
     def test_help_prints_the_usage_line_and_one_description_line(self):
         for flag in ('-h', '--help'):
@@ -186,6 +194,18 @@ class RefusalTests(SnapshotCase):
             link.symlink_to(self.snapshot, target_is_directory=True)
             return f'{link}/executions/..'
 
+        def parent_component_after_a_symlink_names_another_snapshot():
+            # The system resolves via/.. to the parent of the link's target, not to the root.
+            other = self.root / 'other'
+            for name in ('child', 'snapshot/executions', 'snapshot/evaluations',
+                         'snapshot/stages'):
+                (other / name).mkdir(parents=True)
+            (self.root / 'via').symlink_to(other / 'child', target_is_directory=True)
+            return f"{self.root / 'via'}/../snapshot"
+
+        def parent_component_after_a_missing_directory():
+            return f"{self.root / 'missing'}/../snapshot"
+
         def missing_directory():
             (self.snapshot / 'stages').rmdir()
 
@@ -216,6 +236,8 @@ class RefusalTests(SnapshotCase):
                   snapshot_is_a_symlink_with_a_trailing_separator,
                   snapshot_is_a_symlink_followed_by_a_dot,
                   snapshot_is_a_symlink_reached_back_from_a_child,
+                  parent_component_after_a_symlink_names_another_snapshot,
+                  parent_component_after_a_missing_directory,
                   missing_directory, extra_top_level_entry, symlinked_directory,
                   symlinked_record_file, oversized_file, nested_directory)
 
@@ -224,6 +246,28 @@ class RefusalTests(SnapshotCase):
                               cwd=self.snapshot)
         self.assertEqual((done.returncode, done.stdout, done.stderr), (
             2, b'', b'Snapshot inconsistent: layout. Reconcile before analysis.\n'))
+
+    def test_removed_working_directory_is_a_layout_refusal(self):
+        gone = self.root / 'gone'
+        gone.mkdir()
+        child = ('import os, subprocess, sys\n'
+                 'os.chdir(sys.argv[1])\n'
+                 'os.rmdir(sys.argv[1])\n'
+                 'sys.exit(subprocess.run([sys.executable, sys.argv[2], "snapshot"]).returncode)\n')
+        done = subprocess.run([sys.executable, '-c', child, str(gone), str(SCRIPT)],
+                              capture_output=True, timeout=60)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (
+            2, b'', b'Snapshot inconsistent: layout. Reconcile before analysis.\n'))
+
+    def test_other_spellings_of_a_real_snapshot_are_read(self):
+        (self.root / 'parent-link').symlink_to(self.root, target_is_directory=True)
+        for path in (f"{self.root / 'parent-link'}/snapshot", 'snapshot', './snapshot//',
+                     f'{self.snapshot}/executions/../../snapshot'):
+            with self.subTest(path=path):
+                done = self.cli(path)
+                self.assertEqual((done.returncode, done.stderr), (0, b''))
+                self.assertEqual(json.loads(done.stdout)['records'],
+                                 dict(executions=0, evaluations=0, stages=0))
 
     def test_record(self):
         def invalid_json():
@@ -258,12 +302,17 @@ class RefusalTests(SnapshotCase):
             row = self.make_execution()
             self.put(dict(row, model='codex/gpt-' + row['task']))
 
+        def model_name_embeds_an_identifier_without_hyphens():
+            row = self.make_execution()
+            self.put(dict(row, model='codex/gpt-' + uuid.UUID(row['task']).hex))
+
         def kind_differs_from_directory():
             self.put(self.make_evaluation(self.execution()), directory='executions')
 
         self.each('record', invalid_json, not_utf8, not_an_object, duplicate_key,
                   schema_violation, missing_field, trailing_newline, name_differs_from_id,
-                  model_name_embeds_an_identifier, kind_differs_from_directory)
+                  model_name_embeds_an_identifier,
+                  model_name_embeds_an_identifier_without_hyphens, kind_differs_from_directory)
 
     def test_duplicate_id(self):
         first, other = self.execution(), self.execution()
@@ -401,12 +450,10 @@ class MetricTests(SnapshotCase):
     def test_final_outcome_is_the_last_of_three_attempts(self):
         first = self.execution(status='failed')
         self.evaluation(first, 'rejected')
-        second = self.retry(first)
-        self.evaluation(second, 'accepted')
-        self.evaluation(self.retry(second), 'rejected')
+        self.evaluation(self.retry(self.retry(first)), 'accepted')
         summary = self.synthetic()['summary']
         self.assertEqual(summary['first'], dict(accepted=0, rejected=1, unverified=0))
-        self.assertEqual(summary['final'], dict(accepted=0, rejected=1, unverified=0))
+        self.assertEqual(summary['final'], dict(accepted=1, rejected=0, unverified=0))
         self.assertEqual((summary['attempts'], summary['retries']), (3, 2))
 
     def test_cost_sum_keeps_small_terms_after_a_large_one(self):

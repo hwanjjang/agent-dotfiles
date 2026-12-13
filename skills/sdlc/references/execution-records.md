@@ -87,12 +87,12 @@ Keys use `model-effort-router/v1/{executions,stages,evaluations}/<id>.json`. The
 python3 scripts/execution_report.py references/execution-report-example/snapshot
 ```
 
-This [synthetic example](execution-report-example/) prints exactly its [expected report](execution-report-example/report.json). The same snapshot always gives the same bytes. Exit 0 prints the report as JSON. Exit 2 prints nothing on standard output. Standard error then holds the fixed usage line for wrong arguments, or `Snapshot inconsistent: <reason>. Reconcile before analysis.` Error text never repeats a path, an ID or record content. No partial statistics are reported. Correct the snapshot or its source records and rerun.
+This [synthetic example](execution-report-example/) prints exactly its [expected report](execution-report-example/report.json). The same snapshot always gives the same bytes. Exit 0 prints the report as JSON. Exit 2 prints nothing on standard output. Standard error then holds the fixed usage line for wrong arguments, or `Snapshot inconsistent: <reason>. Reconcile before analysis.` Error text never repeats a path, an ID or record content. No partial statistics are reported. Correct the snapshot or its source records and rerun. Put `--` before a path that starts with a hyphen.
 
 | Reason | The snapshot has |
 | --- | --- |
-| `layout` | Anything other than the three directories of regular files of at most 16384 bytes. Symlinks are refused |
-| `record` | A file that fails the schema, differs from its canonical bytes, is not named after its ID or sits in the wrong directory. An execution whose model name contains a UUID is refused too, because the model name is printed |
+| `layout` | Anything other than the three directories of regular files of at most 16384 bytes. Symlinks are refused, and so is a path that names no existing directory or whose `..` follows a symlink to another place |
+| `record` | A file that fails the schema, differs from its canonical bytes, is not named after its ID or sits in the wrong directory. An execution whose model name contains a UUID, with or without hyphens, is refused too, because the model name is printed. Other encodings of an ID are not detected |
 | `duplicate-id` | One ID in two directories |
 | `orphan-evaluation` | An evaluation of an absent execution |
 | `retry-link` | A `retry_of` whose target is absent or has another task, comparison or origin |

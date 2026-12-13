@@ -17,7 +17,7 @@ KINDS = {'executions': 'execution', 'evaluations': 'evaluation', 'stages': 'stag
 ORIGINS = ('live', 'pilot', 'synthetic')
 FIELDS = ('model', 'effort', 'category', 'stage', 'mode')
 LIMIT = 16384
-UUID = re.compile('[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+UUID = re.compile('[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}')
 
 
 class Inconsistent(Exception):
@@ -31,10 +31,11 @@ def entries(path):
 
 def load(snapshot):
     """Return the validated rows per kind and the digest of the files they came from."""
-    # Normalize first, so the directory that is checked is the one that is read.
-    snapshot = os.path.abspath(snapshot) if os.fspath(snapshot) else ''
     try:
-        if os.path.islink(snapshot):
+        # Without "." and ".." a link passed as link/. is seen as a link. The given path
+        # must still name that directory, because ".." after a link leads elsewhere.
+        given, snapshot = snapshot, os.path.abspath(snapshot)
+        if os.path.islink(snapshot) or not os.path.samefile(given, snapshot):
             raise Inconsistent('layout')
         directories = entries(snapshot)
         if ([d.name for d in directories] != sorted(KINDS)
@@ -188,12 +189,14 @@ def main(argv=None):
     if arguments in (['-h'], ['--help']):
         print(f'{USAGE}\n\n{__doc__}')
         return 0
-    if len(arguments) != 1 or arguments[0].startswith('-'):
+    separated = arguments[:1] == ['--']
+    paths = arguments[1:] if separated else arguments
+    if len(paths) != 1 or not separated and paths[0].startswith('-'):
         # Fixed text only, so no argument is ever repeated in the output.
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        result = report(arguments[0])
+        result = report(paths[0])
     except Inconsistent as stop:
         print(f'Snapshot inconsistent: {stop}. Reconcile before analysis.', file=sys.stderr)
         return 2
