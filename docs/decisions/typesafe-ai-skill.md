@@ -230,9 +230,24 @@ check. It then checks:
 - the vendored bytes against the upstream git blob IDs recorded in the test, and the
   provenance digests;
 - the MIT declaration;
-- the one declaration of the pin in each of five records: the provenance revision, tree and
-  digests; the explanation entry; the catalog entry's upstream link; this note's revision
-  line; the upstream import entry.
+- that each of five records declares the pin exactly once: the provenance revision, tree
+  and digests; the explanation entry; the catalog entry's upstream link; this note's
+  revision line; the upstream import entry.
+
+A declaration is either a JSON member or an occurrence of a reserved marker. The test
+decodes the three JSON records with any repeated member name in one object rejected, at
+any depth. In this note and in the upstream records it counts every occurrence of the
+marker, also in examples, quotes and code blocks, and reads the value only at the sole
+occurrence. The markers are reserved in those two files:
+
+- in this note, the revision label of the declaration above when a colon follows it, and
+  when it starts a line, also after indentation or a list, quote or emphasis marker, so a
+  wrapped prose line must not begin with it;
+- in the upstream records, the package path followed by the separate word "at", even in
+  an ordinary sentence.
+
+To discuss a marker in either file, quote it without its colon or its "at", and not at the
+start of a line.
 
 Two limits are accepted. A revision, tag or date written into free prose is not checked, so
 prose needs review when the pin moves. The guard assumes a stable checkout: it does not
