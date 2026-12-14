@@ -1295,6 +1295,76 @@
       }
     },
     {
+      "id": "typesafe-ai",
+      "title": "TypeSafe integrations",
+      "kind": "skill",
+      "group": "content",
+      "status": "available",
+      "source": "skills/typesafe-ai/SKILL.md",
+      "summary": "Write requests to TypeSafe's Jev model the vendor's way: decide in code from a truth table, ask Jev one plain judgment per question over relevant state, read probabilities rather than confidence, and probe the live API only with the user's approval.",
+      "when": [
+        "You build, review or debug code that sends questions to TypeSafe's Jev model.",
+        "You change a request this repository sends to Jev: its state, questions, options, criteria or thresholds in scripts/model_effort_router.py or under skills/sdlc/scripts/."
+      ],
+      "usage": "Load skills/typesafe-ai/SKILL.md together with the live TypeSafe documentation it names. Before any live test request, get the maintainer's approval with a budget and a disclosure of the data sent with TYPESAFE_API_KEY. Install one copy only.",
+      "behavior": [
+        "Start from the decision logic: sketch the truth table in code, list the judgments it needs, and give every combination of answers an outcome.",
+        "Design the state so that a person shown only that state could answer quickly; keep every field relevant and use named fields.",
+        "Write one concrete judgment per question, with distinct, descriptive option names and a companion Noul for the case where nothing fits.",
+        "Read probabilities rather than confidence, starting from 0.7 and 0.3 for a Noul, and do arithmetic in code.",
+        "Take request syntax and limits from the live documentation, and send live test requests only after the user approves, sets a budget and is told what data is sent."
+      ],
+      "outputs": [
+        "Questions, state and decision code for a Jev integration, with the wording kept in one module and the exact request payload logged."
+      ],
+      "tags": [
+        "jev",
+        "typesafe",
+        "integration"
+      ],
+      "explanation": {
+        "example": {
+          "situation": "A maintainer wants to change the question the model and effort router sends to Jev and is unsure how to word its options and threshold.",
+          "youType": "Use typesafe-ai to review the Jev question in scripts/model_effort_router.py before I change it.",
+          "whatHappens": [
+            "Read the skill and the live TypeSafe pages it names for the current request format.",
+            "Compare the question, options, state and threshold with the skill's guidance and list the differences.",
+            "Propose a change, and ask for approval, a budget and a data disclosure before any live test request."
+          ],
+          "youGet": "A reviewed question change with its decision logic in code, and no request sent without approval."
+        },
+        "flows": [
+          [
+            "Decision logic",
+            "Design state",
+            "Write questions",
+            "Approved live probe",
+            "Integrate"
+          ]
+        ],
+        "adaptation_notes": [
+          "Vendored unchanged from typesafe-ai/skills release v0.6.2 (2026-10-23); the live TypeSafe documentation stays the source of truth for request syntax.",
+          "Selection is provisional with respect to community validation; the one reported failure is a stale copy that makes an agent invent request fields.",
+          "Install one copy only, not together with the vendor's Claude Code plugin or the npx skills copy. The example is illustrative."
+        ],
+        "calls": [],
+        "sources": [
+          {
+            "label": "Adopted upstream method",
+            "url": "https://github.com/typesafe-ai/skills/blob/302eea662c54bca6730873fe245bec1d69ebc23d/skills/typesafe-ai/SKILL.md"
+          },
+          {
+            "label": "Selection, community evidence and review of this repository's Jev questions",
+            "source": "docs/decisions/typesafe-ai-skill.md"
+          },
+          {
+            "label": "Origin and verification limits",
+            "source": "skills/typesafe-ai/provenance.json"
+          }
+        ]
+      }
+    },
+    {
       "id": "sdlc",
       "title": "Sdlc",
       "kind": "skill",
@@ -4244,6 +4314,11 @@
       "from": "watchos-design",
       "to": "frontend-design",
       "label": "Leaves web pages and other free-palette UI to"
+    },
+    {
+      "from": "typesafe-ai",
+      "to": "model-effort-router",
+      "label": "Guides changes to the Jev requests of"
     }
   ]
 }

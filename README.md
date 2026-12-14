@@ -18,7 +18,7 @@ links, and implementation status. Open the HTML from a local checkout; GitHub's
 file view shows source. See the [map guide](docs/map/README.md) for upkeep and
 the [screenshot walkthrough](docs/manual/catalog.pdf) for a usage example.
 
-**Status:** Initial content collection: 29 skill packages, ten portable policies,
+**Status:** Initial content collection: 30 skill packages, ten portable policies,
 three opt-in Claude Code MCP templates, and an external tool registry. Diagram
 production and screenshot-based PDF manuals are included. Source adoption and
 focused checks are documented. Codex 0.159.2 previously discovered the initial 18 packages in a
@@ -131,6 +131,9 @@ design process for UI built or reshaped in code; Archify keeps diagrams and expl
 The [watchOS design skill](docs/decisions/watchos-design.md) adds a design procedure and a rule
 checklist sourced from Apple's guidance for Apple Watch screens, with two Axiom files vendored as
 SwiftUI references; watchOS engineering topics stay outside it.
+The [TypeSafe skill adoption](docs/decisions/typesafe-ai-skill.md) adds the vendor's unchanged guidance for
+writing requests to Jev, which maintainers use when they change this repository's Jev questions; it installs
+nothing and sends no request.
 
 ## Repository structure
 

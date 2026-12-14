@@ -1,7 +1,7 @@
 # Source adoption and update records
 
 The public source set contains selections from pstack, Matt Pocock, Addy Osmani,
-Anthropic, Hermes method references, and AK-authored material supplied for public reuse. Private source addresses and
+Anthropic, TypeSafe, Hermes method references, and AK-authored material supplied for public reuse. Private source addresses and
 raw history are intentionally absent. Source-level private provenance is retained
 locally; public AK packages use this repository's MIT license.
 
@@ -114,6 +114,11 @@ Guidelines, documentation and WWDC sessions. It vendors two files from CharlesWi
 unchanged, `design-for-watchos.md` and `watchos-a11y.md`, with the upstream MIT license text under
 `skills/watchos-design/references/axiom/` and per-file digests. The Axiom plugin and its watchOS development
 suite are not adopted. Community validation is provisional.
+
+The [TypeSafe skill adoption](../decisions/typesafe-ai-skill.md) vendors typesafe-ai/skills
+`skills/typesafe-ai` at `302eea662c` unchanged: SKILL.md and its MIT LICENSE with per-file
+digests. The vendor's plugin manifest and README are not vendored. Four community Jev skills
+were seen and not adopted. Community validation is provisional.
 
 The [PR/ticket adoption](../decisions/pr-workflow.md) combines pstack PR planning,
 Matt's ticket adapter and the original Cursor Team Kit review-preparation skill

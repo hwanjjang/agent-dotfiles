@@ -319,6 +319,7 @@
         "planning-with-files",
         "archify",
         "writing-for-agents",
+        "typesafe-ai",
         "issue-writing",
         "screenshot-manual",
         "frontend-design",
@@ -435,7 +436,8 @@
     "repository-formal-verifier": "You changed this repository's account transaction, undo, rollback or lock code and need its formal model and real-code interruption checks.",
     "statechart": "On an explicit request, or when a formal verify skill says so, to read a TLA+ model's TLC result as shortest bug paths and a statechart.",
     "frontend-design": "You build or restyle a UI in code and its look should be chosen for the subject, not a template; diagrams and explainer pages stay with archify.",
-    "watchos-design": "You design, restyle or review an Apple Watch screen; watchOS engineering such as Watch Connectivity stays outside it."
+    "watchos-design": "You design, restyle or review an Apple Watch screen; watchOS engineering such as Watch Connectivity stays outside it.",
+    "typesafe-ai": "You build or change code that asks TypeSafe's Jev model for judgments, including this repository's router questions; live test requests need approval."
   },
   "category_titles": {
     "triage": [
@@ -546,6 +548,7 @@
     "repository-formal-verifier": "check account transactions",
     "statechart": "read TLA+ results as charts",
     "frontend-design": "design UI built in code",
-    "watchos-design": "design Apple Watch screens"
+    "watchos-design": "design Apple Watch screens",
+    "typesafe-ai": "write requests to Jev"
   }
 }

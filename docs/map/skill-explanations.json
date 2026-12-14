@@ -277,6 +277,15 @@
         "skills/watchos-design/references/rules.md": "79829496e78913c2bf657441757b6db78994f419c0840fc6f68377ff3e38fdd2"
       },
       "reviewed": "2026-12-08"
+    },
+    {
+      "id": "typesafe-ai",
+      "source_basis": "adopted-upstream",
+      "local_skill_sha256": "d1513cb2e0f72f58c11ac004ce99fd828fce8668a741b6a274247201e57db724",
+      "adopted_upstream": "https://github.com/typesafe-ai/skills",
+      "adopted_revision": "302eea662c54bca6730873fe245bec1d69ebc23d",
+      "adopted_path": "skills/typesafe-ai",
+      "reviewed": "2026-12-13"
     }
   ]
 }
