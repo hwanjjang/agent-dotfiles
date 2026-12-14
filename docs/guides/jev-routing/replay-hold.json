@@ -1,0 +1,78 @@
+{
+  "recommendation": null,
+  "response": {
+    "answers": {
+      "depth": {
+        "confidence": 1,
+        "probabilities": {
+          "0": 0.0,
+          "1": 0.0,
+          "2": 0.0,
+          "3": 1.0,
+          "4": 0.0
+        },
+        "score": 3,
+        "type": "score"
+      },
+      "domain": {
+        "choice": "logic",
+        "confidence": 1,
+        "probabilities": {
+          "docs": 0.0,
+          "logic": 1.0,
+          "repair": 0.0,
+          "test": 0.0,
+          "visual": 0.0
+        },
+        "type": "choice"
+      },
+      "risk": {
+        "confidence": 1,
+        "probabilities": {
+          "0": 0.0,
+          "1": 0.0,
+          "2": 1.0
+        },
+        "score": 2,
+        "type": "score"
+      }
+    },
+    "model": "jev-1.14.0"
+  },
+  "sha256": "fce93ebd03a0f0d30119241ffc7fd6170ae24b37a9f37ed7efecfbf82ecbdf48",
+  "task": {
+    "candidates": [
+      {
+        "effort": "low",
+        "model": "codex/gpt-6-luna",
+        "remainingPct": 12,
+        "supported_efforts": [
+          "low"
+        ],
+        "tier": 1
+      }
+    ],
+    "checks": [
+      "The new label appears.",
+      "The stored value is unchanged."
+    ],
+    "kind": "build",
+    "readiness": {
+      "dependencies": [],
+      "failure_check": "offline leaves queue intact",
+      "inputs": "client v1",
+      "outcome": "PASS",
+      "ownership": "uploader only",
+      "split": false,
+      "unresolved": [],
+      "verification": "run reconnect test"
+    },
+    "revision": "example-v1",
+    "rubric": "build-v1",
+    "scope": "task",
+    "strategy": "grouped-v1",
+    "summary": "Rename a status label. Preserve the stored value.",
+    "task_id": "example-label"
+  },
+  "version": 1
+}

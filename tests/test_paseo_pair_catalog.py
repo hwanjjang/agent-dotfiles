@@ -46,7 +46,12 @@ class PairCatalogTests(unittest.TestCase):
             live("claude-haiku-5-5", "off", "low"), live("claude-haiku-4-5", "medium"),
             live("claude-haiku-5-6[1m]", "low"), live("claude-fable-5-2", "high")]
         check("claude/claude-haiku-5-5", "off")
+        catalog.validate(cfg, dict(kind="build", pool="all-pairs-v1", simulation=True,
+                                  candidates=[dict(model="claude/claude-haiku-5-5", effort="off")]))
         check("claude/claude-fable-5-2", "high", "review")
+        for kind in ("plan", "investigation"):
+            with self.assertRaises(ValueError):
+                check("claude/claude-fable-5-2", "high", kind)
         for name, effort in [("haiku-4-5", "medium"), ("haiku-5-5", "high"), ("fable-5-2", "high")]:
             with self.assertRaises(ValueError):
                 check("claude/claude-" + name, effort)
@@ -54,3 +59,19 @@ class PairCatalogTests(unittest.TestCase):
             usage[:] = [report("claude", weekly=quota)]
             with self.assertRaises(ValueError):
                 check("claude/claude-haiku-5-5", "low")
+
+    def test_group_catalog_filters_before_call_and_keeps_order(self):
+        rows = [dict(model="codex/gpt-6.2-sol", efforts=["low","high"],
+                     remainingPct=4, modeCeiling="full-access")]
+        pairs = [dict(model=rows[0]["model"], tier=1, effort=e) for e in ("medium", "low")]
+        self.assertEqual(catalog.groups(rows, pairs, 5), [])
+        rows[0]["remainingPct"] = 5
+        choices = catalog.groups(rows, pairs, 5)
+        self.assertEqual([x["effort"] for x in choices], ["low"])
+        self.assertEqual(choices[0]["supported_efforts"], ["low","high"])
+        rows[0]["modeCeiling"] = "auto"
+        self.assertEqual(catalog.groups(rows, pairs, 5), [])
+        rows[0]["modeCeiling"] = "full-access"
+        for quota in (None, 0, True, -1, 102):
+            rows[0]["remainingPct"] = quota
+            self.assertEqual(catalog.groups(rows, pairs), [])

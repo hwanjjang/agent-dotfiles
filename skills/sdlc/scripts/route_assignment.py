@@ -10,8 +10,9 @@ import re
 import sys
 
 if __package__:
-    from . import model_effort_router as router
+    from . import grouped_routing as grouped, model_effort_router as router
 else:
+    import grouped_routing as grouped
     import model_effort_router as router
 
 require, text = router.require, router.text
@@ -50,12 +51,20 @@ def readiness(brief):
 
 
 def prepare(task):
-    require(isinstance(task, dict) and task.get('kind') in ('build', 'review', 'design-review')
+    require(isinstance(task, dict) and ('strategy' not in task or task['strategy'] == grouped.STRATEGY),
+            'Unknown assignment strategy')
+    axes = 'strategy' in task
+    if axes:
+        require(task.get('simulation', False) is False and
+                task.get('pool', grouped.POOL) == grouped.POOL, 'Invalid pool or simulation')
+    kinds = grouped.ROLES if axes else ('build', 'review', 'design-review')
+    require(text(task.get('kind')) and task['kind'] in kinds
             and task.get('scope') in ('task', 'issue')
             and all(text(task.get(k)) for k in ('task_id', 'revision', 'summary'))
             and isinstance(task.get('checks'), list) and task['checks'] and all(map(text, task['checks'])),
             'Invalid assignment')
     build = task['kind'] == 'build'
+    review = task['kind'] in ('review', 'design-review')
     if build:
         readiness(task.get('readiness'))
         brief = task['readiness']
@@ -63,7 +72,7 @@ def prepare(task):
         if brief['split']:
             require(task['scope'] == 'task' and task['task_id'] == brief['child'],
                     'Route the verified child, not its parent')
-    else:
+    elif review:
         require(text(task.get('author')) and text(task.get('provider'))
                 and task['author'] in FAMILIES and task['provider'] in FAMILIES
                 and task['author'] != task['provider'], 'Resolve an independent provider')
@@ -73,18 +82,21 @@ def prepare(task):
     options = {}
     measured = False
     for i, row in enumerate(rows):
-        require(isinstance(row, dict) and text(row.get('capabilities'))
+        require(isinstance(row, dict) and (axes or text(row.get('capabilities')))
                 and text(row.get('effort')) and re.fullmatch(r'[a-z0-9_-]+', row['effort']),
                 'Missing capabilities or effort')
         vendor = provider(row.get('model'))
-        require(build or vendor == task['provider'], 'Candidate outside reviewer provider')
+        require(not review or vendor == task['provider'], 'Candidate outside reviewer provider')
         pair = row['model'], row['effort']
         require(pair not in pairs, 'Duplicate model and effort')
         pairs.add(pair)
         measured |= bool({'assigned', 'accepted', 'total', 'unit', 'cohort', 'source', 'revision'} & row.keys())
-        options[f'c{i}'] = {k: row[k] for k in ('capabilities', 'effort')}
+        if not axes:
+            options[f'c{i}'] = {k: row[k] for k in ('capabilities', 'effort')}
     gap = task.get('gap_pp', 0)
     require(router.number(gap) and 0 <= gap <= 100, 'Invalid margin')
+    if axes:
+        return grouped.request(task, measured)
     if measured:
         body = router.jev_request(task)
         body['state']['work'] = task['kind']
@@ -103,6 +115,8 @@ def prepare(task):
 
 def decide(task, response):
     body = prepare(task)
+    if 'strategy' in task:
+        return grouped.choose(task, body, response)
     if 'pick' not in body['questions']:
         return router.choose(task, router.judge(body, response), task.get('gap_pp', 0))
     require(isinstance(response, dict) and response.get('model') == body['model']
@@ -127,15 +141,38 @@ def binding(task):
     return hashlib.sha256(router.encode([task, prepare(task)])).hexdigest()
 
 
-def route(task, path):
-    require(not path.exists(), 'Use a new record path')
+def preflight(task, catalog_path=None):
     body = prepare(task)
+    if 'strategy' in task:
+        require(__package__ == 'skills.sdlc.scripts' and catalog_path is not None
+                and task.get('pool') == grouped.POOL,
+                'Grouped routing requires the repository module, --catalog and a complete ordered pool')
+        from scripts import assignment_pool
+        grouped.pair_evidence.fresh(task)
+        assignment_pool.check(router.read_json(catalog_path), task)
+    else:
+        require(catalog_path is None, '--catalog is for grouped routing')
+    return body
+
+
+def route(task, path, *, catalog_path=None):
+    require(not path.exists(), 'Use a new record path')
+    body = preflight(task, catalog_path)
     response = router.send(body)
     result = decide(task, response)
-    answers = {k: {f: a[f] for f in ('type', 'choice', 'confidence', 'probabilities')}
-               for k, a in response['answers'].items()}
+    fields = ('type', 'choice', 'confidence', 'probabilities')
+    if 'strategy' in task:
+        answers = {k: {f: answer[f] for f in (*fields, 'score') if f in answer}
+                   for k, answer in response['answers'].items()}
+    else:
+        answers = {k: {f: answer[f] for f in fields} for k, answer in response['answers'].items()}
     record = dict(version=1, task=task, sha256=binding(task), recommendation=result,
                   response=dict(model=response['model'], answers=answers))
+    usage = response.get('usage')
+    if 'strategy' in task and isinstance(usage, dict):
+        count = usage.get('input_tokens')
+        if type(count) is int and 0 < count <= 10**10:
+            record['jev_input_tokens'] = count
     with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'wb') as stream:
         stream.write(router.encode(record) + b'\n')
     return record
@@ -157,19 +194,21 @@ def main(validate_live=None):
     command.add_argument('--replay', action='store_true')
     command.add_argument('--check', action='store_true')
     parser.add_argument('--record', type=Path)
+    parser.add_argument('--catalog', type=Path, help='Repository module only, refresh the full pool')
     args = parser.parse_args()
     if args.send_to_jev != bool(args.record):
         parser.error('Live routing requires --record and only live routing writes records')
     try:
         data = router.read_json(args.file)
-        if not args.replay:
+        require(not args.replay or args.catalog is None, 'Replay uses the recorded catalog facts')
+        if not args.replay and validate_live is not None and isinstance(data, dict) and 'strategy' not in data:
             prepare(data)
-            if validate_live is not None:
-                validate_live(data)
+            validate_live(data)
         if args.check:
+            preflight(data, args.catalog)
             print('{"valid":true}')
             return 0
-        result = replay(data) if args.replay else route(data, args.record)['recommendation']
+        result = replay(data) if args.replay else route(data, args.record, catalog_path=args.catalog)['recommendation']
     except (ValueError, TypeError, KeyError, OSError, OverflowError, RecursionError, http.client.HTTPException) as exc:
         print(str(exc) if isinstance(exc, router.Abstain) else type(exc).__name__, file=sys.stderr)
         result = None

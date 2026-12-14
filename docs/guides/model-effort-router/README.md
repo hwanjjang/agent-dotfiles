@@ -4,6 +4,9 @@ Use the [router](../../../scripts/model_effort_router.py) for a shadow compariso
 
 For operational routing use [the SDLC assignment procedure](../../../skills/sdlc/references/assignment-routing.md).
 It checks readiness and independent reviewer eligibility before comparing pairs.
+Follow the [routing principle](../../../skills/sdlc/references/assignment-routing.md#routing-principle)
+and use the [grouped pilot](../../../skills/jev-routing/SKILL.md) for role-specific three-axis trials.
+The [pilot CLI guide](../jev-routing/README.md) shows grouped replay, a hold and whole-task auditing.
 This guide describes the standalone comparison and historical replay interface.
 
 ## Try a synthetic decision offline

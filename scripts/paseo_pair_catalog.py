@@ -75,11 +75,11 @@ def paseo(*args):
         raise ValueError("Cannot refresh Paseo") from exc
 
 
-def inventory(config, review=False, launchers=None):
+def inventory(config, review=False, launchers=None, *, audit=False):
     entries = config["workers"] + (config.get("reviewOnly", []) if review else [])
     usage = paseo("usage", "ls", "--refresh")
     models = {}
-    for entry in entries:
+    for i, entry in enumerate(entries):
         floor = entry["model"]
         launcher = floor.split("/")[0]
         if launchers is not None and launcher not in launchers:
@@ -87,16 +87,56 @@ def inventory(config, review=False, launchers=None):
         if launcher not in models:
             models[launcher] = paseo("provider", "models", launcher)
         result = latest(floor, models[launcher])
-        if result:
-            model, efforts = result
-            yield dict(model=model, efforts=efforts, remainingPct=headroom(model, usage),
-                       modeCeiling=entry.get("modeCeiling"))
+        if not result and not audit:
+            continue
+        model, efforts = result or (floor, [])
+        row = dict(model=model, efforts=efforts, modeCeiling=entry.get("modeCeiling"),
+                   remainingPct=headroom(model, usage) if result else None)
+        if audit:
+            row.update(reviewOnly=i >= len(config["workers"]),
+                       explicitBuilderOnly=entry.get("explicitBuilderOnly", False))
+        yield row
+
+
+def snapshot(config):
+    return list(inventory(config, review=True, audit=True))
+
+
+def mode_allowed(row):
+    mode = "bypassPermissions" if row["model"].startswith("claude/") else "full-access"
+    return row.get("modeCeiling") == mode
+
+
+def groups(rows, pairs, reserve=0):
+    """Intersect an ordered local policy with a fresh, role-specific inventory."""
+    if type(reserve) not in (int, float) or not 0 <= reserve <= 100:
+        raise ValueError("Invalid quota reserve")
+    available = {}
+    for row in rows:
+        name = row["model"]
+        if name in available:
+            raise ValueError("Ambiguous catalog entry")
+        available[name] = row
+    chosen = []
+    for pair in pairs:
+        name = pair["model"]
+        row = available.get(name)
+        if not row or not mode_allowed(row) or pair["effort"] not in row["efforts"]:
+            continue
+        pct = row.get("remainingPct")
+        if type(pct) in (int, float) and 0 < pct <= 100 and pct >= reserve:
+            chosen.append(dict(pair, remainingPct=pct, supported_efforts=row["efforts"]))
+    return chosen
 
 
 def validate(config, task):
+    if task.get("strategy") == "grouped-v1":
+        from scripts.assignment_pool import check
+        check(config, task)
+        return
     requested = {(r["model"], r["effort"]) for r in task["candidates"]}
     launchers = {model.split("/")[0] for model, _ in requested}
-    rows = inventory(config, task["kind"] != "build", launchers)
+    rows = inventory(config, task["kind"] in ("review", "design-review"), launchers)
     available = {(r["model"], e) for r in rows if (r["remainingPct"] or 0) > 0 for e in r["efforts"]}
     if not requested or requested - available:
         raise ValueError("Refresh candidates and quota before routing")

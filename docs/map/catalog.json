@@ -1365,6 +1365,85 @@
       }
     },
     {
+      "id": "jev-routing",
+      "title": "Jev routing",
+      "kind": "skill",
+      "group": "content",
+      "status": "available",
+      "source": "skills/jev-routing/SKILL.md",
+      "summary": "Evaluate one ready assignment on three axes and choose a model and effort in code for an opt-in pilot.",
+      "when": [
+        "A grouped pilot or offline replay is explicitly requested."
+      ],
+      "usage": "Use jev-routing with one role brief, a fresh eligible pair inventory and a fixed evaluation plan.",
+      "behavior": [
+        "Audit every configured pair by role, quota, host mode and reviewer independence. Keep the inventory local.",
+        "Require the repository module and fresh complete ordered pool for grouped preflight or send.",
+        "Assess domain, depth and risk. Apply local group floors and compare costs at similar quality.",
+        "Replay the recommendation and verify the actual assignment and outcome.",
+        "Recover text usage from dedicated sessions offline and report missing costs.",
+        "Compare matched local outcomes and external benchmarks within eligible groups.",
+        "Evaluate investigation, planning and independent review depth using role-specific checks.",
+        "Compare implementation depth and quality on held-out cases with fixed risk floors.",
+        "Verify autonomous worker attribution and repeated task results before promotion."
+      ],
+      "outputs": [
+        "An exact pair or an explicit hold, with replay and verification limits."
+      ],
+      "tags": [
+        "sdlc",
+        "routing",
+        "jev"
+      ],
+      "explanation": {
+        "example": {
+          "situation": "A builder must fix a retry race.",
+          "youType": "Use jev-routing to replay this build assignment offline.",
+          "whatHappens": [
+            "Validate readiness and the request binding.",
+            "Check depth and risk against eligible tiers.",
+            "Compare the recorded pair and the replay."
+          ],
+          "youGet": "A verified decision or an explicit reason to hold."
+        },
+        "flows": [
+          [
+            "Role brief",
+            "Eligibility",
+            "Jev judgments",
+            "Local selection",
+            "Verify results"
+          ]
+        ],
+        "adaptation_notes": [
+          "Grouped routing is an opt-in experiment. Its thresholds require calibration."
+        ],
+        "calls": [],
+        "sources": [
+          {
+            "label": "Routing contract",
+            "source": "skills/sdlc/references/assignment-routing.md"
+          },
+          {
+            "label": "Pilot provenance",
+            "source": "skills/jev-routing/provenance.json"
+          },
+          {
+            "label": "Full candidate audit",
+            "source": "scripts/assignment_pool.py"
+          },
+          {
+            "label": "Text API equivalents and coverage",
+            "source": "skills/sdlc/references/execution-records.md"
+          },
+          {
+            "label": "Offline CLI guide",
+            "source": "docs/guides/jev-routing/README.md"
+          }
+        ]
+      }
+    },
+    {
       "id": "sdlc",
       "title": "Sdlc",
       "kind": "skill",
@@ -4319,6 +4398,11 @@
       "from": "typesafe-ai",
       "to": "model-effort-router",
       "label": "Guides changes to the Jev requests of"
+    },
+    {
+      "to": "model-effort-router",
+      "label": "Uses the comparison method in",
+      "from": "jev-routing"
     }
   ]
 }

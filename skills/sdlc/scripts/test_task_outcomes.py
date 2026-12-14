@@ -1,0 +1,58 @@
+import test_execution_report as fixtures
+import task_outcomes as outcomes
+
+
+class Costs(fixtures.SnapshotCase):
+    def test_rollup_charges_failed_tasks_and_all_roles_once(self):
+        first = self.execution(status='failed')
+        self.evaluation(first, 'rejected')
+        self.evaluation(self.retry(first))
+        self.evaluation(self.execution(task=first['task'], stage='pr-review'))
+        self.evaluation(self.execution(), 'rejected')
+        self.stage(task=first['task'])
+        result = outcomes.report(self.snapshot)['synthetic']
+        self.assertEqual((result['accepted'], result['rejected'], result['attempts']), (1, 1, 4))
+        self.assertEqual(result['recorded_per_accepted_usd'], 1)
+        self.assertEqual(result['invalid_tasks'], 0)
+
+    def test_old_broken_group_cannot_generate_savings(self):
+        a = self.execution()
+        self.execution(task=a['task'], comparison=a['comparison'])
+        self.evaluation(self.execution(origin='live'))
+        result = outcomes.report(self.snapshot)
+        self.assertEqual(result['synthetic']['invalid_tasks'], 1)
+        self.assertIsNone(result['synthetic']['recorded_per_accepted_usd'])
+        self.assertEqual(result['live']['accepted'], 1)
+
+    def test_unknown_cost_snapshot_or_missing_outcome_blocks_comparison(self):
+        self.evaluation(self.execution(usage='snapshot'))
+        self.evaluation(self.execution(cost_usd=None, cost_basis='unknown'))
+        self.execution()
+        r = outcomes.report(self.snapshot)['synthetic']
+        self.assertEqual(r['unverified'], 1)
+        self.assertEqual(r['missing_cost'], 1)
+        self.assertIsNone(r['recorded_per_accepted_usd'])
+
+    def test_mixed_cost_bases_block_comparison_with_complete_outcomes(self):
+        self.evaluation(self.execution())
+        self.evaluation(self.execution(cost_basis='billed'))
+        result = outcomes.report(self.snapshot)['synthetic']
+        self.assertEqual(result['accepted'], 2)
+        self.assertEqual(result['missing_cost'], 0)
+        self.assertEqual(result['cost_bases'], ['billed', 'estimate'])
+        self.assertIsNone(result['recorded_per_accepted_usd'])
+
+    def test_multiple_assessments_and_correction(self):
+        e = self.execution()
+        self.evaluation(e)
+        review = self.evaluation(e, 'rejected', method='review')
+        self.assertEqual(outcomes.report(self.snapshot)['synthetic']['rejected'], 1)
+        self.evaluation(e, method='review', supersedes=review['id'])
+        self.assertEqual(outcomes.report(self.snapshot)['synthetic']['accepted'], 1)
+
+    def test_stage_only_task_and_failed_review_block_success(self):
+        self.stage()
+        self.evaluation(self.execution(status='failed'))
+        r = outcomes.report(self.snapshot)['synthetic']
+        self.assertEqual((r['unverified'], r['accepted']), (2, 0))
+        self.assertIsNone(r['recorded_per_accepted_usd'])

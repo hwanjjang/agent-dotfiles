@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "origin": "Original local workflow for this repository.",
+  "license": "MIT",
+  "dependencies": [
+    "sdlc",
+    "Python 3.11+",
+    "Paseo CLI for live host inventory",
+    "TypeSafe Jev for authorized live requests"
+  ],
+  "references": [
+    {
+      "url": "https://github.com/typesafe-ai/skills/blob/302eea662c54bca6730873fe245bec1d69ebc23d/skills/typesafe-ai/SKILL.md",
+      "license": "MIT",
+      "use": "Reference for separating semantic questions from deterministic decisions. No upstream code or text copied."
+    }
+  ],
+  "adaptations": [
+    "Keep host eligibility and cost ranking local. Use role-specific briefs and one choice with two scores. Validate against matched outcomes before rollout."
+  ]
+}

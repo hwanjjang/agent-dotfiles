@@ -18,7 +18,7 @@ links, and implementation status. Open the HTML from a local checkout; GitHub's
 file view shows source. See the [map guide](docs/map/README.md) for upkeep and
 the [screenshot walkthrough](docs/manual/catalog.pdf) for a usage example.
 
-**Status:** Initial content collection: 30 skill packages, ten portable policies,
+**Status:** Initial content collection: 31 skill packages, ten portable policies,
 three opt-in Claude Code MCP templates, and an external tool registry. Diagram
 production and screenshot-based PDF manuals are included. Source adoption and
 focused checks are documented. Codex 0.159.2 previously discovered the initial 18 packages in a
@@ -60,6 +60,8 @@ eligible combinations by cost per acceptance at similar success rates. Try a
 synthetic offline replay or opt into a Jev shadow comparison without changing dispatch.
 The optional [Paseo catalog](docs/guides/model-effort-router/README.md#live-paseo-catalog)
 resolves each approved family to its latest release and supported efforts.
+
+The opt-in Jev routing pilot assesses work by domain, depth and risk and selects an eligible pair in code. [Try the offline CLI guide](docs/guides/jev-routing/README.md).
 
 On enabled hosts, [private SDLC records](skills/sdlc/references/execution-records.md)
 link individual attempts and evaluations to committed stage history. Delivery
