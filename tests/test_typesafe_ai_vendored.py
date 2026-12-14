@@ -3,7 +3,8 @@ pinned upstream blobs and match the recorded digests; each record declares the p
 
 A declaration is a JSON member, decoded with repeated member names rejected in every object, or an occurrence of a
 reserved marker in one of the two Markdown records. Markers are counted per occurrence, independently of what
-follows them, and the value is read at the sole occurrence."""
+follows them, also when inline emphasis or code delimiters surround the marker or its words; the value is read at the
+sole occurrence, from the plain declaration only."""
 import hashlib
 import json
 import os
@@ -30,15 +31,21 @@ UPSTREAM_SKILL_URL = f'{UPSTREAM_BLOB_PREFIX}{UPSTREAM_REVISION}/{UPSTREAM_PATH}
 NOTE = 'docs/decisions/typesafe-ai-skill.md'
 UPSTREAM_RECORDS = 'docs/upstream/README.md'
 DECISION_LINK = '(../decisions/typesafe-ai-skill.md)'
+# Inline emphasis and code delimiters that may wrap a marker or any of its words. A marker allows them only at its
+# ends and next to the whitespace between its words, so they never join two words into a marker. No other Markdown
+# syntax is modelled.
+INLINE = r'[`*_]*'
+GAP = rf'{INLINE}[ \t]+{INLINE}'
 # The decision note's reserved label. Each occurrence that is followed by a colon, or that starts a line (after
-# indentation, list, quote or emphasis markers), with or without a colon, is one declaration site.
-NOTE_LABEL = re.compile(r'(?<![A-Za-z0-9])Selected[ \t]+typesafe-ai/skills[ \t]+revision(?![A-Za-z0-9])', re.I)
-NOTE_LABEL_COLON = re.compile(r'[ \t]*[*_]*[ \t]*:')
-NOTE_LINE_START = re.compile(r'[ \t]*(?:(?:[-+*>]|\d+[.)])[ \t]*)*[*_]*')
+# indentation, list, quote, emphasis or code markers), with or without a colon, is one declaration site.
+NOTE_LABEL = re.compile(rf'(?<![A-Za-z0-9])Selected{GAP}typesafe-ai/skills{GAP}revision(?![A-Za-z0-9])', re.I)
+NOTE_LABEL_COLON = re.compile(rf'[ \t]*{INLINE}[ \t]*:')
+NOTE_LINE_START = re.compile(rf'[ \t]*(?:(?:[-+*>]|\d+[.)])[ \t]*)*{INLINE}')
 NOTE_DECLARATION = re.compile(r'Selected typesafe-ai/skills revision: `([0-9a-f]{40})`(?:[ \t].*)?')
-# The upstream records' reserved marker: the standalone package path, with or without backticks or emphasis,
-# followed by the separate word "at".
-IMPORT_MARKER = re.compile(r'(?<![A-Za-z0-9./-])[`*_]*skills/typesafe-ai(?![A-Za-z0-9./-])[`*_]*[ \t]+at(?!\w)', re.I)
+# The upstream records' reserved marker: the standalone package path followed by the separate word "at", either
+# with or without delimiters. "at" ends where no letter or digit follows, also after underscores: "at_" closes
+# emphasis, while "at_least" stays one word.
+IMPORT_MARKER = re.compile(rf'(?<![A-Za-z0-9./-]){INLINE}skills/typesafe-ai(?![A-Za-z0-9./-]){GAP}at(?!_*[^\W_])', re.I)
 IMPORT_DECLARATION = re.compile(r'`skills/typesafe-ai` at `([0-9a-f]{10})`')
 
 
@@ -61,6 +68,16 @@ def reject_repeated_members(pairs):
 
 def line_number(text, offset):
     return text.count('\n', 0, offset) + 1
+
+
+def note_sites(note):
+    """The reserved label's occurrences that a colon follows or that start a line."""
+    sites = []
+    for label in NOTE_LABEL.finditer(note):
+        line_start = note.rfind('\n', 0, label.start()) + 1
+        if NOTE_LABEL_COLON.match(note, label.end()) or NOTE_LINE_START.fullmatch(note, line_start, label.start()):
+            sites.append(label)
+    return sites
 
 
 def paragraph_spans(text):
@@ -148,11 +165,7 @@ class VendoredTypesafeAiTests(unittest.TestCase):
 
     def test_decision_note_declares_the_pinned_revision(self):
         note = (ROOT / NOTE).read_text()
-        sites = []
-        for label in NOTE_LABEL.finditer(note):
-            line_start = note.rfind('\n', 0, label.start()) + 1
-            if NOTE_LABEL_COLON.match(note, label.end()) or NOTE_LINE_START.fullmatch(note, line_start, label.start()):
-                sites.append(label)
+        sites = note_sites(note)
         lines = [line_number(note, site.start()) for site in sites]
         self.assertEqual(len(sites), 1, f'{NOTE}: expected exactly one revision declaration site (the reserved label '
                          f'followed by a colon or starting a line), found {len(sites)} at lines {lines}')
@@ -199,6 +212,37 @@ class VendoredTypesafeAiTests(unittest.TestCase):
         license_text = self.files['LICENSE'].decode()
         self.assertIn('MIT License', license_text)
         self.assertIn('Permission is hereby granted, free of charge', license_text)
+
+
+class MarkerOccurrenceTests(unittest.TestCase):
+    """Synthetic lines for the marker grammar, independent of the checkout."""
+
+    def test_delimiters_around_marker_words_still_count(self):
+        for text in ['Selected `typesafe-ai/skills` revision: `0123456789`',
+                     'See Selected _typesafe-ai/skills_ **revision**: x',
+                     'See `Selected typesafe-ai/skills revision`: x',
+                     '> - `Selected typesafe-ai/skills revision`',
+                     '*Selected* typesafe-ai/skills revision']:
+            with self.subTest(text=text):
+                self.assertEqual(len(note_sites(text)), 1)
+        for text in ['_`skills/typesafe-ai` at_ `0123456789`',
+                     '`skills/typesafe-ai` **at** `0123456789`',
+                     '`skills/typesafe-ai` `at` `0123456789`',
+                     '__skills/typesafe-ai at__']:
+            with self.subTest(text=text):
+                self.assertEqual(len(IMPORT_MARKER.findall(text)), 1)
+
+    def test_references_and_joined_words_do_not_count(self):
+        for text in ['See the Selected `typesafe-ai/skills` revision above.',
+                     'See Selected_typesafe-ai/skills_revision: x',
+                     'The Selected typesafe-ai/skills revision_count: 3']:
+            with self.subTest(text=text):
+                self.assertEqual(note_sites(text), [])
+        for text in ['See `skills/typesafe-ai` for details and `skills/typesafe-ai/SKILL.md` at the pin.',
+                     'Use `skills/typesafe-ai` at_least once.',
+                     'See skills/typesafe-ai_at or `skills/typesafe-ai`_at_ here.']:
+            with self.subTest(text=text):
+                self.assertEqual(IMPORT_MARKER.findall(text), [])
 
 
 if __name__ == '__main__':

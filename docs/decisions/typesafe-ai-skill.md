@@ -241,13 +241,15 @@ marker, also in examples, quotes and code blocks, and reads the value only at th
 occurrence. The markers are reserved in those two files:
 
 - in this note, the revision label of the declaration above when a colon follows it, and
-  when it starts a line, also after indentation or a list, quote or emphasis marker, so a
-  wrapped prose line must not begin with it;
+  when it starts a line, also after indentation or a list, quote, emphasis or code marker,
+  so a wrapped prose line must not begin with it;
 - in the upstream records, the package path followed by the separate word "at", even in
   an ordinary sentence.
 
-To discuss a marker in either file, quote it without its colon or its "at", and not at the
-start of a line.
+A marker still counts when emphasis or inline code delimiters surround it or any of its
+words; the value is read only from the plain declaration. No other Markdown syntax is
+modelled. To discuss a marker in either file, quote it without its colon or its "at", and
+not at the start of a line.
 
 Two limits are accepted. A revision, tag or date written into free prose is not checked, so
 prose needs review when the pin moves. The guard assumes a stable checkout: it does not
