@@ -1,8 +1,22 @@
 # Route a verified assignment
 
-The coordinator determines the work and eligible providers. Jev chooses only
-a model and effort. The coordinator controls dispatch, permissions and retries.
+The coordinator defines the work and eligible providers and controls dispatch,
+permissions and retries.
 Use the installed SDLC scripts or the matching source revision.
+
+## Routing principle
+
+**Decide in code whenever the rules and facts determine the answer. Ask Jev
+only for judgments that require interpreting meaning or context.**
+
+Before calling Jev, use code to exclude model and effort pairs that fail
+quota, host support, permission or reviewer independence checks. Keep quota
+figures out of Jev requests. Apply acceptance thresholds and calculate cost per
+accepted task locally from comparable measurements.
+
+For the opt-in [grouped pilot](../../jev-routing/SKILL.md), Jev assesses the
+work. Code selects an eligible pair. Without a strategy field the existing
+candidate comparison below remains in effect.
 
 ## Prepare one unit
 
@@ -81,6 +95,127 @@ Prepare a private JSON file. This fictional build uses one supported combination
   Choice question. This provisional choice makes no cost or success claim.
   Mixed or partial measurements are invalid.
 
+### Calibrate depth by role
+
+For a grouped pilot, set the optional top-level `rubric` to `role-v1` for
+`investigation`, `plan`, `design-review` or `review`. For `build`, use `build-v1` to test
+implementation depth separately. Omit the field for default and legacy requests.
+Each rubric selects five depth anchors in
+[grouped_routing.py](../scripts/grouped_routing.py). Keep the same sanitized
+state, domain and risk questions. Preserve the original request on replay.
+Compare a new rubric separately before using it for dispatch.
+
+Evaluate the assigned work with independent checks.
+
+- Builder. State the input, output, invariants, remaining decisions and resource
+  bounds. A direct transformation with no design choice can qualify for the
+  lowest tier. Compare against a higher-effort control on fresh cases. Require
+  correct outputs and preserved inputs where specified. Keep quota, uncertainty
+  and risk floors intact. Report which pairs ran and which were only simulated.
+- Researcher. Reproduce the relevant observation, check source coverage and
+  flag unsupported claims or unresolved uncertainty.
+- Planner. Verify prerequisites, compatibility, executable acceptance checks
+  and handoff completeness. Track rework caused by missing requirements.
+- Design reviewer. Challenge assumptions with counterexamples such as
+  equivalent inputs in a different order. Check unresolved blockers.
+- Code reviewer. Measure missed defects and false alarms separately. Keep
+  classification of supplied findings separate from independent defect
+  discovery. Recheck the corrected candidate against the original checks.
+
+Compare like tasks within a role and launcher. Include retries and downstream
+rework in cost per accepted task. Record the first result before correction.
+A depth score estimates required reasoning. Validate quality with held-out
+cases before lowering the effort or changing defaults.
+
+### Compare reviewed evidence in the grouped pilot
+
+For a full-pool pilot, attach an optional `evidence` object to the
+candidate-free brief. Keep the reviewed snapshot local. The binding covers
+it, while Jev receives only the work description and checks. Set an expiry
+at review time. Recheck on model, harness, pricing or quota changes.
+The live command rejects expired data. Replay uses the original snapshot.
+
+```json
+{
+  "version": 2,
+  "role": "build",
+  "domain": "logic",
+  "as_of": "2026-12-01",
+  "expires": "2026-12-31",
+  "external": [{
+    "source": "https://example.org/evaluation",
+    "revision": "example-release",
+    "unit": "task",
+    "results": [
+      {"model":"codex/gpt-6.1-terra","effort":"medium","score":80,"usd":0.08,"fallback":"off"},
+      {"model":"claude/claude-sonnet-5-5","effort":"medium","score":82,"usd":0.12,"fallback":"off"}
+    ]
+  }]
+}
+```
+
+These numbers are synthetic. Review the actual release, launcher, effort,
+task set, permissions, cost basis and fallback policy first. Order sources
+by relevance before observing candidate outcomes. Store source revisions,
+dates and known limitations with the private study. Use hands-on reports
+to identify failure modes and design checks. Exclude duplicates and
+reposts. Never count an external score or anecdote as a local pass.
+
+The pilot compares only the matching role and Jev domain. Within the first
+eligible tier it compares low effort at tier one, through medium at tier two
+and through high above that. The first source covering the default and a
+peer supplies a provisional comparison. Require a score at least as high
+as the default and cost no higher in the same unit (`task` or `prompt`).
+Prefer lower cost, then higher score, then the default. Version 1 ranked
+by score first and is retained only for replay. Exclude known automatic
+fallbacks. Unspecified fallback remains provisional. Do not mix units or
+scores across sources. Without a comparison retain the original order.
+
+Optionally add a separate `local` object with `tier` (the required floor),
+`revision` (the frozen protocol) and `results`. Each result supplies
+`model`, `effort`, a positive all-in USD `total` and `outcomes` mapping
+the same opaque case IDs to Boolean final outcomes. Include every failure,
+retry, review and routing charge exactly once. Omit incomplete comparisons.
+For example, one row could contain `"outcomes":{"case-a":true,"case-b":false}`.
+Two or more eligible matched results take priority, comparing pass counts
+first and cost per pass second. Hold when every matched result failed.
+Never combine this input with the legacy measured candidate fields.
+Validate sample independence and coverage before use. A pilot win alone
+does not justify an operational change.
+
+
+### Validate a group on repeated tasks
+
+Use this procedure before promoting a grouped pilot. The coordinator owns
+the comparison. The router checks input structure and replays the decision.
+
+1. Freeze each workload, role, acceptance tests, harness, retry budget and
+   comparison pairs before dispatch. Check that the starting revision fails
+   the relevant test and the reference passes. Reserve independent tasks for
+   validation. Keep answers and repository history out of the worker input.
+2. Run the same inputs in fresh sessions. Rotate task order and record
+   launcher, model, effective effort, mode, parent and child IDs privately.
+   After sending work, wait for the response to that request and a terminal
+   status. An idle snapshot can precede delivery. Before archiving, verify
+   the result and capture usage. Preserve interrupted attempts and link
+   replacements. Keep infrastructure failures distinct from model errors.
+3. Report passes, failure cases, mean cost and sample standard deviation for
+   each workload and pair. Repetitions estimate variability on a single task.
+   Count independent tasks separately. Check for regressions per workload
+   before pooling. A passing implementation alone measures one stage.
+4. Apply the eligibility and risk floors first. Use external comparisons
+   within their measured scope until matched local completion data exist.
+   Require quality on the held-out tasks. Among equally successful pairs,
+   minimize total cost per accepted task including failures, rework, routing
+   and independent reviews. Leave this metric unknown when any required cost
+   is missing or no task passed. Keep incomplete or mixed cohorts out of
+   the local evidence panel.
+5. For an autonomous trial, verify each child belongs to the tested coordinator
+   and the observed assignment matches the saved route. Bind both independent
+   code reviews to the same tested candidate. Record manual interventions
+   separately. Preserve the current policy if the evidence cannot support a
+   change.
+
 ## Check and execute
 
 From the SDLC skill directory, with private absolute paths in TASK and RECORD,
@@ -94,7 +229,16 @@ python3 scripts/route_assignment.py "$TASK" --send-to-jev --record "$RECORD"
 python3 scripts/route_assignment.py "$RECORD" --replay
 ```
 
-The projection sends the work kind, scope, summary, checks, anonymous candidate
+For an explicit `grouped-v1` task, use the repository module from the root.
+Build the full ordered pool with `python3 -m scripts.assignment_pool` from an
+approved catalog. Both `--check` and `--send-to-jev` require
+`python3 -m skills.sdlc.scripts.route_assignment "$TASK" --catalog "$CONFIG"`
+with the corresponding switch and a fresh `--record` path for live routing.
+The module refreshes Paseo inventory before each preflight or send. Rebuild
+the task if recorded pool facts differ from the fresh eligible pool. Replay
+historical fixed-pool records with `--replay` alone. See the [offline CLI guide](../../../docs/guides/jev-routing/README.md).
+
+The default projection sends the work kind, scope, summary, checks, anonymous candidate
 capabilities and effort, and measured cohort and counts when present. Review
 all free text for leaks. Keep the task and record private. Bind a review's
 `route` to the record using its repository-relative path and file SHA-256.

@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,49 @@ def uid():
 
 
 class RecordTests(unittest.TestCase):
+    def test_disconnected_root_fork_or_cross_stage_rejected(self):
+        self.call(self.row, offline=True, strict_chain=True)
+        other = dict(self.row, id=uid())
+        with self.assertRaises(ValueError):
+            self.call(other, strict_chain=True)
+        retry = dict(other, retry_of=self.row['id'])
+        for field, value in [('stage', 'pr-review'), ('task', uid()),
+                             ('origin', 'pilot'), ('retry_of', uid())]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.call(dict(retry, **{field: value}), strict_chain=True)
+        self.assertFalse(self.calls)
+        self.call(retry, offline=True, strict_chain=True)
+        self.assertEqual(self.call(retry, offline=True, strict_chain=True)['pending'], 2)
+        with self.assertRaises(ValueError):
+            self.call(dict(retry, id=uid()), strict_chain=True)
+        with self.assertRaises(ValueError):
+            self.call(dict(retry, effort='low'), strict_chain=True)
+        self.assertFalse(self.calls)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            self.assertEqual({r[0] for r in conn.execute('SELECT id FROM events')}, {self.row['id'], retry['id']})
+
+    def test_strict_missing_predecessor_can_be_reconciled(self):
+        retry = dict(self.row, id=uid(), retry_of=self.row['id'])
+        with self.assertRaises(ValueError):
+            self.call(retry, strict_chain=True)
+        self.assertFalse(self.calls)
+        self.call(self.row, offline=True, strict_chain=True)
+        self.assertEqual(self.call(retry, strict_chain=True)['pending'], 0)
+        expected = {f"model-effort-router/v1/executions/{item['id']}.json": records.encode(item)
+                    for item in (self.row, retry)}
+        self.assertEqual(self.objects, expected)
+        self.assertEqual(self.call(retry, strict_chain=True)['delivered'], 0)
+
+    def test_default_writer_retains_historical_retry_acceptance(self):
+        cross_stage = dict(self.row, id=uid(), stage='pr-review', retry_of=self.row['id'])
+        fork = dict(self.row, id=uid(), retry_of=self.row['id'])
+        another_root = dict(self.row, id=uid())
+        # Record the retry first, so the initial write also covers a missing predecessor.
+        for count, item in enumerate((cross_stage, self.row, fork, another_root), 1):
+            self.assertEqual(self.call(item, offline=True)['pending'], count)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertEqual(len(self.objects), 4)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -127,8 +171,16 @@ class RecordTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call(manifest, stage=(*binding[:3], 0))
 
+        stage_key, = self.objects
+        self.call(self.row, strict_chain=True)
+        self.call(dict(self.row, id=uid(), retry_of=self.row['id']), strict_chain=True)
+        sent_before_replay = len(self.calls)
+        self.call(manifest, stage=binding)
+        self.assertEqual(self.objects[stage_key], data)
+        self.assertEqual(len(self.objects), 3)
+        self.assertEqual(len(self.calls), sent_before_replay)
+
     def test_lost_local_ack_and_cli_recovery(self):
-        import sqlite3
         self.call(self.row)
         with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
             conn.execute('UPDATE events SET sent=0')

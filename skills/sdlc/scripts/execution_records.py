@@ -185,7 +185,28 @@ def deliver(store, cfg, data):
             and head.get('ServerSideEncryption') == 'aws:kms')
 
 
-def process(store, event=None, *, stage=None, offline=False, limit=4):
+def check_append(conn, row):
+    """A new local attempt must start a comparison or extend its one current tail."""
+    if row['kind'] != 'execution':
+        return
+    prior = {}
+    for body, in conn.execute('SELECT body FROM events'):
+        item = json.loads(body, object_pairs_hook=unique)
+        if item.get('comparison') == row['comparison']:
+            require(all(item[k] == row[k] for k in ('task', 'origin', 'stage')))
+            prior[item['id']] = item
+    if not prior:
+        require('retry_of' not in row)
+        return
+    # Walk backwards. This rejects forks, cycles, dangling links and multiple roots.
+    cursor = row.get('retry_of')
+    while cursor is not None:
+        require(cursor in prior)
+        cursor = prior.pop(cursor).get('retry_of')
+    require(not prior)
+
+
+def process(store, event=None, *, stage=None, offline=False, limit=4, strict_chain=False):
     private(store, directory=True)
     cfg = destination(store)
     require(type(limit) is int and 1 <= limit <= 32)
@@ -197,6 +218,7 @@ def process(store, event=None, *, stage=None, offline=False, limit=4):
         else:
             require(isinstance(row, dict) and row.get('kind') in ('execution', 'evaluation'))
         validate(row)
+    require(not strict_chain or (row is not None and row['kind'] == 'execution'))
 
     db = store / 'outbox.sqlite3'
     try:
@@ -213,6 +235,9 @@ def process(store, event=None, *, stage=None, offline=False, limit=4):
             require(conn.execute('SELECT config FROM target WHERE id=1').fetchone()[0] == encode(cfg))
             if row:
                 data = encode(row)
+                # The preceding write to target serializes writers in this transaction.
+                if strict_chain and not conn.execute('SELECT 1 FROM events WHERE id=?', (row['id'],)).fetchone():
+                    check_append(conn, row)
                 conn.execute('INSERT OR IGNORE INTO events(id,body) VALUES (?,?)', (row['id'], data))
                 require(conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()[0] == data)
 
@@ -241,6 +266,7 @@ def main():
     parser.add_argument('--store', type=Path, required=True)
     parser.add_argument('--event', type=Path)
     parser.add_argument('--offline', action='store_true')
+    parser.add_argument('--strict-chain', action='store_true', help='Check the retry chain for a pilot execution')
     parser.add_argument('--limit', type=int, default=4)
     parser.add_argument('--root', type=Path)
     parser.add_argument('--task')
@@ -254,7 +280,7 @@ def main():
                 else all(v is None for v in binding))
         require(not a.offline or a.command != 'flush')
         summary = process(a.store, a.event, stage=binding if a.command == 'stage' else None,
-                          offline=a.offline, limit=a.limit)
+                          offline=a.offline, limit=a.limit, strict_chain=a.strict_chain)
     except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, OverflowError, RecursionError):
         print('Check private inputs, committed history, store permissions and identity conflicts.',
               file=sys.stderr)

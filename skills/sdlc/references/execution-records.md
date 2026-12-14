@@ -116,3 +116,135 @@ Read the report, format 1, as follows.
 - `cost.total_usd` sums every attempt, failed ones included. `cost.per_accepted_usd` divides that sum by the comparisons whose final outcome is `accepted`. Both are rounded to six decimals. Both are `null` unless every attempt carries a cost on one basis, and `per_accepted_usd` is also `null` without an accepted comparison. `basis`, `usage` and `missing` show the coverage.
 
 Cost covers only the attempts of a comparison. A review or verification recorded as its own comparison is not added to the work it checked. Small groups say little, and a pilot still promotes no model. Treat a report built from real records as private.
+
+## Audit whole tasks
+
+Run `python3 scripts/task_outcomes.py "$SNAPSHOT"` against the same local
+snapshot layout as the per-pair report. Use a separate snapshot per comparable
+cohort and policy arm. Assign a distinct task UUID to each replicate. Include
+all roles, failed attempts and retries and their costs.
+
+The format-1 per-pair report accepts at most one active evaluation chain per
+execution and refuses a snapshot with independent active evaluations
+(`evaluation-conflict`). The whole-task audit combines independent evaluations
+by consensus and requires one stage per retry chain. Format 1 can report an
+otherwise valid cross-stage retry, while the whole-task audit counts
+the affected task as invalid and suppresses the cost ratio for its origin.
+For new records intended for both reports, keep retry chains within a stage
+and record at most one active evaluation chain per execution.
+
+Use `record --strict-chain` when you want the pilot writer to validate a new
+attempt as it queues it. Start a comparison locally and extend its single
+recorded tail in the same store, stage, origin and task. A rejected append
+creates no execution row and triggers no delivery. If the predecessor is
+missing, recover its original reviewed record and append or reconcile it in
+the same store. Then submit the retained retry with the same ID, link and bytes.
+If the predecessor cannot be recovered, retain the unresolved record for
+reconciliation. Identical submissions are idempotent. With the default
+writer, chain consistency is evaluated when a snapshot is reconciled.
+
+A recorded pass requires a completed final attempt in every comparison,
+agreement among active evaluations and no unresolved final stage decisions.
+A rejection vetoes a pass. A missing evaluation on a final attempt leaves
+success unverified. Verify required gates and cohort completeness separately.
+Broken attempt chains quarantine the affected tasks. Mixed cost bases,
+unknown costs, snapshot usage, invalid or unverified tasks, or no passes
+suppress the cost ratio. Only recorded costs enter it. Account separately
+for missing orchestration, routing and infrastructure charges before making
+a total-cost claim. This audit preserves the strict per-pair report.
+
+### Estimate standard text API equivalents
+
+For a separate estimate run
+`python3 scripts/task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"`.
+Use a private JSON object keyed by the existing execution and task UUIDs.
+This example describes one execution with one request and one task.
+
+```json
+{
+  "attempts": {
+    "ae4d3aa9-15f3-4dd0-9069-eaa01f21ad70": [
+      {"uncached": 1000, "read": 100, "write_short": 0, "write_long": 0, "output": 200}
+    ]
+  },
+  "overhead_usd": {"e4fe6307-0656-4c62-b48b-1be30d80fc42": "0.001"}
+}
+```
+
+Use complete request lists from verified metering. Split input tokens into
+four disjoint counts. Include billable reasoning once in output. OpenAI short
+and long writes mean 30 minutes and 12 hours. Claude writes mean 5 minutes and
+1 hour. Use zero writes for implicit-only Gemini caching. Apply Haiku's long
+prompt rate per request, including cache reads and writes. Never treat a
+session sample or a missing counter as complete usage. Omit the attempt if
+the split is unknown. Include the coordinator and retries as executions.
+Add each task's other costs once, including routing, abstentions and tools.
+Use a decimal string for known all-inclusive overhead, including verified
+zero. Alternatively pass an object like
+`{"other_usd":"0.001","jev_input_tokens":[700,300]}`. List the integer input
+count for each Jev call once and exclude Jev from other costs. Grouped route
+records retain `jev_input_tokens` when returned, including on a valid hold.
+Check provider usage separately for missing or failed calls. Omit the entire
+task overhead entry if any component is unknown.
+
+[Rate card](../assets/text-rates.json) prices are USD per million standard
+text tokens. Verify each release and date against its listed source before
+updating. Other service tiers, media, regional premiums, subscriptions and
+discounts are outside this comparison. Missing usage or overhead suppresses
+the estimated ratio. The partial token subtotal and the original reported
+or billed ratio stay separate. Check actual invoices independently.
+
+### Recover text usage from dedicated sessions
+
+Use this optional offline step only for finished, text-only attempts. Verify
+that each runtime session belongs to exactly one execution, spans its entire
+work and contains no unrelated turns. Check completion, session boundaries,
+model and effort against the host. A well-formed file alone cannot prove
+completeness. Exclude reused sessions, missing turns, unexplained collector
+warnings and unverified counters. Keep the sources and output private.
+
+From the SDLC directory, prepare a local JSON object keyed by execution UUID.
+Use the runtime session ID, which can differ from the host agent ID. Paths
+are relative to the working directory or absolute. For example:
+
+```json
+{
+  "ae4d3aa9-15f3-4dd0-9069-eaa01f21ad70": {
+    "session_id": "example-session",
+    "path": "private/session.jsonl"
+  }
+}
+```
+
+Run with a fresh output path in a private directory.
+
+```sh
+umask 077
+python3 scripts/session_usage.py "$SNAPSHOT" "$SOURCES" > "$MANIFEST" &&
+  python3 scripts/task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"
+```
+
+The converter reads only listed files and the snapshot. It uses each
+execution's recorded model and emits token buckets with unknown overhead.
+Fill verified overhead as described above before comparing complete costs.
+Any invalid source stops conversion. Resolve the mismatch or omit that
+execution and report the gap. Never infer a zero charge from a tool default.
+
+- Claude Code JSONL requires a final end turn, stable request and message
+  IDs, consistent repeated usage and explicit 5-minute and 1-hour writes.
+- Codex JSONL requires complete turns with model context and cumulative
+  counters. Skip unchanged totals. Each increment must match the last
+  request. Subtract cache reads from input and require reasoning already
+  included in output. Unsplit cache writes are unsupported.
+- For Antigravity CLI with flat-rate Gemini text, set `path` to a private
+  [ccusage Antigravity](https://ccusage.com/guide/antigravity/) 20.1.3
+  `antigravity session --offline --json` export restricted to the intended
+  databases. Add `"reasoning_tokens": 42` to the source entry, replacing 42
+  with independently verified thinking tokens from provider metering.
+  Require a single model, no writes and exact agreement with total tokens
+  after adding thoughts to visible output. Only these linear rates allow
+  one session bucket to replace the individual requests. Gemini CLI logs
+  have a separate format and are outside this adapter.
+
+Recheck formats when clients change. This step does not install collectors,
+query providers, use reported dollar values or modify execution records.

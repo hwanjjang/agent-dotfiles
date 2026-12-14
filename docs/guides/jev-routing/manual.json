@@ -1,0 +1,20 @@
+{
+  "title": "Jev routing pilot",
+  "scenario": "From the repository root, use Python 3.11 or later to replay saved grouped decisions and audit a synthetic cohort. The examples run offline without credentials.",
+  "steps": [
+    {
+      "title": "Replay the saved decision and hold",
+      "instruction": "Run the two replay commands shown. The records use canned typed answers and a historical fixed pool.",
+      "screenshot": "replay.png",
+      "caption": "Both commands ran locally. The capture contains their stdout and exit statuses.",
+      "expected": "The first exits 0 with a model and effort. The second prints null and exits 1 because the pool cannot meet the required floors. Keep the work on hold."
+    },
+    {
+      "title": "Audit whole-task cost coverage",
+      "instruction": "Run the audit on the repository's synthetic execution snapshot. Read the synthetic group in the resulting JSON.",
+      "screenshot": "audit.png",
+      "caption": "The capture shows the synthetic group from the actual command output.",
+      "expected": "The audit counts five attempts across two tasks. Two missing costs leave the recorded cost per accepted task unknown."
+    }
+  ]
+}
