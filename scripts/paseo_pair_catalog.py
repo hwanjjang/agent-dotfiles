@@ -107,28 +107,6 @@ def mode_allowed(row):
     return row.get("modeCeiling") == mode
 
 
-def groups(rows, pairs, reserve=0):
-    """Intersect an ordered local policy with a fresh, role-specific inventory."""
-    if type(reserve) not in (int, float) or not 0 <= reserve <= 100:
-        raise ValueError("Invalid quota reserve")
-    available = {}
-    for row in rows:
-        name = row["model"]
-        if name in available:
-            raise ValueError("Ambiguous catalog entry")
-        available[name] = row
-    chosen = []
-    for pair in pairs:
-        name = pair["model"]
-        row = available.get(name)
-        if not row or not mode_allowed(row) or pair["effort"] not in row["efforts"]:
-            continue
-        pct = row.get("remainingPct")
-        if type(pct) in (int, float) and 0 < pct <= 100 and pct >= reserve:
-            chosen.append(dict(pair, remainingPct=pct, supported_efforts=row["efforts"]))
-    return chosen
-
-
 def validate(config, task):
     if task.get("strategy") == "grouped-v1":
         from scripts.assignment_pool import check

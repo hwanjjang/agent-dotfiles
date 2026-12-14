@@ -124,6 +124,15 @@ snapshot layout as the per-pair report. Use a separate snapshot per comparable
 cohort and policy arm. Assign a distinct task UUID to each replicate. Include
 all roles, failed attempts and retries and their costs.
 
+The format-1 per-pair report accepts at most one active evaluation chain per
+execution and refuses a snapshot with independent active evaluations
+(`evaluation-conflict`). The whole-task audit combines independent evaluations
+by consensus and requires one stage per retry chain. Format 1 can report an
+otherwise valid cross-stage retry, while the whole-task audit counts
+the affected task as invalid and suppresses the cost ratio for its origin.
+For new records intended for both reports, keep retry chains within a stage
+and record at most one active evaluation chain per execution.
+
 Use `record --strict-chain` when you want the pilot writer to validate a new
 attempt as it queues it. Start a comparison locally and extend its single
 recorded tail in the same store, stage, origin and task. A rejected append

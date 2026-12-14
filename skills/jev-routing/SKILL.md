@@ -62,9 +62,10 @@ The catalog enumerates configured families, resolving each launcher's latest
 release. Inspect every exclusion, including a placeholder for a missing family.
 Keep review-only entries out of non-review roles. The simulation flag shows
 their hypothetical availability and cannot produce a dispatch task.
-Unknown or exhausted quota, missing native full-access mode and unrated releases
-or efforts are ineligible. The optional reserve is a percentage, zero by default.
-Honor manual-only entries. Refresh when support, pool membership or headroom changes.
+Apply the [catalog mode and manual-only rules](../../docs/guides/model-effort-router/README.md#live-paseo-catalog).
+Unknown or exhausted quota and unrated releases or efforts are ineligible. The
+optional reserve is a percentage, zero by default. Refresh when support, pool
+membership or headroom changes.
 A newly introduced family needs explicit catalog review.
 
 The pilot fixes four provisional bands for each exact pair. Within the lowest

@@ -1,3 +1,8 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import test_execution_report as fixtures
 import task_outcomes as outcomes
 
@@ -56,3 +61,35 @@ class Costs(fixtures.SnapshotCase):
         r = outcomes.report(self.snapshot)['synthetic']
         self.assertEqual((r['unverified'], r['accepted']), (2, 0))
         self.assertIsNone(r['recorded_per_accepted_usd'])
+
+
+class Diagnostics(fixtures.SnapshotCase):
+    def audit_cli(self, *args, stderr=subprocess.PIPE):
+        script = Path(outcomes.__file__).resolve()
+        return subprocess.run([sys.executable, '-B', str(script), *map(str, args)],
+                              stdout=subprocess.PIPE, stderr=stderr, timeout=60, cwd=self.root)
+
+    def test_bad_arguments_do_not_repeat_private_values(self):
+        private_path = self.root / 'private-sentinel'
+        missing = self.audit_cli()
+        self.assertEqual((missing.returncode, missing.stdout), (2, b''))
+        self.assertTrue(missing.stderr.startswith(b'usage: task_outcomes.py '))
+        for args in ((self.snapshot, private_path), (self.snapshot, f'--unknown={private_path}')):
+            with self.subTest(args=args):
+                done = self.audit_cli(*args)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (2, b'', missing.stderr))
+
+    def test_failed_diagnostics_keep_input_error_status(self):
+        link = self.root / 'snapshot-link'
+        link.symlink_to(self.snapshot, target_is_directory=True)
+        manifest = self.root / 'invalid-estimate.json'
+        manifest.write_text('[')
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        try:
+            for args in ((self.snapshot, '--unknown'), (link,), (self.snapshot, '--estimates', manifest)):
+                with self.subTest(args=args):
+                    done = self.audit_cli(*args, stderr=write_end)
+                    self.assertEqual((done.returncode, done.stdout), (2, b''))
+        finally:
+            os.close(write_end)

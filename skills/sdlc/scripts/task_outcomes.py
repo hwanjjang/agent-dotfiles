@@ -104,8 +104,14 @@ def report(snapshot, estimates=None):
     return dict(input_sha256=digest, **audit(rows, estimates))
 
 
+class AuditArgumentParser(argparse.ArgumentParser):
+    def error(self, _message):
+        report_v1.write(2, self.format_usage().rstrip('\n'))
+        raise SystemExit(2)
+
+
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = AuditArgumentParser(prog='task_outcomes.py', description=__doc__)
     parser.add_argument('snapshot')
     parser.add_argument('--estimates', type=Path)
     args = parser.parse_args()
@@ -117,7 +123,9 @@ if __name__ == '__main__':
                 raise ValueError('Invalid manifest')
         result = report(args.snapshot, estimates)
     except (ValueError, OSError, RecursionError):
-        parser.error('Check text usage, rate coverage and overhead manifest')
+        report_v1.write(2, 'Check text usage, rate coverage and overhead manifest.')
+        sys.exit(2)
     except report_v1.Inconsistent as exc:
-        parser.error(str(exc))
+        report_v1.write(2, f'Snapshot inconsistent: {exc}. Reconcile before analysis.')
+        sys.exit(2)
     sys.exit(report_v1.deliver(json.dumps(result, sort_keys=True, indent=2)))

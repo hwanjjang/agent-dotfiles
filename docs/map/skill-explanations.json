@@ -209,11 +209,11 @@
     {
       "id": "jev-routing",
       "source_basis": "local-original",
-      "local_skill_sha256": "c57a5d5e79597af165af413fdbacb3435e3d90c9c607b579690576476126e87a",
+      "local_skill_sha256": "73f114560df0f9182653b0463442009eacdb39861d45151f3930863b27043a67",
       "supporting_sources": {
         "skills/sdlc/references/assignment-routing.md": "2c3db8be3e75673cbf6c2ceb6cada3b7c8ac468e10db2f657c39e7d3ad045ad7",
         "scripts/assignment_pool.py": "ef09441b88afd308a1ebb5fc95c466cf5a8a6b6da699f3cdd12079600f80d705",
-        "skills/sdlc/references/execution-records.md": "455439d2968339d15d43efb2cc40b86b9284b26fcc5c6f9908b3f361715b1b3a"
+        "skills/sdlc/references/execution-records.md": "41469882733491a9ee7ed9be9afd3e1ceacbcfb66f1c189ebdce7bd4df829cb7"
       }
     },
     {
@@ -228,7 +228,7 @@
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
         "skills/sdlc/references/assignment-routing.md": "2c3db8be3e75673cbf6c2ceb6cada3b7c8ac468e10db2f657c39e7d3ad045ad7",
-        "skills/sdlc/references/execution-records.md": "455439d2968339d15d43efb2cc40b86b9284b26fcc5c6f9908b3f361715b1b3a",
+        "skills/sdlc/references/execution-records.md": "41469882733491a9ee7ed9be9afd3e1ceacbcfb66f1c189ebdce7bd4df829cb7",
         "skills/sdlc/references/subagents.md": "fdf299643b5f0fa91b87c4e0c706121242c7cff76f2fc023951f097e7c093bb0"
       }
     },
