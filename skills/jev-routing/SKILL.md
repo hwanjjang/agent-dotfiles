@@ -64,8 +64,7 @@ Keep review-only entries out of non-review roles. The simulation flag shows
 their hypothetical availability and cannot produce a dispatch task.
 Apply the [catalog mode and manual-only rules](../../docs/guides/model-effort-router/README.md#live-paseo-catalog).
 Unknown or exhausted quota and unrated releases or efforts are ineligible. The
-optional reserve is a percentage, zero by default. Refresh when support, pool
-membership or headroom changes.
+optional reserve is a percentage, zero by default.
 A newly introduced family needs explicit catalog review.
 
 The pilot fixes four provisional bands for each exact pair. Within the lowest
@@ -90,8 +89,8 @@ Verify the response belongs to the dispatched request before archiving a worker.
 
 Follow the [check, send and replay procedure](../sdlc/references/assignment-routing.md).
 Every grouped preflight and live send needs the repository module and `--catalog`.
-If the refreshed eligible pairs, order, tiers, headroom or supported efforts have changed,
-rebuild the task using the approved catalog. For approved live work replace `--check`
+Rebuild when fresh eligibility, pair order, tiers or supported efforts change.
+Percentage drift within the eligible pool preserves the frozen task. For approved live work replace `--check`
 with `--send-to-jev --record "$RECORD"`. Use [the offline CLI guide](../../docs/guides/jev-routing/README.md)
 to replay historical fixed-pool records without a catalog. The request includes only work kind,
 scope, summary, checks and any explicit handoff. Jev returns primary domain, reasoning depth and

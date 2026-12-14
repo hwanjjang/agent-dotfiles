@@ -66,9 +66,11 @@ on new PRs or commits, including fixes and reviews.
 
 On hosts enabled for [private execution records](references/execution-records.md),
 the coordinator records each attempt and model or effort change, including
-failures. After a committed stage finish, record that iteration and verify
+failures. Use strict retry lineage and capture usage only from verified
+dedicated sessions. After a committed stage finish, record that iteration and verify
 local acknowledgment. Reconcile pending records on resume. Keep evaluation
-separate from execution and report delivery gaps without changing a gate.
+separate from execution with reviewed evidence for the exact attempt. Report
+delivery gaps without changing a gate.
 Without an authorized private destination, skip reporting.
 
 ## Supporting roles and verification

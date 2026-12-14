@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import execution_records as records
 import sdlc_state as state
+import session_usage
 
 
 def uid():
@@ -150,6 +151,83 @@ class RecordTests(unittest.TestCase):
         self.call(result)
         self.call(dict(result, id=uid(), outcome='rejected', supersedes=result['id']))
         self.assertEqual(len(self.objects), 3)
+
+    def test_dedicated_usage_is_reserved_with_canonical_execution(self):
+        unknown = dict(self.row, usage='unknown', input_tokens=None, cached_tokens=None,
+                       model='claude/claude-sonnet-5-5')
+        source = self.store / 'source.json'
+        log = self.store / 'private-log.jsonl'
+        source.touch(mode=0o600)
+
+        def select(sid, model='claude-sonnet-5-5'):
+            log.write_text(json.dumps(dict(type='assistant', requestId='request', sessionId=sid,
+                message=dict(id='message', model=model, stop_reason='end_turn', usage=dict(
+                    input_tokens=10000, cache_read_input_tokens=2000, cache_creation_input_tokens=1500,
+                    output_tokens=2000, cache_creation=dict(ephemeral_5m_input_tokens=1000,
+                                                           ephemeral_1h_input_tokens=500))))) + '\n')
+            source.write_text(json.dumps(dict(session_id=sid, path=str(log))))
+
+        select('private-session', model='wrong-model')
+        with self.assertRaises(ValueError):
+            self.call(unknown, session_source=source)
+        self.assertFalse(self.calls)
+        select('private-session')
+        retry = dict(unknown, id=uid(), retry_of=unknown['id'], status='completed')
+        with self.assertRaises(ValueError):
+            self.call(retry, session_source=source)
+        self.assertFalse(self.calls)
+        self.call(unknown, offline=True, strict_chain=True)
+        self.assertEqual(self.call(retry, offline=True, session_source=source)['pending'], 2)
+        self.assertEqual(self.call(retry, offline=True, session_source=source)['pending'], 2)
+        conflict = dict(unknown, id=uid(), comparison=uid())
+        with self.assertRaises(ValueError):
+            self.call(conflict, session_source=source)
+        select('different-private-session')
+        with self.assertRaises(ValueError):
+            self.call(retry, session_source=source)
+        self.assertFalse(self.calls)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertEqual(len(self.objects), 2)
+        canonical = next(body for key, body in self.objects.items() if retry['id'] in key)
+        expected = dict(retry, usage='attempt', input_tokens=13500, cached_tokens=2000,
+                        cache_write_tokens=1500, output_tokens=2000, cost_basis='estimate', cost_usd=.0447)
+        self.assertEqual(canonical, records.encode(expected))
+        log.unlink()
+        manifest = session_usage.export_bound({unknown['id']: unknown, retry['id']: expected}, self.store)
+        self.assertEqual(manifest, dict(attempts={retry['id']: [
+            dict(uncached=10000, read=2000, write_short=1000, write_long=500, output=2000)]},
+            overhead_usd={}))
+        with self.assertRaises(ValueError):
+            session_usage.export_bound({retry['id']: dict(expected, input_tokens=13501)}, self.store)
+
+    def test_reviewed_evaluation_checks_exact_target_and_keeps_evidence_private(self):
+        notes = self.store / 'private-notes.txt'
+        notes.touch(mode=0o600)
+        notes.write_text('Observed the recorded attempt pass its focused check.')
+        evaluation = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
+                          at=self.row['at'], outcome='accepted', method='test')
+        with self.assertRaises(ValueError):
+            self.call(evaluation, evaluation_evidence=notes)
+        self.assertFalse(self.calls)
+        self.call(self.row, offline=True, strict_chain=True)
+        self.assertEqual(self.call(evaluation, offline=True, evaluation_evidence=notes)['pending'], 2)
+        self.assertEqual(self.call(evaluation, offline=True, evaluation_evidence=notes)['pending'], 2)
+        other = dict(self.row, id=uid(), comparison=uid())
+        self.call(other, offline=True, strict_chain=True)
+        wrong = dict(evaluation, id=uid(), execution=other['id'], supersedes=evaluation['id'])
+        with self.assertRaises(ValueError):
+            self.call(wrong, evaluation_evidence=notes)
+        changed_notes = self.store / 'other-notes.txt'
+        changed_notes.touch(mode=0o600)
+        changed_notes.write_text('Different evidence.')
+        with self.assertRaises(ValueError):
+            self.call(evaluation, evaluation_evidence=changed_notes)
+        self.assertFalse(self.calls)
+        correction = dict(evaluation, id=uid(), supersedes=evaluation['id'], outcome='rejected')
+        self.assertEqual(self.call(correction, offline=True, evaluation_evidence=changed_notes)['pending'], 4)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertIn(records.encode(evaluation), self.objects.values())
+        self.assertIn(records.encode(correction), self.objects.values())
 
     def test_stage_replay_reads_only_accepted_history(self):
         root = self.store / 'checkout'

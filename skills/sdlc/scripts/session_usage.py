@@ -1,7 +1,9 @@
 """Build a private text-cost manifest from explicit single-attempt session sources."""
 import argparse
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 
 if __package__:
     from . import execution_report, text_cost
@@ -109,42 +111,86 @@ def decode(data):
     return json.loads(data, object_pairs_hook=execution_report.records.unique)
 
 
+def collect(pair, source):
+    launcher, model = pair.split('/')
+    fields = {'session_id', 'path'}
+    if launcher == 'antigravity':
+        fields.add('reasoning_tokens')
+    check(isinstance(source, dict) and source.keys() == fields
+          and isinstance(source['session_id'], str) and source['session_id']
+          and isinstance(source['path'], str))
+    sid = source['session_id']
+    path = Path(source['path'])
+    check(path.is_file())
+    with path.open('rb') as stream:
+        if launcher == 'antigravity':
+            return antigravity(decode(stream.read()), sid, model, source['reasoning_tokens'])
+        return {'codex': codex, 'claude': claude}[launcher](map(decode, stream), sid, model)
+
+
+def with_estimate(row, requests):
+    cost = float(text_cost.estimate(row['model'], requests))
+    totals = {key: sum(item[key] for item in requests) for key in text_cost.CARD['columns']}
+    written = totals['write_short'] + totals['write_long']
+    measured = {key: value for key, value in row.items()
+                if key not in execution_report.records.TOKEN_FIELDS}
+    return dict(measured, usage='attempt', cost_basis='estimate', cost_usd=cost,
+                input_tokens=totals['uncached'] + totals['read'] + written,
+                cached_tokens=totals['read'], cache_write_tokens=written,
+                output_tokens=totals['output'])
+
+
 def convert(executions, sources):
     attempts = {}
     seen = set()
     check(isinstance(sources, dict) and sources and sources.keys() <= executions.keys())
     for key, source in sources.items():
         pair = executions[key]['model']
-        launcher, model = pair.split('/')
         sid = source['session_id']
         check(isinstance(sid, str) and sid and sid not in seen)
         seen.add(sid)
-        fields = {'session_id', 'path'}
-        if launcher == 'antigravity':
-            fields.add('reasoning_tokens')
-        check(source.keys() == fields and isinstance(source['path'], str))
-        path = Path(source['path'])
-        check(path.is_file())
-        with path.open('rb') as stream:
-            if launcher == 'antigravity':
-                items = antigravity(decode(stream.read()), sid, model, source['reasoning_tokens'])
-            else:
-                items = {'codex': codex, 'claude': claude}[launcher](map(decode, stream), sid, model)
+        items = collect(pair, source)
         text_cost.estimate(pair, items)
         attempts[key] = items
+    return dict(attempts=attempts, overhead_usd={})
+
+
+def export_bound(executions, store):
+    records = execution_report.records
+    records.private(store, directory=True)
+    db = store / 'outbox.sqlite3'
+    records.private(db)
+    attempts = {}
+    with closing(sqlite3.connect(db.as_uri() + '?mode=ro', uri=True)) as conn:
+        table = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_bindings'")
+        if table.fetchone():
+            for identity, buckets, body in conn.execute(
+                    'SELECT execution, requests, body FROM session_bindings '
+                    'LEFT JOIN events ON id = execution'):
+                if identity in executions:
+                    row = executions[identity]
+                    requests = decode(buckets)
+                    check(body == records.encode(row) == records.encode(with_estimate(row, requests)))
+                    attempts[identity] = requests
     return dict(attempts=attempts, overhead_usd={})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('snapshot', type=Path)
-    parser.add_argument('sources', type=Path)
+    parser.add_argument('sources', type=Path, nargs='?')
+    parser.add_argument('--store', type=Path, help='Export the outbox bindings for this snapshot')
     args = parser.parse_args()
+    if (args.sources is None) == (args.store is None):
+        parser.error('Choose a sources manifest or --store')
     try:
         rows, _ = execution_report.load(args.snapshot)
-        output = convert(rows['execution'], decode(args.sources.read_bytes()))
+        if args.store is not None:
+            output = export_bound(rows['execution'], args.store)
+        else:
+            output = convert(rows['execution'], decode(args.sources.read_bytes()))
     except (execution_report.Inconsistent, ValueError, TypeError, KeyError, AttributeError,
-            OverflowError, RecursionError, OSError):
+            OverflowError, RecursionError, OSError, sqlite3.Error):
         parser.error('Check snapshot, session bindings, supported formats and usage completeness')
     print(json.dumps(output, sort_keys=True))
 

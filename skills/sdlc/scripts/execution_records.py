@@ -206,7 +206,49 @@ def check_append(conn, row):
     require(not prior)
 
 
-def process(store, event=None, *, stage=None, offline=False, limit=4, strict_chain=False):
+def prepare_session(row, path):
+    # Import here because the offline converter also uses the v1 record validator.
+    if __package__:
+        from . import session_usage
+    else:
+        import session_usage
+
+    require(row['kind'] == 'execution' and row['usage'] == row['cost_basis'] == 'unknown')
+    source = read(path)
+    requests = session_usage.collect(row['model'], source)
+    launcher = row['model'].split('/')[0]
+    identity = hashlib.sha256(encode([launcher, source['session_id']])).hexdigest()
+    return session_usage.with_estimate(row, requests), (identity, encode(requests))
+
+
+def bind_session(conn, identity, binding, replay):
+    conn.execute('CREATE TABLE IF NOT EXISTS session_bindings (execution TEXT PRIMARY KEY, '
+                 'session_hash TEXT NOT NULL UNIQUE, requests BLOB NOT NULL)')
+    if not replay:
+        conn.execute('INSERT OR IGNORE INTO session_bindings VALUES (?, ?, ?)', (identity, *binding))
+    require(conn.execute('SELECT session_hash, requests FROM session_bindings WHERE execution=?',
+                         (identity,)).fetchone() == binding)
+
+
+def bind_evaluation(conn, row, evidence):
+    def target(identity):
+        found = conn.execute('SELECT body FROM events WHERE id=?', (identity,)).fetchone()
+        require(found is not None)
+        return json.loads(found[0], object_pairs_hook=unique)
+
+    require(target(row['execution'])['kind'] == 'execution')
+    if 'supersedes' in row:
+        previous = target(row['supersedes'])
+        require(previous['kind'] == 'evaluation' and previous['execution'] == row['execution'])
+    conn.execute('CREATE TABLE IF NOT EXISTS evaluation_evidence (evaluation TEXT PRIMARY KEY, '
+                 'evidence_sha256 TEXT NOT NULL)')
+    conn.execute('INSERT OR IGNORE INTO evaluation_evidence VALUES (?, ?)', (row['id'], evidence))
+    require(conn.execute('SELECT evidence_sha256 FROM evaluation_evidence WHERE evaluation=?',
+                         (row['id'],)).fetchone() == (evidence,))
+
+
+def process(store, event=None, *, stage=None, offline=False, limit=4, strict_chain=False,
+            session_source=None, evaluation_evidence=None):
     private(store, directory=True)
     cfg = destination(store)
     require(type(limit) is int and 1 <= limit <= 32)
@@ -218,6 +260,18 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
         else:
             require(isinstance(row, dict) and row.get('kind') in ('execution', 'evaluation'))
         validate(row)
+    session = evidence = None
+    if session_source is not None:
+        require(row is not None)
+        row, session = prepare_session(row, session_source)
+        validate(row)
+        strict_chain = True
+    if evaluation_evidence is not None:
+        require(row is not None and row['kind'] == 'evaluation')
+        private(evaluation_evidence)
+        require(evaluation_evidence.stat().st_size > 0)
+        with evaluation_evidence.open('rb') as stream:
+            evidence = hashlib.file_digest(stream, 'sha256').hexdigest()
     require(not strict_chain or (row is not None and row['kind'] == 'execution'))
 
     db = store / 'outbox.sqlite3'
@@ -235,11 +289,17 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
             require(conn.execute('SELECT config FROM target WHERE id=1').fetchone()[0] == encode(cfg))
             if row:
                 data = encode(row)
-                # The preceding write to target serializes writers in this transaction.
-                if strict_chain and not conn.execute('SELECT 1 FROM events WHERE id=?', (row['id'],)).fetchone():
+                existing = conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()
+                # The write to target serializes lineage, bindings and canonical event writes.
+                require(existing is None or existing == (data,))
+                if strict_chain and existing is None:
                     check_append(conn, row)
-                conn.execute('INSERT OR IGNORE INTO events(id,body) VALUES (?,?)', (row['id'], data))
-                require(conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()[0] == data)
+                if session is not None:
+                    bind_session(conn, row['id'], session, existing is not None)
+                if evidence is not None:
+                    bind_evaluation(conn, row, evidence)
+                if existing is None:
+                    conn.execute('INSERT INTO events(id,body) VALUES (?,?)', (row['id'], data))
 
         sent = 0
         if not offline:
@@ -266,7 +326,9 @@ def main():
     parser.add_argument('--store', type=Path, required=True)
     parser.add_argument('--event', type=Path)
     parser.add_argument('--offline', action='store_true')
-    parser.add_argument('--strict-chain', action='store_true', help='Check the retry chain for a pilot execution')
+    parser.add_argument('--strict-chain', action='store_true', help='Check the retry chain for an execution')
+    parser.add_argument('--session-source', type=Path, help='Reviewed local dedicated-session binding')
+    parser.add_argument('--evaluation-evidence', type=Path, help='Private evidence supporting an explicit evaluation')
     parser.add_argument('--limit', type=int, default=4)
     parser.add_argument('--root', type=Path)
     parser.add_argument('--task')
@@ -279,9 +341,11 @@ def main():
         require(all(v is not None for v in binding) if a.command == 'stage'
                 else all(v is None for v in binding))
         require(not a.offline or a.command != 'flush')
+        require(a.command == 'record' or (a.session_source is None and a.evaluation_evidence is None))
         summary = process(a.store, a.event, stage=binding if a.command == 'stage' else None,
-                          offline=a.offline, limit=a.limit, strict_chain=a.strict_chain)
-    except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, OverflowError, RecursionError):
+                          offline=a.offline, limit=a.limit, strict_chain=a.strict_chain,
+                          session_source=a.session_source, evaluation_evidence=a.evaluation_evidence)
+    except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
         print('Check private inputs, committed history, store permissions and identity conflicts.',
               file=sys.stderr)
         return 2

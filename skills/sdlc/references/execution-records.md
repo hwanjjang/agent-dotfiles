@@ -36,7 +36,7 @@ Assign a random task UUID per work item. Retain a private mapping to any issue o
 Run with reviewed absolute paths in STORE and EVENT. The offline option queues locally. Omit it to queue and send a bounded batch, including older pending records.
 
 ```sh
-python3 scripts/execution_records.py record --store "$STORE" --event "$EVENT" --offline
+python3 scripts/execution_records.py record --store "$STORE" --event "$EVENT" --strict-chain --offline
 python3 scripts/execution_records.py flush --store "$STORE" --limit 4
 ```
 
@@ -58,7 +58,22 @@ The command derives an opaque ID from the private task UUID, original state iden
 
 ## Evaluate and hand off
 
-Send evaluations using the same `record` command. Assign a fresh ID and reference the exact execution. A correction adds `supersedes` with the previous evaluation ID. Do not overwrite an earlier assessment.
+Create a separately reviewed evaluation from an observed result for the exact
+execution. Keep the evidence file or a private note identifying that result
+outside the checkout. Record with `--evaluation-evidence` and a fresh evaluation
+ID. A correction adds `supersedes` with the previous evaluation ID for the
+same execution.
+
+```sh
+python3 scripts/execution_records.py record --store "$STORE" --event "$EVALUATION" \
+  --evaluation-evidence "$EVIDENCE" --offline
+```
+
+The writer retains the evidence file's SHA-256 locally and queues only the
+version-1 evaluation. Retain the original reviewed evidence and its private
+lookup. If the referenced execution is absent, record or recover it before
+repeating the same evaluation. An execution status or stage decision never
+creates an evaluation.
 
 ```json
 {
@@ -133,8 +148,9 @@ the affected task as invalid and suppresses the cost ratio for its origin.
 For new records intended for both reports, keep retry chains within a stage
 and record at most one active evaluation chain per execution.
 
-Use `record --strict-chain` when you want the pilot writer to validate a new
-attempt as it queues it. Start a comparison locally and extend its single
+For coordinator records use `record --strict-chain`, or use
+[`--session-source`](#capture-text-usage-from-a-dedicated-session), which
+implies the same check. Start a comparison locally and extend its single
 recorded tail in the same store, stage, origin and task. A rejected append
 creates no execution row and triggers no delivery. If the predecessor is
 missing, recover its original reviewed record and append or reconcile it in
@@ -176,8 +192,11 @@ four disjoint counts. Include billable reasoning once in output. OpenAI short
 and long writes mean 30 minutes and 12 hours. Claude writes mean 5 minutes and
 1 hour. Use zero writes for implicit-only Gemini caching. Apply Haiku's long
 prompt rate per request, including cache reads and writes. Never treat a
-session sample or a missing counter as complete usage. Omit the attempt if
-the split is unknown. Include the coordinator and retries as executions.
+session sample or a missing counter as complete usage. Omit the attempt from
+the estimate manifest if the split is unknown. Record the coordinator once as
+its own comparison on the same task. If the coordinator reuses a session and
+its task-specific usage cannot be isolated, retain its execution with unknown
+usage and cost. Retain failed attempts and retries as executions.
 Add each task's other costs once, including routing, abstentions and tools.
 Use a decimal string for known all-inclusive overhead, including verified
 zero. Alternatively pass an object like
@@ -194,14 +213,54 @@ discounts are outside this comparison. Missing usage or overhead suppresses
 the estimated ratio. The partial token subtotal and the original reported
 or billed ratio stay separate. Check actual invoices independently.
 
-### Recover text usage from dedicated sessions
+### Capture text usage from a dedicated session
 
-Use this optional offline step only for finished, text-only attempts. Verify
+Use optional capture for fully metered, text-only attempts. Verify
 that each runtime session belongs to exactly one execution, spans its entire
 work and contains no unrelated turns. Check completion, session boundaries,
 model and effort against the host. A well-formed file alone cannot prove
 completeness. Exclude reused sessions, missing turns, unexplained collector
 warnings and unverified counters. Keep the sources and output private.
+
+Prepare the original reviewed version-1 event with `usage` and `cost_basis`
+set to `unknown` and `cost_usd` set to null. In a private source file, put one
+entry with `session_id` and `path` from the example below, without the outer
+execution UUID key. Add `reasoning_tokens` only for the Antigravity format
+described below. Provide the source manifest as a private absolute path.
+
+```sh
+python3 scripts/execution_records.py record --store "$STORE" --event "$EVENT" \
+  --session-source "$SOURCE" --offline
+```
+
+One transaction queues the enriched event and reserves the launcher and native
+session identity in the local outbox. The uploaded version-1 event contains
+inclusive input, cache details, output and the standard estimate. The session
+identity hash and the normalized request buckets stay in the outbox. If a
+source is refused or metering is incomplete, reconcile the queued event first.
+If it is absent, submit the original unknown event under the same UUID with
+`--strict-chain` before appending a retry. Preserve any existing canonical
+event. Use `flush` for delivery recovery.
+
+### Export the recorded usage bindings
+
+Use the original outbox with a snapshot of its canonical execution events.
+The exporter selects stored request lists by execution UUID, checks the event
+and estimate against the canonical bytes, and omits executions without
+bindings. It reads no provider logs and accepts no source mapping in this mode.
+Use the matching rate-card revision for this check.
+
+```sh
+umask 077
+python3 scripts/session_usage.py "$SNAPSHOT" --store "$STORE" > "$MANIFEST"
+```
+
+After a successful export add only verified task overhead to `overhead_usd`
+as described above, then run `task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"`.
+The whole-task estimate prices each stored request once and adds task overhead
+once. The audit reports the recorded attempt-only ratio separately.
+
+### Convert historical explicit sources
 
 From the SDLC directory, prepare a local JSON object keyed by execution UUID.
 Use the runtime session ID, which can differ from the host agent ID. Paths
@@ -224,7 +283,7 @@ python3 scripts/session_usage.py "$SNAPSHOT" "$SOURCES" > "$MANIFEST" &&
   python3 scripts/task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"
 ```
 
-The converter reads only listed files and the snapshot. It uses each
+This historical converter reads only listed files and the snapshot. It uses each
 execution's recorded model and emits token buckets with unknown overhead.
 Fill verified overhead as described above before comparing complete costs.
 Any invalid source stops conversion. Resolve the mismatch or omit that

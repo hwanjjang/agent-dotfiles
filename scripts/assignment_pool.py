@@ -87,11 +87,20 @@ def audit(rows, kind, author=None, provider=None, reserve=0, explore=False):
 def check(config, task):
     if task.get('pool') != VERSION or task.get('simulation', False):
         raise ValueError('Unknown pool or simulation')
-    result = audit(catalog.snapshot(config), task['kind'], task.get('author'),
-                   task.get('provider'), task.get('reserve_pct', 0))
-    fields = ('model', 'effort', 'tier', 'remainingPct', 'supported_efforts')
-    prepared = [{key: row[key] for key in fields} for row in task['candidates']]
-    if not result['candidates'] or result['candidates'] != prepared:
+    reserve = task.get('reserve_pct', 0)
+    fresh = audit(catalog.snapshot(config), task['kind'], task.get('author'),
+                  task.get('provider'), reserve)['candidates']
+    prepared = task['candidates']
+    fields = ('model', 'effort', 'tier', 'supported_efforts')
+
+    def projection(rows):
+        for row in rows:
+            percent = row.get('remainingPct')
+            if not route.router.number(percent) or not 0 < percent <= 100 or percent < reserve:
+                raise ValueError('Refresh the complete ordered candidate pool')
+        return [tuple(row[key] for key in fields) for row in rows]
+
+    if not fresh or projection(fresh) != projection(prepared):
         raise ValueError('Refresh the complete ordered candidate pool')
 
 
