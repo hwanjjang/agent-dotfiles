@@ -20,48 +20,91 @@ def uid():
 
 
 class RecordTests(unittest.TestCase):
-    def test_disconnected_root_fork_or_cross_stage_rejected(self):
-        self.call(self.row, offline=True, strict_chain=True)
-        other = dict(self.row, id=uid())
-        with self.assertRaises(ValueError):
-            self.call(other, strict_chain=True)
-        retry = dict(other, retry_of=self.row['id'])
-        for field, value in [('stage', 'pr-review'), ('task', uid()),
-                             ('origin', 'pilot'), ('retry_of', uid())]:
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                self.call(dict(retry, **{field: value}), strict_chain=True)
-        self.assertFalse(self.calls)
-        self.call(retry, offline=True, strict_chain=True)
-        self.assertEqual(self.call(retry, offline=True, strict_chain=True)['pending'], 2)
-        with self.assertRaises(ValueError):
-            self.call(dict(retry, id=uid()), strict_chain=True)
-        with self.assertRaises(ValueError):
-            self.call(dict(retry, effort='low'), strict_chain=True)
-        self.assertFalse(self.calls)
-        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
-            self.assertEqual({r[0] for r in conn.execute('SELECT id FROM events')}, {self.row['id'], retry['id']})
+    def test_new_appends_require_one_same_scope_chain(self):
+        for options in ({}, {'offline': True, 'strict_chain': False}):
+            root = dict(self.row, id=uid(), comparison=uid())
+            retry = dict(root, id=uid(), retry_of=root['id'], effort='low')
+            self.call(root, offline=True)
+            self.call(retry, offline=True)
+            tail = dict(retry, retry_of=retry['id'])
+            invalid = {
+                'second root': dict(root, id=uid()),
+                'stale sibling': dict(retry, id=uid()),
+                'stage': dict(tail, id=uid(), stage='pr-review'),
+                'task': dict(tail, id=uid(), task=uid()),
+                'origin': dict(tail, id=uid(), origin='pilot'),
+            }
+            for case, event in invalid.items():
+                with self.subTest(case=case, options=options):
+                    self.assert_rejected(event, **options)
 
-    def test_strict_missing_predecessor_can_be_reconciled(self):
+    def test_rejected_retry_can_be_resubmitted_after_predecessor(self):
+        self.call(offline=True)
         retry = dict(self.row, id=uid(), retry_of=self.row['id'])
-        with self.assertRaises(ValueError):
-            self.call(retry, strict_chain=True)
-        self.assertFalse(self.calls)
+        self.assert_rejected(retry)
         self.call(self.row, offline=True, strict_chain=True)
-        self.assertEqual(self.call(retry, strict_chain=True)['pending'], 0)
+        self.assertEqual(self.call(retry)['pending'], 0)
         expected = {f"model-effort-router/v1/executions/{item['id']}.json": records.encode(item)
                     for item in (self.row, retry)}
         self.assertEqual(self.objects, expected)
         self.assertEqual(self.call(retry, strict_chain=True)['delivered'], 0)
 
-    def test_default_writer_retains_historical_retry_acceptance(self):
-        cross_stage = dict(self.row, id=uid(), stage='pr-review', retry_of=self.row['id'])
-        fork = dict(self.row, id=uid(), retry_of=self.row['id'])
-        another_root = dict(self.row, id=uid())
-        # Record the retry first, so the initial write also covers a missing predecessor.
-        for count, item in enumerate((cross_stage, self.row, fork, another_root), 1):
-            self.assertEqual(self.call(item, offline=True)['pending'], count)
+    def test_exact_missing_predecessor_completes_recorded_chain(self):
+        predecessor = dict(self.row, id=uid(), retry_of=self.row['id'])
+        tail = dict(self.row, id=uid(), retry_of=predecessor['id'])
+        self.seed_history(self.row, tail)
+        before = self.stored_bodies()
+        self.assertEqual(self.call(predecessor, offline=True, strict_chain=True)['pending'], 3)
+        self.assertEqual(self.stored_bodies(), before | {predecessor['id']: records.encode(predecessor)})
+        self.assertFalse(self.calls)
+
+    def test_predecessor_recovery_rejects_a_still_invalid_comparison(self):
+        for case in ('missing link', 'fork', 'cycle', 'second root', 'scope'):
+            with self.subTest(case=case):
+                root = dict(self.row, id=uid(), comparison=uid())
+                tail = dict(root, id=uid(), retry_of=root['id'])
+                extra = dict(root, id=uid())
+                history = [tail]
+                if case == 'missing link':
+                    root = dict(root, retry_of=extra['id'])
+                elif case == 'fork':
+                    history.append(dict(tail, id=extra['id']))
+                elif case == 'cycle':
+                    other = dict(extra, id=uid(), retry_of=extra['id'])
+                    history.extend((dict(extra, retry_of=other['id']), other))
+                elif case == 'second root':
+                    history.append(extra)
+                else:
+                    history = [dict(tail, stage='pr-review')]
+                self.seed_history(*history)
+                self.assert_rejected(root)
+
+    def test_legacy_invalid_comparison_can_be_replayed_and_flushed(self):
+        retry = dict(self.row, id=uid(), stage='pr-review', retry_of=self.row['id'])
+        self.seed_history(retry, self.row)
+        before = self.stored_bodies()
+        self.assertEqual(self.call(retry, offline=True, strict_chain=True)['pending'], 2)
+        self.assert_rejected(dict(retry, effort='low'), strict_chain=True)
         self.assertEqual(self.call()['pending'], 0)
-        self.assertEqual(len(self.objects), 4)
+        self.assertCountEqual(self.objects.values(), before.values())
+        self.assertEqual(self.stored_bodies(), before)
+
+    def seed_history(self, *rows):
+        self.call(offline=True)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.executemany('INSERT INTO events(id,body) VALUES (?,?)',
+                             ((row['id'], records.encode(row)) for row in rows))
+
+    def stored_bodies(self):
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            return dict(conn.execute('SELECT id,body FROM events'))
+
+    def assert_rejected(self, row, **options):
+        before = self.stored_bodies()
+        with self.assertRaises(ValueError):
+            self.call(row, **options)
+        self.assertEqual(self.stored_bodies(), before)
+        self.assertFalse(self.calls)
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -148,6 +191,10 @@ class RecordTests(unittest.TestCase):
         self.call(self.row)
         result = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
                       at=self.row['at'], outcome='unverified', method='review')
+        with self.assertRaises(ValueError):
+            self.call(result, strict_chain=True)
+        with self.assertRaises(ValueError):
+            self.call(strict_chain=True)
         self.call(result)
         self.call(dict(result, id=uid(), outcome='rejected', supersedes=result['id']))
         self.assertEqual(len(self.objects), 3)
@@ -266,6 +313,8 @@ class RecordTests(unittest.TestCase):
             self.call(manifest, stage=binding)
         state.finish(root, 'private-slug', 'triage', dict(iteration=1, decision='BLOCKED',
             reason='Private reason', authority_source='fixture', candidate='c', next_action='Retry'))
+        with self.assertRaises(ValueError):
+            self.call(manifest, stage=binding, strict_chain=True)
         for _ in range(2):
             self.call(manifest, stage=binding)
         self.assertEqual(len(self.objects), 1)

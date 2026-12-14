@@ -36,7 +36,7 @@ Assign a random task UUID per work item. Retain a private mapping to any issue o
 Run with reviewed absolute paths in STORE and EVENT. The offline option queues locally. Omit it to queue and send a bounded batch, including older pending records.
 
 ```sh
-python3 scripts/execution_records.py record --store "$STORE" --event "$EVENT" --strict-chain --offline
+python3 scripts/execution_records.py record --store "$STORE" --event "$EVENT" --offline
 python3 scripts/execution_records.py flush --store "$STORE" --limit 4
 ```
 
@@ -149,16 +149,22 @@ the affected task as invalid and suppresses the cost ratio for its origin.
 For new records intended for both reports, keep retry chains within a stage
 and record at most one active evaluation chain per execution.
 
-For coordinator records use `record --strict-chain`, or use
-[`--session-source`](#capture-text-usage-from-a-dedicated-session), which
-implies the same check. Start a comparison locally and extend its single
-recorded tail in the same store, stage, origin and task. A rejected append
-creates no execution row and triggers no delivery. If the predecessor is
-missing, recover its original reviewed record and append or reconcile it in
-the same store. Then submit the retained retry with the same ID, link and bytes.
-If the predecessor cannot be recovered, retain the unresolved record for
-reconciliation. Identical submissions are idempotent. With the default
-writer, chain consistency is evaluated when a snapshot is reconciled.
+Every new execution, including an offline enqueue, must leave its comparison
+as one complete retry chain in the same store, task, origin and stage. Start a
+comparison with a root and extend its single tail. `--strict-chain` remains
+accepted for execution records as a legacy option. A rejected append creates
+no execution row and triggers no delivery.
+
+If a new retry is rejected because its predecessor is missing, record the
+original reviewed predecessor in the same store and resubmit the retry with
+the same ID, link and bytes. If a historical comparison already contains a
+retry with a missing predecessor, append that exact reviewed predecessor only
+when it completes the entire same-scope chain. The writer preserves existing
+event bytes. If the predecessor cannot be recovered, retain the unresolved
+record for reconciliation. Byte-identical canonical replay stays idempotent
+even for historical comparisons with invalid chains. Reusing an ID with
+different canonical bytes is rejected. `flush` can still deliver historical
+records.
 
 A recorded pass requires a completed final attempt in every comparison,
 agreement among active evaluations and no unresolved final stage decisions.
@@ -244,9 +250,9 @@ session identity in the local outbox. The uploaded version-1 event contains
 inclusive input, cache details, output and the standard estimate. The session
 identity hash and the normalized request buckets stay in the outbox. If a
 source is refused or metering is incomplete, reconcile the queued event first.
-If it is absent, submit the original unknown event under the same UUID with
-`--strict-chain` before appending a retry. Preserve any existing canonical
-event. Use `flush` for delivery recovery.
+If it is absent, submit the original unknown event under the same UUID before
+appending a retry. Preserve any existing canonical event. Use `flush` for
+delivery recovery.
 
 ### Export the recorded usage bindings
 
