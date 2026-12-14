@@ -230,7 +230,7 @@ def bind_session(conn, identity, binding, replay):
                          (identity,)).fetchone() == binding)
 
 
-def bind_evaluation(conn, row, evidence):
+def bind_evaluation(conn, row, evidence, *, replay):
     def target(identity):
         found = conn.execute('SELECT body FROM events WHERE id=?', (identity,)).fetchone()
         require(found is not None)
@@ -238,8 +238,12 @@ def bind_evaluation(conn, row, evidence):
 
     require(target(row['execution'])['kind'] == 'execution')
     if 'supersedes' in row:
-        previous = target(row['supersedes'])
+        predecessor = row['supersedes']
+        previous = target(predecessor)
         require(previous['kind'] == 'evaluation' and previous['execution'] == row['execution'])
+        if not replay:
+            require(not any(json.loads(body, object_pairs_hook=unique).get('supersedes') == predecessor
+                            for body, in conn.execute('SELECT body FROM events')))
     conn.execute('CREATE TABLE IF NOT EXISTS evaluation_evidence (evaluation TEXT PRIMARY KEY, '
                  'evidence_sha256 TEXT NOT NULL)')
     conn.execute('INSERT OR IGNORE INTO evaluation_evidence VALUES (?, ?)', (row['id'], evidence))
@@ -297,7 +301,7 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
                 if session is not None:
                     bind_session(conn, row['id'], session, existing is not None)
                 if evidence is not None:
-                    bind_evaluation(conn, row, evidence)
+                    bind_evaluation(conn, row, evidence, replay=existing is not None)
                 if existing is None:
                     conn.execute('INSERT INTO events(id,body) VALUES (?,?)', (row['id'], data))
 

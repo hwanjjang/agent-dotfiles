@@ -61,8 +61,9 @@ The command derives an opaque ID from the private task UUID, original state iden
 Create a separately reviewed evaluation from an observed result for the exact
 execution. Keep the evidence file or a private note identifying that result
 outside the checkout. Record with `--evaluation-evidence` and a fresh evaluation
-ID. A correction adds `supersedes` with the previous evaluation ID for the
-same execution.
+ID. A correction adds `supersedes` with the current evaluation ID in that
+chain for the same execution. An already superseded evaluation cannot take
+a second correction.
 
 ```sh
 python3 scripts/execution_records.py record --store "$STORE" --event "$EVALUATION" \
@@ -215,12 +216,17 @@ or billed ratio stay separate. Check actual invoices independently.
 
 ### Capture text usage from a dedicated session
 
-Use optional capture for fully metered, text-only attempts. Verify
+Use optional capture for finished, fully metered, text-only attempts. Verify
 that each runtime session belongs to exactly one execution, spans its entire
 work and contains no unrelated turns. Check completion, session boundaries,
 model and effort against the host. A well-formed file alone cannot prove
 completeness. Exclude reused sessions, missing turns, unexplained collector
 warnings and unverified counters. Keep the sources and output private.
+
+After a dedicated coordinator session finishes, capture its usage from another
+authorized context. Record that coordinator run as its own comparison on the
+same task. Record a separate [explicit evaluation](#evaluate-and-hand-off) of
+the coordinator execution with reviewed evidence for its result.
 
 Prepare the original reviewed version-1 event with `usage` and `cost_basis`
 set to `unknown` and `cost_usd` set to null. In a private source file, put one

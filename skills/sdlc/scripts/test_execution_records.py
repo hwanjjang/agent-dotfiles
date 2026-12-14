@@ -229,6 +229,32 @@ class RecordTests(unittest.TestCase):
         self.assertIn(records.encode(evaluation), self.objects.values())
         self.assertIn(records.encode(correction), self.objects.values())
 
+    def test_reviewed_evaluation_refuses_supersession_fork(self):
+        notes = self.store / 'private-review.txt'
+        notes.touch(mode=0o600)
+        notes.write_text('Synthetic evidence for each explicit assessment.')
+        self.call(self.row, offline=True, strict_chain=True)
+        evaluation = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
+                          at=self.row['at'], outcome='accepted', method='test')
+        self.call(evaluation, offline=True, evaluation_evidence=notes)
+        correction = dict(evaluation, id=uid(), supersedes=evaluation['id'], outcome='rejected')
+        self.assertEqual(self.call(correction, offline=True, evaluation_evidence=notes)['pending'], 3)
+        self.assertEqual(self.call(correction, offline=True, evaluation_evidence=notes)['pending'], 3)
+
+        fork = dict(correction, id=uid(), outcome='unverified')
+        with self.assertRaises(ValueError):
+            self.call(fork, evaluation_evidence=notes)
+        self.assertFalse(self.calls)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            self.assertIsNone(conn.execute('SELECT 1 FROM events WHERE id=?', (fork['id'],)).fetchone())
+            self.assertIsNone(conn.execute('SELECT 1 FROM evaluation_evidence WHERE evaluation=?',
+                                           (fork['id'],)).fetchone())
+
+        independent = dict(evaluation, id=uid(), method='review')
+        self.assertEqual(self.call(independent, offline=True, evaluation_evidence=notes)['pending'], 4)
+        next_correction = dict(correction, id=uid(), supersedes=correction['id'], outcome='unverified')
+        self.assertEqual(self.call(next_correction, offline=True, evaluation_evidence=notes)['pending'], 5)
+
     def test_stage_replay_reads_only_accepted_history(self):
         root = self.store / 'checkout'
         root.mkdir()
