@@ -186,24 +186,21 @@ def deliver(store, cfg, data):
 
 
 def check_append(conn, row):
-    """A new local attempt must start a comparison or extend its one current tail."""
-    if row['kind'] != 'execution':
-        return
-    prior = {}
+    """The comparison, including the submitted execution, must be one complete chain."""
+    predecessors = {row['id']: row.get('retry_of')}
     for body, in conn.execute('SELECT body FROM events'):
         item = json.loads(body, object_pairs_hook=unique)
         if item.get('comparison') == row['comparison']:
             require(all(item[k] == row[k] for k in ('task', 'origin', 'stage')))
-            prior[item['id']] = item
-    if not prior:
-        require('retry_of' not in row)
-        return
-    # Walk backwards. This rejects forks, cycles, dangling links and multiple roots.
-    cursor = row.get('retry_of')
+            predecessors[item['id']] = item.get('retry_of')
+    tails = predecessors.keys() - predecessors.values()
+    require(len(tails) == 1)
+    cursor, = tails
+    # Visit every execution exactly once, ending at the root.
     while cursor is not None:
-        require(cursor in prior)
-        cursor = prior.pop(cursor).get('retry_of')
-    require(not prior)
+        require(cursor in predecessors)
+        cursor = predecessors.pop(cursor)
+    require(not predecessors)
 
 
 def prepare_session(row, path):
@@ -269,7 +266,6 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
         require(row is not None)
         row, session = prepare_session(row, session_source)
         validate(row)
-        strict_chain = True
     if evaluation_evidence is not None:
         require(row is not None and row['kind'] == 'evaluation')
         private(evaluation_evidence)
@@ -296,7 +292,7 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
                 existing = conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()
                 # The write to target serializes lineage, bindings and canonical event writes.
                 require(existing is None or existing == (data,))
-                if strict_chain and existing is None:
+                if existing is None and row['kind'] == 'execution':
                     check_append(conn, row)
                 if session is not None:
                     bind_session(conn, row['id'], session, existing is not None)
@@ -330,7 +326,8 @@ def main():
     parser.add_argument('--store', type=Path, required=True)
     parser.add_argument('--event', type=Path)
     parser.add_argument('--offline', action='store_true')
-    parser.add_argument('--strict-chain', action='store_true', help='Check the retry chain for an execution')
+    parser.add_argument('--strict-chain', action='store_true',
+                        help='Legacy execution-only option. Every new execution is checked.')
     parser.add_argument('--session-source', type=Path, help='Reviewed local dedicated-session binding')
     parser.add_argument('--evaluation-evidence', type=Path, help='Private evidence supporting an explicit evaluation')
     parser.add_argument('--limit', type=int, default=4)
