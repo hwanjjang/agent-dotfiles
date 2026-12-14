@@ -214,7 +214,7 @@ class LiveEntryTests(unittest.TestCase):
         self.send = self.enterContext(patch.object(self.route.router, 'send', return_value=response()))
 
     def invoke(self, data, *flags, callback=None):
-        self.file.write_bytes(self.route.router.encode(data))
+        self.file.write_text(json.dumps(data))
         stdout = io.StringIO()
         with patch('sys.argv', ['route', str(self.file), *flags]), redirect_stdout(stdout), redirect_stderr(io.StringIO()):
             code = self.route.main(callback)
@@ -240,7 +240,7 @@ class LiveEntryTests(unittest.TestCase):
 
     def test_changed_draft_or_fresh_catalog_stops_before_send(self):
         catalog = ('--catalog', str(self.catalog))
-        for change in ({'tier': 4}, {'remainingPct': 99}, {'supported_efforts': ['low', 'high']}):
+        for change in ({'tier': 4}, {'supported_efforts': ['low', 'high']}):
             with self.subTest(draft=change):
                 draft = deepcopy(self.task)
                 draft['candidates'][0].update(change)
@@ -272,6 +272,46 @@ class LiveEntryTests(unittest.TestCase):
         self.assertEqual(self.invoke(saved, '--replay'), (0, result))
         self.assertEqual(self.snapshot.call_count, 2)
         self.send.assert_called_once()
+
+    def test_unchanged_pool_accepts_fresh_quota_at_reserve(self):
+        catalog = ('--catalog', str(self.catalog))
+        body = self.route.prepare(self.task)
+        binding = self.route.binding(self.task)
+        recommendation = dict(model='codex/gpt-6-luna', effort='low')
+        for percent in (8, 5):
+            with self.subTest(percent=percent):
+                self.snapshot.return_value = [dict(self.rows[0], remainingPct=percent), self.rows[1]]
+                self.assertEqual(self.invoke(self.task, '--check', *catalog), (0, {'valid': True}))
+        self.assertEqual(self.invoke(self.task, '--send-to-jev', '--record', str(self.record), *catalog),
+                         (0, recommendation))
+        self.send.assert_called_once_with(body)
+        receipt = json.loads(self.record.read_text())
+        self.assertEqual(receipt['task'], self.task)
+        self.assertEqual(receipt['sha256'], binding)
+        self.snapshot.side_effect = AssertionError('Replay needs no inventory')
+        self.assertEqual(self.invoke(receipt, '--replay'), (0, recommendation))
+
+    def test_both_quota_projections_must_be_valid_and_eligible(self):
+        catalog = ('--catalog', str(self.catalog))
+        for value in (4.99, 0, None, True, '12', 101, -1, float('inf'), float('nan')):
+            with self.subTest(value=value):
+                self.snapshot.return_value = self.rows
+                draft = deepcopy(self.task)
+                draft['candidates'][0]['remainingPct'] = value
+                self.refused(draft, *catalog)
+                self.snapshot.return_value = [dict(self.rows[0], remainingPct=value), self.rows[1]]
+                self.refused(self.task, *catalog)
+        draft = deepcopy(self.task)
+        del draft['candidates'][0]['remainingPct']
+        self.snapshot.return_value = self.rows
+        self.refused(draft, *catalog)
+        fresh = dict(self.rows[0])
+        del fresh['remainingPct']
+        self.snapshot.return_value = [fresh, self.rows[1]]
+        self.refused(self.task, *catalog)
+        self.snapshot.return_value = self.rows + [
+            dict(self.rows[0], model='codex/gpt-6.2-sol', efforts=['high'])]
+        self.refused(self.task, *catalog)
 
     def test_capture_only_observed_jev_input_on_hold(self):
         self.send.return_value = dict(response(3), usage=dict(input_tokens=192, output_tokens=31, other='private'))

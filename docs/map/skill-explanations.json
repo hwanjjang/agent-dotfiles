@@ -209,17 +209,17 @@
     {
       "id": "jev-routing",
       "source_basis": "local-original",
-      "local_skill_sha256": "73f114560df0f9182653b0463442009eacdb39861d45151f3930863b27043a67",
+      "local_skill_sha256": "b1a84792a750a5bb8587c400f9b59ac6b22738738f8ccac78c442c8d1a3503cd",
       "supporting_sources": {
-        "skills/sdlc/references/assignment-routing.md": "2c3db8be3e75673cbf6c2ceb6cada3b7c8ac468e10db2f657c39e7d3ad045ad7",
-        "scripts/assignment_pool.py": "ef09441b88afd308a1ebb5fc95c466cf5a8a6b6da699f3cdd12079600f80d705",
-        "skills/sdlc/references/execution-records.md": "41469882733491a9ee7ed9be9afd3e1ceacbcfb66f1c189ebdce7bd4df829cb7"
+        "skills/sdlc/references/assignment-routing.md": "90803e9fb4c155052684970fa7229ddc303b0603387445521b0b279c82de0f64",
+        "scripts/assignment_pool.py": "01ef7b15042254f0b13dd42fca253fd376df991ef286c32fcb7b81ef6e88fc32",
+        "skills/sdlc/references/execution-records.md": "302a3ac91323115878aa319204d96feed3c8e2b1275cf327a5a7b96fa33e0aed"
       }
     },
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "9b69c32e21fccba6075957abae2925ce1330c97f79e5026d0066b5cf1ab5e94e",
+      "local_skill_sha256": "3ca393a9121865032d628d6847bf630b7711d88f5cfcb4bf4854aecf9e62e77c",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "1d3208ca73e3ea71ecc04b5d6c7ac8bb365c6209ac9eda56bf69fb23eea28927",
         "skills/sdlc/references/verification.md": "e959ac9bd109baea4d3620bcc13bb69060c4826b15a70f522950f1c35ba13be7",
@@ -227,8 +227,8 @@
         "skills/sdlc/references/host-adapters.md": "482ded339abfcd2e58822cb09a74af366d8cdcbe6adac5a435c709b695d21661",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
-        "skills/sdlc/references/assignment-routing.md": "2c3db8be3e75673cbf6c2ceb6cada3b7c8ac468e10db2f657c39e7d3ad045ad7",
-        "skills/sdlc/references/execution-records.md": "41469882733491a9ee7ed9be9afd3e1ceacbcfb66f1c189ebdce7bd4df829cb7",
+        "skills/sdlc/references/assignment-routing.md": "90803e9fb4c155052684970fa7229ddc303b0603387445521b0b279c82de0f64",
+        "skills/sdlc/references/execution-records.md": "302a3ac91323115878aa319204d96feed3c8e2b1275cf327a5a7b96fa33e0aed",
         "skills/sdlc/references/subagents.md": "fdf299643b5f0fa91b87c4e0c706121242c7cff76f2fc023951f097e7c093bb0"
       }
     },

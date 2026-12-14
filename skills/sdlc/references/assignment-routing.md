@@ -234,9 +234,12 @@ Build the full ordered pool with `python3 -m scripts.assignment_pool` from an
 approved catalog. Both `--check` and `--send-to-jev` require
 `python3 -m skills.sdlc.scripts.route_assignment "$TASK" --catalog "$CONFIG"`
 with the corresponding switch and a fresh `--record` path for live routing.
-The module refreshes Paseo inventory before each preflight or send. Rebuild
-the task if recorded pool facts differ from the fresh eligible pool. Replay
-historical fixed-pool records with `--replay` alone. See the [offline CLI guide](../../../docs/guides/jev-routing/README.md).
+The module refreshes Paseo inventory before each preflight or send. Prepared
+and fresh members need finite percentages above zero and at least the declared
+reserve. A positive percentage exactly at reserve qualifies. Hold or rebuild
+if eligibility or the ordered pairs, tiers or supported efforts change.
+Percentage drift within those bounds preserves the frozen task and request.
+Replay uses only the saved record. See the [offline CLI guide](../../../docs/guides/jev-routing/README.md).
 
 The default projection sends the work kind, scope, summary, checks, anonymous candidate
 capabilities and effort, and measured cohort and counts when present. Review
