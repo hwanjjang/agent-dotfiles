@@ -192,8 +192,9 @@ class DesignReviewGateTests(unittest.TestCase):
             )
         return s.load(self.root, 'task')
 
-    def start_plan_with_outputs(self, include_design_review=True, suffix='', dr_record=None, dr_doc_overrides=None):
-        s.begin(self.root, 'task', 'plan', 'Produce plan and review')
+    def start_plan_with_outputs(self, include_design_review=True, suffix='', dr_record=None, dr_doc_overrides=None,
+                                resolution=None):
+        s.begin(self.root, 'task', 'plan', 'Produce plan and review', resolution)
         state = s.load(self.root, 'task')
         plan_ref = self.ref(f'plan{suffix}.md', b'# Plan\n1. Build carefully\n', 'plan')
         scenarios_ref = self.scenarios_ref(f'scenarios{suffix}.json')
@@ -661,7 +662,9 @@ class DesignReviewGateTests(unittest.TestCase):
         )
         s.finish(self.root, 'task', 'plan', rec1)
 
-        _, rec2, reviewed_inputs2 = self.start_plan_with_outputs(include_design_review=False, suffix='-2')
+        _, rec2, reviewed_inputs2 = self.start_plan_with_outputs(
+            include_design_review=False, suffix='-2',
+            resolution='Synthetic human decision: retry after the recorded failure (fixture)')
         dropped = copy.deepcopy(rec2)
         self.attach_design_review(dropped, self.reviewed_record(reviewed_inputs2, findings=[]), name='dr-drop.json')
         with self.assertRaisesRegex(s.GateError, 'Reviewer handoff dropped finding DR-1'):
@@ -688,7 +691,8 @@ class DesignReviewGateTests(unittest.TestCase):
         )
         s.finish(self.root, 'task', 'plan', blocked2)
 
-        s.begin(self.root, 'task', 'design', 'Revise design per DR-1')
+        s.begin(self.root, 'task', 'design', 'Revise design per DR-1',
+                'Synthetic human decision: retry after the recorded failure (fixture)')
         new_design_outputs = self.design_outputs('-v2')
         s.finish(self.root, 'task', 'design', self.receipt('design', new_design_outputs))
         self.assertEqual(s.load(self.root, 'task')['stages']['plan']['status'], 'stale')
@@ -750,7 +754,8 @@ class DesignReviewGateTests(unittest.TestCase):
                     iteration=1, decision='BLOCKED', reason='Prior review state', authority_source='t', candidate='c', next_action='fix',
                     design_review=dr_prior,
                 ))
-                s.begin(r, 't2', 'plan', 'Try to evade via skip')
+                s.begin(r, 't2', 'plan', 'Try to evade via skip',
+                        'Synthetic human decision: retry after the recorded failure (fixture)')
                 expected_err = ('Cannot skip design review after earlier review findings'
                                 if prior_patch['findings']
                                 else 'Cannot skip design review after an earlier non-PASS design review verdict')

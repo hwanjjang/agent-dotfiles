@@ -1460,7 +1460,7 @@
       "behavior": [
         "Read the request and live evidence; distinguish clarity, size and startability. Record the endpoint, reusable work, gaps, next action and stopping condition without repeating settled decisions.",
         "Reuse one execution notebook and the canonical stage-to-skill routing. Load only methods whose triggers apply, passing source revisions and required handoff evidence.",
-        "For applicable stages, record bounded attempts and evidence-backed decisions to proceed, request a consequential human decision or report a blocker. Only the coordinator writes shared state.",
+        "For applicable stages, record bounded attempts (five per stage on every task the current state helper initializes; a state that records ten keeps ten) and evidence-backed decisions to proceed, request a consequential human decision or report a blocker. Only the coordinator writes shared state.",
         "Keep one coordinator and five stage roles: planner, researcher, builder, design reviewer and code reviewer. On PR implementation tasks a separately dispatched, routed builder makes every tracked change, including corrections; the build gate rejects a build receipt that records the coordinator as author or contributor.",
         "Choose comparable design alternatives when warranted; pass an independent AI design and plan review gate before test-design or build (unless verified different-provider arena-judge reuse or a trivial five-trigger skip applies), and execute independent authorized implementation slices with isolated resources, explicit owners and serial integration.",
         "Verify the combined candidate with the single tdd method or its explicit alternatives, additional integrated smoke and affected documentation/manual checks.",
@@ -1509,7 +1509,8 @@
           "Use reviewer_selection.py plan with the actual author provider. Keep both reviews outside the author provider and record actual model and effort in the PR or commit. Host capabilities, source delivery, actual execution and deployment are distinct claims.",
           "Reuse evidenced reviewer launch configurations across corrections; diagnose wrapper errors before declaring a provider unavailable. Account-specific exceptions do not replace required gates.",
           "Check current execution settings against host recipes before dispatch. Only the user can authorize additional permissions.",
-          "New PR implementation tasks record role_contract: 2026-12-13. Build receipts need the coordinator context, a different builder context and an offline-replayed build route naming the completed plan iteration; the record cannot show which session typed the change."
+          "New PR implementation tasks record role_contract: 2026-12-13. Build receipts need the coordinator context, a different builder context and an offline-replayed build route naming the completed plan iteration; the record cannot show which session typed the change.",
+          "New PR implementation tasks record retry_check: 2026-12-13. Every failed attempt needs an answer before the next one: a replayed Jev retry-decision record computed from the helper's facts (continue or re-examine the spec or design) or a recorded human decision; NEEDS_HUMAN failures, abstentions and an unavailable service go to a human."
         ],
         "calls": [
           "planning-with-files",
@@ -1567,6 +1568,10 @@
           {
             "label": "Private execution records and offline finish",
             "source": "skills/sdlc/references/execution-records.md"
+          },
+          {
+            "label": "Retry check and stage limit walkthrough",
+            "source": "docs/manual/retry-check.pdf"
           }
         ]
       }

@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "capture_kind": "browser-rendered actual CLI transcripts",
+  "captured_at": "2026-12-13",
+  "not_terminal_capture": true,
+  "base_revision": "2d7ce8445eb8e58f6d2fed92218cb788908d0de0",
+  "candidate": "working tree of the retry-check change before its commit; runtime digests below",
+  "runtime_sha256": {
+    "skills/sdlc/scripts/sdlc_state.py": "5f48970ce6ad737096ebb5c0bce38538212f9f2ac5df3193b0727e1616c3a150",
+    "skills/sdlc/scripts/route_assignment.py": "336184f8d2a778fcb3ebad511b82a5f0bcde511ffaf49edb03ac684d4226c369",
+    "skills/sdlc/scripts/model_effort_router.py": "5a84e25e8b4e3c935cbdbb11689481eb6246ddbc21d32b99706b6f019207f791"
+  },
+  "actual_journey": {
+    "layout": "empty temporary repository root and a copy of the SDLC skill directory outside the checkout, removed afterwards",
+    "commands": 43,
+    "shown_commands": 15,
+    "tasks": {
+      "demo": "continue record answers a blocked triage attempt",
+      "demo-r": "reexamine record answers a blocked spec attempt",
+      "demo-l": "five blocked triage attempts reach the limit"
+    },
+    "refusals": [
+      "retry-decision-required",
+      "retry-decision-reexamine",
+      "iteration-limit-reached"
+    ],
+    "jev_send": "replaced by a canned answer (confidence 0.91) in a wrapper around route_assignment.py; --check and --replay ran the unmodified script",
+    "request_keys": [
+      "model",
+      "questions",
+      "state"
+    ],
+    "task_id_or_receipt_digest_in_request": false,
+    "network_or_credentials_used": false,
+    "real_task_state_used": false
+  },
+  "captures": [
+    {
+      "scenario": "S1 continue after a blocked attempt",
+      "html": "retry-check-continue.html",
+      "screenshot": "retry-check-continue.png"
+    },
+    {
+      "scenario": "S2 re-examine and S4 stage limit",
+      "html": "retry-check-reexamine.html",
+      "screenshot": "retry-check-reexamine.png"
+    }
+  ],
+  "verification": {
+    "browser": "headless Chromium 153 from an existing Playwright cache",
+    "transcripts_checked_for_local_paths": true,
+    "PDF_pages": 2,
+    "PDF_text_checked": true,
+    "every_page_rendered_and_visually_reviewed": true,
+    "visual_result": "Both pages legible; no crop, overlap or missing glyphs; captions and expected results agree with the transcripts."
+  },
+  "guide": "../../skills/sdlc/references/state-contract.md#retry-check-2026-12-13",
+  "artifacts_sha256": {
+    "retry-check-continue.html": "75d046dc29b70223eef0f6a039030505dc73732674a2ee9438c95bae9dbc28cb",
+    "retry-check-continue.png": "3a0cd2c42a5c4e106840d24b6cdf6f66af12b191f9f7d02b27dd4b389fcdab29",
+    "retry-check-reexamine.html": "d69e3f475ab3a595674c332f1fb6293e9054db084f617a867f7f6ebe63bcea7c",
+    "retry-check-reexamine.png": "c46d118858c0efc8338703aea8e5b1deab0f3fba1d02ecbdb1f9b3e16a19eb7d",
+    "retry-check.json": "e91be1460960208f4b91bda3b4278b5b781301d1b27bb0b1bac0450fc1e09c17",
+    "retry-check.pdf": "1f1c5509d20f1b10a1381bca48c1fa3e91023f7f2e2be1b695be12e00d2291b8"
+  },
+  "limits": [
+    "Synthetic tasks only; the live Jev answer to a real retry decision is not shown.",
+    "The legacy limit of 10 is stated, not captured; the smoke of the change exercised it separately.",
+    "jq selects parts of the output and writes the decision file; the helper does not require it.",
+    "Images render the transcript text in a browser; they are not terminal screenshots."
+  ],
+  "recheck": {
+    "date": "2026-12-13",
+    "reason": "after code review round 1: the decision record is read once and must be a regular file; the manual text names the recorded limit and marker instead of a calendar date",
+    "result": "the same 43 commands were run again on the corrected helper; both transcripts are byte-identical, so both screenshots are unchanged; the PDF was rebuilt from the revised source and both pages were rendered and read"
+  }
+}

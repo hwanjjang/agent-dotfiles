@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 
@@ -22,13 +23,23 @@ OUTPUTS.update({'design': ['design-source', 'design-html', 'design-validation'],
 MODES = ('implementation', 'review-only', 'plan-only')
 KINDS = ('behavior', 'refactor', 'non-executable', 'configuration')
 ENDPOINTS = ('local', 'pr', 'pre-merge', 'main')
-LIMIT = 10
+LIMIT = 5  # init records this on every new task; a state that records 10 keeps 10.
+LIMITS = (5, 10)  # Limits a stored state may record.
 LEGACY_PAIR = 'paired-v1'
 PAIRED_POLICY = 'paired-v2'
 REVIEW_WORKFLOW = '2026-10-01'
 DESIGN_REVIEW_GATE = '2026-12-09'
 MERGE_STOP_GATE = '2026-12-12'
 ROLE_CONTRACT = '2026-12-13'
+RETRY_CHECK = '2026-12-13'
+FAILED = ('BLOCKED', 'NEEDS_HUMAN')
+# A re-examination ends only with a new revision of these outputs.
+AUTHORITATIVE = {'spec': 'spec', 'design': 'design-source'}
+RETRY_REQUIRED = 'retry-decision-required: answer the failed {stage} attempt {iteration} with a decision record or a recorded human decision'
+RETRY_INVALID = 'retry-decision-invalid: the decision record is missing, unreadable, does not replay or is of another kind'
+RETRY_STALE = 'retry-decision-stale: the decision record was made for other facts; compute retry-facts again'
+RETRY_REEXAMINE = 'retry-decision-reexamine: begin spec or design for a new revision, or record a human decision'
+RETRY_HUMAN = 'retry-decision-human: record the human decision with --resolution'
 RESIDUAL_RISK_STATUSES = ('clear', 'needs-human', 'unknown')
 # New tasks record this; tasks initialized before 2026-10-30 have no field and keep medium.
 REVIEWER_EFFORT_DEFAULT = 'high'
@@ -72,6 +83,18 @@ def has_merge_stop_gate(state):
 
 def has_role_contract(state):
     return state.get('role_contract') == ROLE_CONTRACT
+
+
+def has_retry_check(state):
+    return state.get('retry_check') == RETRY_CHECK
+
+
+def receipt_digest(receipt):
+    return hashlib.sha256(json.dumps(receipt, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def is_sha256(value):
+    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
 
 
 def is_commit_sha(value):
@@ -177,11 +200,14 @@ def load(root, task):
     require(isinstance(state.get('criteria'), list) and state['criteria']
             and all(nonempty(c) for c in state['criteria']), 'Missing acceptance criteria')
     require(set(state.get('stages', {})) == set(STAGES), 'Invalid stage set')
+    limits = [stage.get('iteration_limit') for stage in state['stages'].values()]
+    require(all(type(v) is int for v in limits) and len(set(limits)) == 1 and limits[0] in LIMITS,
+            'Invalid iteration counter/limit')
+    limit = limits[0]
     for stage in state['stages'].values():
         n = stage.get('iterations_started')
         history = stage.get('history')
-        require(type(n) is int and 0 <= n <= LIMIT and stage.get('iteration_limit') == LIMIT,
-                'Invalid iteration counter/limit')
+        require(type(n) is int and 0 <= n <= limit, 'Invalid iteration counter/limit')
         require(isinstance(history, list) and len(history) == n
                 and [h.get('iteration') for h in history] == list(range(1, n + 1)),
                 'Iteration history disagrees with counter')
@@ -195,7 +221,40 @@ def load(root, task):
         if stage['status'] == 'complete':
             require(n > 0 and history[-1].get('receipt', {}).get('decision') == 'PROCEED',
                     'Complete stage has no successful receipt')
+    check_retry_fields(state, limit)
     return state
+
+
+def check_retry_fields(state, limit):
+    require(state.get('retry_check') in (None, RETRY_CHECK), 'Unknown retry check revision')
+    if not has_retry_check(state):
+        require('open_failure' not in state and 'reexamination' not in state,
+                'Retry check records on a task without the retry check')
+        return
+    require(limit == LIMIT and state['mode'] == 'implementation' and state['endpoint'] != 'local',
+            'The retry check requires a PR implementation task that records limit 5')
+    if 'open_failure' in state:
+        failure = state['open_failure']
+        require(isinstance(failure, dict) and set(failure) == {'stage', 'iteration', 'decision', 'receipt_sha256'}
+                and failure['stage'] in STAGES, 'Invalid open failure')
+        history = state['stages'][failure['stage']]['history']
+        receipt = history[-1].get('receipt') if history else None
+        require(isinstance(receipt, dict) and failure['decision'] in FAILED
+                and type(failure['iteration']) is int and failure['iteration'] == history[-1]['iteration']
+                and receipt.get('decision') == failure['decision']
+                and failure['receipt_sha256'] == receipt_digest(receipt),
+                'Open failure does not name the last finished attempt of its stage')
+    if 'reexamination' in state:
+        pending = state['reexamination']
+        answers = pending.get('answers') if isinstance(pending, dict) else None
+        outputs = pending.get('outputs') if isinstance(pending, dict) else None
+        require(isinstance(pending, dict) and set(pending) == {'answers', 'outputs'}
+                and isinstance(answers, dict) and set(answers) == {'stage', 'iteration', 'receipt_sha256'}
+                and answers['stage'] in STAGES and type(answers['iteration']) is int and answers['iteration'] > 0
+                and is_sha256(answers['receipt_sha256'])
+                and isinstance(outputs, dict) and set(outputs) == set(AUTHORITATIVE)
+                and all(isinstance(v, list) and all(map(is_sha256, v)) and v == sorted(set(v))
+                        for v in outputs.values()), 'Invalid pending re-examination')
 
 
 @contextmanager
@@ -237,6 +296,7 @@ def initialize(root, task, mode, change_kind, endpoint, criteria):
                      'reason': '' if s in selected else ('No correction requested' if s == 'correction' else f'Excluded by {mode}/{endpoint} route'),
                      'iteration_limit': LIMIT, 'iterations_started': 0, 'history': []} for s in STAGES}}
         if mode == 'implementation' and endpoint != 'local':
+            state['retry_check'] = RETRY_CHECK
             state['review_workflow'] = REVIEW_WORKFLOW
             state['reviewer_policy'] = PAIRED_POLICY
             state['design_review_gate'] = DESIGN_REVIEW_GATE
@@ -1248,23 +1308,210 @@ def invalidate_after(state, stage):
             record['reason'] = f'Upstream stage {stage} re-entered'
 
 
-def begin(root, task, stage, objective, resolution=None):
+def finding_list(stage, receipt):
+    """Findings with a nonempty text ID; never fails on a stored receipt."""
+    field = {'pr-review': 'review', 'plan': 'design_review'}.get(stage)
+    container = receipt.get(field) if field and isinstance(receipt, dict) else None
+    items = container.get('findings') if isinstance(container, dict) else None
+    found = {}
+    for item in items if isinstance(items, list) else ():
+        if isinstance(item, dict) and nonempty(item.get('id')) and item['id'] not in found:
+            found[item['id']] = item
+    return found
+
+
+def is_required(finding):
+    return finding.get('classification') == 'required'
+
+
+def is_resolved(finding):
+    return finding.get('resolved') is True
+
+
+def location_files(location):
+    """Whole tokens of a location, each cut at its first colon."""
+    if not isinstance(location, str):
+        return set()
+    pieces = re.split(r'[\s,;()\[\]`"\'\u2018\u2019\u201c\u201d]+', location)
+    return {piece.split(':', 1)[0] for piece in pieces} - {''}
+
+
+def source_files(receipt):
+    refs = [r for r in receipt.get('outputs', []) if isinstance(r, dict) and r.get('kind') == 'candidate-source'
+            and isinstance(r.get('path'), str)] if isinstance(receipt.get('outputs'), list) else []
+    return {r['path']: 'absent' if r.get('absent') is True else r.get('sha256') for r in refs}
+
+
+def spec_artifacts(receipt):
+    refs = [r for key in ('inputs', 'outputs') if isinstance(receipt.get(key), list) for r in receipt[key]]
+    return {(r['kind'], r.get('sha256')) for r in refs if isinstance(r, dict) and isinstance(r.get('kind'), str)
+            and (r['kind'] == 'spec' or r['kind'].startswith('spec-')) and isinstance(r.get('sha256'), (str, type(None)))}
+
+
+def reviewed_builds(state):
+    """Map each pr-review iteration to the receipt of the build it reviewed, or None."""
+    builds, reviews = state['stages']['build']['history'], state['stages']['pr-review']['history']
+    last, bound = None, {}
+    for item in state.get('events', []):
+        if not isinstance(item, dict) or item.get('action') != 'iteration-finished':
+            continue
+        number = item.get('iteration')
+        if type(number) is not int or number < 1:
+            continue
+        if item.get('stage') == 'build' and number <= len(builds):
+            receipt = builds[number - 1].get('receipt')
+            if isinstance(receipt, dict) and receipt.get('decision') == 'PROCEED':
+                last = (number, receipt)
+        elif item.get('stage') == 'pr-review' and number <= len(reviews):
+            receipt = reviews[number - 1].get('receipt')
+            if last and isinstance(receipt, dict) and last[1].get('candidate') == receipt.get('candidate'):
+                bound[number] = last
+    return bound
+
+
+def retry_facts(state):
+    """The facts of spec R4 for the open failure; a pure function of the state."""
+    failure = state.get('open_failure')
+    require(has_retry_check(state) and isinstance(failure, dict), 'No failed attempt is open')
+    stage = failure['stage']
+    record = state['stages'][stage]
+    finished = [h for h in record['history'] if 'receipt' in h]
+    bound = reviewed_builds(state) if stage == 'pr-review' else {}
+    rounds, earlier, previous_build = [], [], None
+    for entry in finished:
+        receipt = entry['receipt']
+        listed = finding_list(stage, receipt)
+        seen = {fid for found in earlier for fid in found}
+        new = [f for fid, f in listed.items() if fid not in seen]
+        reopened = 0
+        for fid, f in listed.items():
+            before = next((found[fid] for found in reversed(earlier) if fid in found), None)
+            reopened += before is not None and is_resolved(before) and not is_resolved(f)
+        changed_files, amended = 0, False
+        build = bound.get(entry['iteration'])
+        if build is not None and previous_build is not None and build[0] != previous_build[0]:
+            old, current = source_files(previous_build[1]), source_files(build[1])
+            if old and current:
+                changed = {path for path in old.keys() | current.keys() if old.get(path) != current.get(path)}
+                changed_files = sum(bool(location_files(f.get('location')) & changed) for f in new)
+            amended = spec_artifacts(previous_build[1]) != spec_artifacts(build[1])
+        if build is not None:
+            previous_build = build
+        rounds.append(dict(
+            iteration=entry['iteration'], decision=receipt.get('decision') if isinstance(receipt, dict) else None,
+            findings=len(listed), open_required=sum(is_required(f) and not is_resolved(f) for f in listed.values()),
+            new_findings=len(new), new_required=sum(map(is_required, new)), reopened=reopened,
+            new_in_changed_files=changed_files, spec_amended=amended))
+        earlier.append(listed)
+    return dict(version=1, task=state['task_id'], stage=stage, iteration=failure['iteration'],
+                decision=failure['decision'], receipt_sha256=failure['receipt_sha256'],
+                iterations_used=record['iterations_started'], iteration_limit=record['iteration_limit'],
+                rounds=rounds)
+
+
+def latest_outputs(state, stage):
+    """Sorted digests of the authoritative outputs of the stage's latest successful attempt."""
+    for entry in reversed(state['stages'][stage]['history']):
+        receipt = entry.get('receipt')
+        if isinstance(receipt, dict) and receipt.get('decision') == 'PROCEED':
+            return authoritative_digests(stage, receipt)
+    return []
+
+
+def authoritative_digests(stage, receipt):
+    outputs = receipt.get('outputs')
+    return sorted({r['sha256'] for r in outputs if isinstance(r, dict) and r.get('kind') == AUTHORITATIVE[stage]
+                   and is_sha256(r.get('sha256'))}) if isinstance(outputs, list) else []
+
+
+def check_decision_record(root, state, relative):
+    """Replay a presented record offline; return its decision and reference. Fixed messages only."""
+    try:
+        route_assignment = assignment_router()
+        path = located(root, relative)
+        # A FIFO or device could block the read while the task lock is held.
+        require(stat.S_ISREG(path.stat().st_mode), RETRY_INVALID)
+        # Read once: the stored digest is of the same bytes that are parsed and replayed.
+        raw = path.read_bytes()
+        record = json.loads(raw, object_pairs_hook=route_assignment.router.unique_object)
+        recommendation = route_assignment.replay(record)
+        task = record['task']
+        kind, facts = task['kind'], task.get('facts')
+        sha = hashlib.sha256(raw).hexdigest()
+    except (OSError, KeyError, TypeError, ValueError, OverflowError, RuntimeError):
+        # RuntimeError covers RecursionError; GateError is a ValueError. Print no path or exception text.
+        raise GateError(RETRY_INVALID) from None
+    require(kind == 'retry-decision', RETRY_INVALID)
+    require(facts == retry_facts(state), RETRY_STALE)
+    decision = recommendation['decision'] if recommendation else 'abstained'
+    return decision, dict(kind='retry-decision', path=relative, sha256=sha)
+
+
+def answer_failure(root, state, stage, resolution, retry_decision):
+    """Spec R5: return (retry entry, whether a re-examination starts) or refuse."""
+    failure = state.get('open_failure')
+    if failure is None:
+        require(retry_decision is None, 'retry-decision-invalid: no failed attempt is open')
+        return None, False
+    decision, reference = None, None
+    if retry_decision is not None:
+        decision, reference = check_decision_record(root, state, retry_decision)
+    entry = dict(answers={k: failure[k] for k in ('stage', 'iteration', 'receipt_sha256')},
+                 decision=decision, record=reference)
+    if nonempty(resolution):
+        return entry, False
+    require(decision is not None, RETRY_REQUIRED.format(**failure))
+    if decision == 'continue':
+        return entry, False
+    if decision == 'reexamine':
+        require(stage in AUTHORITATIVE, RETRY_REEXAMINE)
+        return entry, True
+    raise GateError(RETRY_HUMAN)
+
+
+def begin(root, task, stage, objective, resolution=None, retry_decision=None):
     require(stage in STAGES and nonempty(objective), 'Known stage and objective required')
     with transaction(root, task) as path:
         state = load(root, task)
         record = state['stages'][stage]
         require(record['applicable'], 'Stage excluded by task route; do not expand authority')
-        if record['history'] and record['history'][-1].get('receipt', {}).get('decision') == 'NEEDS_HUMAN':
-            require(nonempty(resolution), 'Human decision unresolved; record actual resolution before continuing')
-        require(record['status'] != 'running', 'Attempt already running; reconcile/finish it first')
-        require(record['iterations_started'] < LIMIT, 'iteration-limit-reached: no 11th attempt')
+        own_human = bool(record['history']) and record['history'][-1].get('receipt', {}).get('decision') == 'NEEDS_HUMAN'
+        limit_message = 'iteration-limit-reached: every attempt the task records for this stage is used'
+        retry, reexamine, human_ends = None, False, False
+        if not has_retry_check(state):
+            require(retry_decision is None, 'retry-decision-invalid: this task has no retry check')
+            if own_human:
+                require(nonempty(resolution), 'Human decision unresolved; record actual resolution before continuing')
+            require(record['status'] != 'running', 'Attempt already running; reconcile/finish it first')
+            require(record['iterations_started'] < record['iteration_limit'], limit_message)
+        else:
+            # Spec R3.4: the first failing check gives the message; nothing is written before all pass.
+            require(record['status'] != 'running', 'Attempt already running; reconcile/finish it first')
+            require(record['iterations_started'] < record['iteration_limit'], limit_message)
+            retry, reexamine = answer_failure(root, state, stage, resolution, retry_decision)
+            if 'reexamination' in state and stage not in AUTHORITATIVE:
+                require(nonempty(resolution), RETRY_REEXAMINE)
+                human_ends = True
+            if own_human:
+                require(nonempty(resolution), 'Human decision unresolved; record actual resolution before continuing')
         for prior in predecessors(state, stage): check_completed(root, state, prior)
         invalidate_after(state, stage)
         record['iterations_started'] += 1
         record['status'], record['reason'] = 'running', ''
-        record['history'].append({'iteration': record['iterations_started'], 'started_at': timestamp(),
-                                  'objective': objective, 'resolution': resolution, 'inputs': required_inputs(state, stage)})
+        entry = {'iteration': record['iterations_started'], 'started_at': timestamp(),
+                 'objective': objective, 'resolution': resolution, 'inputs': required_inputs(state, stage)}
+        record['history'].append(entry)
         event(state, 'iteration-started', stage, iteration=record['iterations_started'])
+        if retry is not None:
+            state.pop('open_failure')
+            entry['retry'] = retry
+            event(state, 'retry-answered', stage, answers=retry['answers'], decision=retry['decision'])
+            if reexamine and 'reexamination' not in state:
+                state['reexamination'] = dict(answers=retry['answers'], outputs={
+                    s: latest_outputs(state, s) for s in AUTHORITATIVE})
+        if human_ends:
+            state.pop('reexamination')
+            event(state, 'reexamination-ended', stage, by='human')
         atomic_json(path, state)
     return record
 
@@ -1282,13 +1529,23 @@ def finish(root, task, stage, receipt):
         record['history'][-1].update({'finished_at': timestamp(), 'receipt': receipt})
         record['status'] = 'complete' if receipt['decision'] == 'PROCEED' else 'blocked'
         record['reason'] = receipt['reason']
-        if record['status'] == 'blocked' and record['iterations_started'] == LIMIT:
+        if record['status'] == 'blocked' and record['iterations_started'] == record['iteration_limit']:
             record['reason'] = 'iteration-limit-reached'
         if stage == 'pr-review' and (receipt['decision'] != 'PROCEED' or receipt.get('review', {}).get('findings')):
             state['stages']['correction'].update({'applicable': True, 'status': 'pending',
                                                   'reason': 'Review finding/verification dispositions required'})
         event(state, 'iteration-finished', stage, iteration=record['iterations_started'],
               decision=receipt['decision'], reason=record['reason'])
+        if has_retry_check(state):
+            if receipt['decision'] in FAILED:
+                state['open_failure'] = dict(stage=stage, iteration=record['iterations_started'],
+                                             decision=receipt['decision'], receipt_sha256=receipt_digest(receipt))
+            pending = state.get('reexamination')
+            if pending and receipt['decision'] == 'PROCEED' and stage in AUTHORITATIVE:
+                current = authoritative_digests(stage, receipt)
+                if current and not set(current) & set(pending['outputs'][stage]):
+                    state.pop('reexamination')
+                    event(state, 'reexamination-ended', stage, by='revision')
         atomic_json(path, state)
     return record
 
@@ -1343,7 +1600,7 @@ def validate(root, task, stage=None, checkpoint=None, gate=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest='command', required=True)
-    for name in ('init', 'begin', 'finish', 'skip', 'validate', 'inspect', 'upgrade-review-workflow'):
+    for name in ('init', 'begin', 'finish', 'skip', 'validate', 'inspect', 'upgrade-review-workflow', 'retry-facts'):
         p = subs.add_parser(name)
         p.add_argument('--root', required=True, type=Path)
         p.add_argument('--task', required=True)
@@ -1356,7 +1613,8 @@ def main():
         if name in ('begin', 'finish', 'skip'): p.add_argument('--stage', choices=STAGES, required=True)
         if name == 'begin':
             p.add_argument('--objective', required=True)
-            p.add_argument('--resolution', help='Actual human decision/source resolving an earlier NEEDS_HUMAN')
+            p.add_argument('--resolution', help='Actual human decision and its source, answering an earlier failure')
+            p.add_argument('--retry-decision', help='Repository-relative retry-decision route record answering the open failure')
         if name == 'finish': p.add_argument('--receipt', type=Path, required=True)
         if name == 'skip': p.add_argument('--reason', required=True)
         if name == 'validate':
@@ -1368,7 +1626,9 @@ def main():
     try:
         if args.command == 'init': result = initialize(args.root, args.task, args.mode, args.change_kind, args.endpoint, args.criteria)
         elif args.command == 'upgrade-review-workflow': result = upgrade_review_workflow(args.root, args.task, args.source)
-        elif args.command == 'begin': result = begin(args.root, args.task, args.stage, args.objective, args.resolution)
+        elif args.command == 'begin': result = begin(args.root, args.task, args.stage, args.objective, args.resolution,
+                                                     args.retry_decision)
+        elif args.command == 'retry-facts': result = retry_facts(load(args.root, args.task))
         elif args.command == 'finish': result = finish(args.root, args.task, args.stage, read_json(args.receipt))
         elif args.command == 'skip': result = skip(args.root, args.task, args.stage, args.reason)
         elif args.command == 'validate': result = validate(args.root, args.task, args.stage, args.checkpoint, read_json(args.gate) if args.gate else None)

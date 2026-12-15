@@ -76,7 +76,7 @@ def validate(row):
     if row['kind'] == 'stage':
         keys(row, common | {'decision', 'iteration'})
         require(row['decision'] in ('PROCEED', 'BLOCKED', 'NEEDS_HUMAN'))
-        require(type(row['iteration']) is int and 1 <= row['iteration'] <= state.LIMIT)
+        require(type(row['iteration']) is int and 1 <= row['iteration'] <= max(state.LIMITS))
         return
     require(row['kind'] == 'execution')
     keys(row, common | {'comparison', 'category', 'status', 'model', 'effort', 'mode',
@@ -106,7 +106,7 @@ def validate(row):
         if row.get(k) is not None:
             require(re.fullmatch('[0-9a-f]{64}', row[k]))
     if 'iteration' in row:
-        require(type(row['iteration']) is int and 1 <= row['iteration'] <= state.LIMIT)
+        require(type(row['iteration']) is int and 1 <= row['iteration'] <= max(state.LIMITS))
     if 'retry_of' in row:
         require(opaque(row['retry_of']) != row['id'])
 

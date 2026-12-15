@@ -238,8 +238,9 @@ Add each task's other costs once, including routing, abstentions and tools.
 Use a decimal string for known all-inclusive overhead, including verified
 zero. Alternatively pass an object like
 `{"other_usd":"0.001","jev_input_tokens":[700,300]}`. List the integer input
-count for each Jev call once and exclude Jev from other costs. Grouped route
-records retain `jev_input_tokens` when returned, including on a valid hold.
+count for each Jev call once and exclude Jev from other costs. Grouped and
+retry-decision route records retain `jev_input_tokens` when returned, including
+on a valid hold or abstention.
 Check provider usage separately for missing or failed calls. Omit the entire
 task overhead entry if any component is unknown.
 

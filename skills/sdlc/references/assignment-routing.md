@@ -1,7 +1,8 @@
 # Route a verified assignment
 
 The coordinator defines the work and eligible providers and controls dispatch,
-permissions and retries.
+permissions and retries. For a [retry decision](#retry-decisions), Jev answers
+whether the correction of a failed attempt continues.
 Use the installed SDLC scripts or the matching source revision.
 
 ## Routing principle
@@ -261,3 +262,67 @@ Record gaps in the coordinator's private notes. A valid but uncertain
 cold-start Choice can replay to null. Measured comparisons validate every
 candidate before ranking, so an uncertain candidate stops the comparison
 before a record is written. Never infer the call count from replay files.
+
+## Retry decisions
+
+On a task with the [retry check](state-contract.md#retry-check-2026-12-13), a
+failed attempt needs an answer before any further attempt. For a `BLOCKED`
+failure the coordinator asks Jev; a `NEEDS_HUMAN` failure always goes to a
+human. Run `sdlc_state.py retry-facts` and write a private decision file with
+exactly three keys:
+
+```json
+{"kind": "retry-decision", "summary": "Narrow the reference sentence; no code change.", "facts": {}}
+```
+
+- `facts` is the unchanged `result` of `retry-facts`.
+- `summary` is the coordinator's sanitized summary of the planned correction,
+  based on the authoring role's technical response: nonempty, at most 600
+  characters, without names, paths, hosts or finding text.
+
+Run `--check`, then `--send-to-jev --record` with a fresh record path, then
+`--replay`, with the three default commands above. A retry decision is not a
+grouped role: it has no `strategy`, candidates or catalog, and `--catalog` is
+refused. `--check` refuses a file with other keys or facts that
+are not exactly the helper's output structure: `decision: "BLOCKED"`, a known
+stage name, consistent counts and rounds. `--check` and `--send-to-jev` also
+refuse facts that break a condition every output of the helper meets. With
+`carried = findings - new_findings` in each round:
+
+- the limit is 5 or 10;
+- only `plan` and `pr-review` rounds list findings;
+- `carried` is at most the `new_findings` of earlier rounds, so the first round
+  has only new findings;
+- `reopened <= carried`: a reopened finding is a carried one, never a new one;
+- `open_required <= new_required + carried`: an open required finding is new
+  and required, or carried;
+- `new_in_changed_files` is 0 and `spec_amended` is false except on a
+  `pr-review` round after the first.
+
+These conditions use only the counts in the file; they do not rebuild the
+history. They cannot show that the counts are the task's actual ones or which
+findings were carried. `begin --retry-decision` makes that check: it refuses a
+record whose facts differ from the facts the helper computes from the state.
+Validation happens before anything is sent or written. `--replay` checks the
+structure and the binding but not these conditions, so an earlier record
+replays unchanged. The live catalog callback is not called, because the file
+has no candidates. Like grouped records, a retry record keeps
+`jev_input_tokens` when the response reports a positive integer input count.
+
+The request holds the work kind, the stage name, `iterations_used`,
+`iteration_limit`, the rounds and the summary. The task ID and the receipt
+digest stay local. Jev answers one Choice question with `continue`,
+`reexamine`, `human` or `unknown`. A choice with confidence of at least 0.7 and
+a strict maximum becomes the recommendation; `unknown` or any answer below the
+threshold, including `continue`, gives none.
+
+| Replayed result | Coordinator action |
+| --- | --- |
+| `continue` | `begin` the next attempt of any stage with `--retry-decision RECORD` |
+| `reexamine` | `begin spec` or `begin design` with the record. Plan, build and the other stages stay refused until `spec` or `design` finishes with a new authoritative revision or a human decides |
+| `human` or no recommendation | Report the failure, the facts and concrete options to the maintainer and record the actual decision with `--resolution` |
+| Service unavailable or no routing on the host | Same as `human`: a human decides; no path skips the check |
+
+Bind the record by its repository-relative path; the helper replays it at
+`begin` and compares its facts with the facts computed then. Facts that changed
+since the record was made fail as stale; compute them again and route again.

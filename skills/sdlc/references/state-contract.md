@@ -61,6 +61,11 @@ python3 <skill>/scripts/sdlc_state.py init --root <repo> --task issue-123 \
 python3 <skill>/scripts/sdlc_state.py inspect --root <repo> --task issue-123
 python3 <skill>/scripts/sdlc_state.py begin --root <repo> --task issue-123 \
   --stage triage --objective 'Identify issue scope and current repository state'
+python3 <skill>/scripts/sdlc_state.py retry-facts --root <repo> --task issue-123
+python3 <skill>/scripts/sdlc_state.py begin --root <repo> --task issue-123 \
+  --stage build --objective 'Correct the reviewed finding' --retry-decision <record.json>
+python3 <skill>/scripts/sdlc_state.py begin --root <repo> --task issue-123 \
+  --stage build --objective 'Correct the reviewed finding' --resolution '<human decision and its source>'
 python3 <skill>/scripts/sdlc_state.py finish --root <repo> --task issue-123 \
   --stage triage --receipt <filled-receipt.json>
 python3 <skill>/scripts/sdlc_state.py validate --root <repo> --task issue-123 --stage triage
@@ -74,13 +79,13 @@ python3 <skill>/scripts/sdlc_state.py validate --root <repo> --task issue-123 --
 
 Replace angle-bracket paths; these examples are syntax, not commands to run literally. `init` rejects an existing task. Resume via `inspect`, not reinitialization. Choose mode `review-only`, `plan-only`, or `implementation`; non-implementation modes require local endpoint. Change kinds are `behavior`, `refactor`, `non-executable`, `configuration`. Endpoint is an intent constraint, not proof of authority.
 
-New PR implementation tasks use `review_workflow: "2026-10-01"`, `design_review_gate: "2026-12-09"`, and `reviewer_effort_default: "high"` (and `main`-endpoint PR implementation tasks also record `merge_stop_gate: "2026-12-12"`; new tasks from 2026-12-13 also record `role_contract: "2026-12-13"`; see [design and plan review gate](#design-and-plan-review-gate-2026-12-09), [merge Go/No-Go stop rules](#merge-gono-go-stop-rules-2026-12-12), [role contract](#role-contract-2026-12-13), and [reviewer effort authority](#reviewer-effort-authority)); do not add or edit them by hand. The historical 14 stage IDs remain readable, but independent-verification is excluded in this route. Do not initialize or manage non-PR work unless AK asks.
+New PR implementation tasks use `review_workflow: "2026-10-01"`, `design_review_gate: "2026-12-09"`, and `reviewer_effort_default: "high"` (and `main`-endpoint PR implementation tasks also record `merge_stop_gate: "2026-12-12"`; new tasks from 2026-12-13 also record `role_contract: "2026-12-13"` and `retry_check: "2026-12-13"`; see [design and plan review gate](#design-and-plan-review-gate-2026-12-09), [merge Go/No-Go stop rules](#merge-gono-go-stop-rules-2026-12-12), [role contract](#role-contract-2026-12-13), [retry check](#retry-check-2026-12-13), and [reviewer effort authority](#reviewer-effort-authority)); do not add or edit them by hand. The historical 14 stage IDs remain readable, but independent-verification is excluded in this route. Do not initialize or manage non-PR work unless AK asks.
 
 State lives at `reports/sdlc/<task>/artifacts.json` in the ignored local reports tree; paths may not escape the target root. Follow [artifact retention](artifact-retention.md) to retain required evidence and transfer real files with matching digests to other contexts. Ignore status does not waive any file or gate check. This helper does not enforce Git content, outgoing commit history or CI retention; use the repository's separate read-only checker for those concerns. Task IDs use lowercase letters, digits, hyphens and underscores. Do not edit counters by hand. The coordinator is the sole writer; flock and atomic replacement prevent concurrent helper writes from losing updates. Record actual assignment identities in the stage objective/receipts and [delegation records](../assets/delegation-receipt.json).
 
 ## Iterations and route changes
 
-Every applicable stage has a separate `iteration_limit: 10`, `iterations_started`, and numbered `history`. `begin` reserves one iteration before work. Ordinary reads/tests within that bounded attempt do not start another iteration; a new corrective assessment does. A started attempt remains counted after interruption. `finish` it with BLOCKED and the interruption/reconciliation result before replacing it. A later `begin` after NEEDS_HUMAN requires `--resolution` containing the actual human decision/source; it is not a request to invent approval. No command resets an exhausted counter.
+Every applicable stage has a separate `iteration_limit`, `iterations_started`, and numbered `history`. Every stage of a task records the same limit, set at `init`: the current helper records 5 on every new task, a state that records 10 (initialized by an earlier helper) keeps 10, and no command changes a recorded limit. `begin` refuses an attempt beyond the recorded limit with `iteration-limit-reached`, and `finish` records that reason when the last allowed attempt ends blocked. `begin` reserves one iteration before work. Ordinary reads/tests within that bounded attempt do not start another iteration; a new corrective assessment does. A started attempt remains counted after interruption. `finish` it with BLOCKED and the interruption/reconciliation result before replacing it. A later `begin` after NEEDS_HUMAN requires `--resolution` containing the actual human decision/source; it is not a request to invent approval. On a task with the [retry check](#retry-check-2026-12-13), every `begin` after a failed attempt also needs an answer to that failure. No command resets an exhausted counter.
 
 Beginning an upstream stage again marks affected completed/blocked downstream stages stale, preserving their histories and counters. Finish/cancel a downstream running attempt before upstream re-entry. Use the same task/stage IDs. Changed scope does not replenish counters. An exhausted stage requires reporting the gap to AK, not silently minting a new task.
 
@@ -343,3 +348,157 @@ the change, cannot observe the model a host actually ran, and cannot tell a
 replacement builder with the same model and effort from the original, because
 the route carries no session identity. The coordinator's observation of actual
 settings and the execution record remain the evidence for those.
+
+## Retry check (2026-12-13)
+
+At `init`, the current helper records `retry_check: "2026-12-13"` on new PR
+implementation tasks (`mode: implementation`, `endpoint != local`) only, the same
+population that records `role_contract`; it records limit 5 on every new task. `load` rejects any other non-null value, a marker on another
+route, and a marker with a limit other than 5; an explicit null reads as
+absent. `upgrade-review-workflow` does not add it. A state without the marker
+(another route, or a task initialized by an earlier helper) has no retry gate
+and keeps the limit it records.
+
+### Open failure
+
+On a marker task, `finish` with `BLOCKED` or `NEEDS_HUMAN` stores
+`open_failure`: `stage`, `iteration`, `decision` and `receipt_sha256`, the
+SHA-256 of the stored receipt as canonical JSON
+(`json.dumps(receipt, sort_keys=True, separators=(',', ':'))`). While it
+exists, every `begin` on the task, for any stage, needs an answer. Without one
+it fails with `retry-decision-required`, naming the failed stage and iteration.
+An accepted `begin` removes `open_failure`, stores `retry` on the new history
+entry (`answers` with the failed stage, iteration and digest; `decision`:
+`continue`, `reexamine`, `human`, `abstained` or null when only a resolution
+was presented; `record`: `kind`, `path`, `sha256` or null) and appends a
+`retry-answered` event. `skip`, `validate`, `inspect` and `finish` are not
+gated. `load` rejects `open_failure` or `reexamination` on a task without the
+marker, an `open_failure` that does not name the last finished attempt of its
+stage with that decision and digest, and a malformed `reexamination`.
+
+### Facts
+
+`retry-facts` prints, as the `result` of the usual envelope, the facts for the
+open failure, and exits 2 when none is open. The coordinator copies them
+unchanged into a [retry decision](assignment-routing.md#retry-decisions).
+
+| Field | Meaning |
+| --- | --- |
+| `version` | `1` |
+| `task`, `stage`, `iteration`, `decision`, `receipt_sha256` | The open failure, as recorded |
+| `iterations_used`, `iteration_limit` | Attempts started in that stage and the task's recorded limit |
+| `rounds` | One entry per finished attempt of that stage, in order: `iteration`, `decision` and the seven values below |
+
+| Round value | Computation |
+| --- | --- |
+| `findings` | Findings listed in this round's receipt, including earlier ones carried forward |
+| `open_required` | Listed findings with `classification: "required"` that are not `resolved: true` |
+| `new_findings` | Listed findings whose `id` appears in no earlier round of this stage |
+| `new_required` | New findings with `classification: "required"` |
+| `reopened` | Findings `resolved: true` in the latest earlier round that listed them and not `resolved: true` now |
+| `new_in_changed_files` | New findings whose `location` names a file that the build reviewed in this round changed against the build reviewed in the previous round |
+| `spec_amended` | The build reviewed in this round references a different set of specification artifacts than the previous one |
+
+- Findings come from `review.findings` on `pr-review` receipts and from
+  `design_review.findings` on `plan` receipts; other stages count zero. A
+  missing list is empty; an entry that is not an object or has no nonempty text
+  `id` is ignored; every other field is read on its own.
+- The last two values are computed for `pr-review` only. The build reviewed in
+  a round is the last `build` attempt that finished with `PROCEED` before the
+  round finished, in the order of the `iteration-finished` events, when its
+  `candidate` equals the round's. The previous build is the one of the nearest
+  earlier round that has one. Without both, or when they are the same attempt,
+  the round has 0 and false. The first round always has 0 and false.
+- A file is changed when its `candidate-source` reference (`sha256` or
+  `absent`) differs between the two builds or exists in only one. When either
+  build lists no `candidate-source` reference, `new_in_changed_files` is 0.
+- A `location` names a file when one of its tokens equals the file's
+  repository-relative path. Tokens: split at whitespace, commas, semicolons,
+  parentheses, brackets, backquotes and quotation marks, then cut each piece at
+  its first colon. A non-string `location` names no file.
+- Specification artifacts are the `inputs` and `outputs` references whose
+  `kind` is `spec` or starts with `spec-`, compared by `kind` and `sha256`.
+- Zero findings only says that the record lists none: a review without findings
+  and an attempt that ended before a review look the same. The round's
+  `decision` is the only further information.
+
+### Answers
+
+`begin --retry-decision PATH` presents a repository-relative `retry-decision`
+route record; `--resolution TEXT` keeps its meaning: the actual human decision
+and its source. A presented record is checked first, also when a resolution is
+present: the file exists inside the root, is a regular file (a FIFO, device or
+directory is refused before any read), is read once, replays offline with
+`route_assignment.replay`, has `task.kind: "retry-decision"` and `task.facts`
+equal to the facts computed now. The stored `record.sha256` is the digest of the
+bytes that were parsed and replayed. A missing, unreadable, non-replaying or other
+record fails with `retry-decision-invalid`; other facts fail with
+`retry-decision-stale`. The `retry-decision-` refusals print no path and no record
+content. The existing predecessor and artifact diagnostics are unchanged and can
+name a local artifact path.
+
+| Open failure | Presented | Result |
+| --- | --- | --- |
+| `BLOCKED` | Record replaying to `continue` | Accepted for any stage |
+| `BLOCKED` | Record replaying to `reexamine`, no resolution | Accepted only for `spec` or `design`, and a re-examination becomes pending; other stages fail with `retry-decision-reexamine` |
+| `BLOCKED` | Record replaying to `human` or to no decision, no resolution | Fails with `retry-decision-human` |
+| `BLOCKED` | Resolution, with or without a record | Accepted for any stage |
+| `NEEDS_HUMAN` | Resolution, no record | Accepted for any stage |
+| `NEEDS_HUMAN` | No resolution | Fails with `retry-decision-required` |
+| any | Nothing | Fails with `retry-decision-required` |
+
+No record can exist for a `NEEDS_HUMAN` failure, because the router accepts
+only `BLOCKED` facts. Hosts without Jev routing, an unreachable service, an
+abstention and the decision `human` end the same way: a human decides and the
+coordinator records that decision with `--resolution`. The existing rule stays:
+a `begin` of a stage whose own last receipt is `NEEDS_HUMAN` needs
+`--resolution`, also when the failure was answered at another stage.
+
+### Pending re-examination
+
+A `begin` accepted on a `reexamine` record without a resolution stores
+`reexamination`: the failure it answered (`answers`) and `outputs` with keys
+`spec` and `design`, each the sorted SHA-256 values of that stage's
+authoritative outputs in its latest successful attempt (kind `spec` for `spec`,
+kind `design-source` for `design`; empty when none).
+
+- While it is pending, a `begin` of any stage other than `spec` or `design`
+  fails with `retry-decision-reexamine` unless a resolution is presented.
+- It ends with a `finish` `PROCEED` on `spec` or `design` that has at least one
+  authoritative output and none whose SHA-256 is recorded for that stage
+  (event `reexamination-ended`, `by: "revision"` and the stage), or with a
+  `begin` of another stage that presents a resolution (`by: "human"`).
+- Nothing else ends it: not a `begin` or failed attempt of `spec` or `design`,
+  not a successful attempt that still lists a recorded digest, whatever other
+  outputs changed, not `skip`, and not a later failure and its answer. A second
+  `reexamine` decision leaves the recorded values as they are. The helper
+  compares digests; it does not judge how much the content changed.
+- Re-entering `spec` or `design` marks the later stages stale as usual, so the
+  plan, its design review and the following stages complete again before a
+  correction is built.
+
+### Order of checks
+
+On a marker task `begin` checks, in order: stage applicability, no running
+attempt, the limit, the answer to the open failure, the pending re-examination,
+the same-stage `NEEDS_HUMAN` rule, the predecessors. The first failing check
+gives the message, so at the limit the message is `iteration-limit-reached`
+whatever is presented. All checks run before the state changes; a refused
+`begin` leaves the state file byte-identical. Tasks without the marker keep the
+earlier order.
+
+### Limits and revert
+
+The gate checks records. It cannot authenticate a human, prove that Jev was
+asked before a human decision was recorded, or judge whether the summary is
+accurate. The record is verified at `begin`; later validation does not read it
+again. Jev sees numbers and one summary, not the findings, and its answer
+quality on this question is unmeasured. The facts have file granularity, not
+line granularity; a finding that names no path is not counted; a correction
+recorded without `candidate-source` references or with an unlabelled
+specification amendment yields 0 and false.
+
+The earlier helper refuses every state that records limit 5, finished or not,
+and cannot reinitialize an existing task. Before a revert, finish active tasks
+with this helper and keep it to inspect them afterwards. Existing route records
+and execution records stay valid: execution records accept iterations 1 to 10.

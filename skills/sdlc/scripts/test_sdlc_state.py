@@ -230,6 +230,8 @@ class WorkflowTests(unittest.TestCase):
         state = self.state()
         legacy_state(state).pop('review_workflow')
         state.pop('design_review_gate', None)
+        for record in state['stages'].values():
+            record['iteration_limit'] = 10  # A state from an earlier helper records limit 10.
         s.atomic_json(s.state_path(self.root, 'task'), state)
         s.begin(self.root, 'task', 'triage', 'Initial attempt')
         with self.assertRaises(s.GateError):
