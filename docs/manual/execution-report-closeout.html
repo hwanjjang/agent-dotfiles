@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read gaps and verify READY overhead</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #edf0f6; color: #1c2941; font: 16px system-ui, sans-serif; }
+main { width: min(980px, 100%); padding: 20px 28px 24px; background: #edf0f6; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+p { margin: 0 0 12px; color: #3d5069; }
+pre { margin: 0 0 10px; padding: 12px 14px; border-radius: 6px; background: #202b40; color: #f0f3fa;
+       font: 16px/1.28 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre:last-child { margin-bottom: 0; }
+b { color: #b4e0ff; font-weight: 600; }
+</style>
+<main><h1>Read gaps and verify READY overhead</h1>
+<p>Synthetic CLI output. Arguments use placeholders.</p>
+<pre><b>$ python3.11 -B scripts/task_outcomes.py &quot;$RETRY_SNAPSHOT&quot;</b>
+[exit 0, coverage for the synthetic origin]
+{
+  &quot;measured&quot;: 2,
+  &quot;missing&quot;: 3,
+  &quot;reasons&quot;: {
+    &quot;usage-unavailable&quot;: &quot;Check finalized boundaries and counters.&quot;,
+    &quot;snapshot-only&quot;: &quot;Supply finalized attempt usage.&quot;,
+    &quot;cost-unavailable&quot;: &quot;Check rate support.&quot;
+  }
+}</pre>
+<pre><b>$ python3.11 -B scripts/task_outcomes.py &quot;$ACCEPTED_SNAPSHOT&quot; --estimates &quot;$KNOWN&quot;</b>
+[exit 0, verified READY overhead]
+{
+  &quot;recorded_per_accepted_usd&quot;: 0.00013545,
+  &quot;estimated_per_accepted_usd&quot;: &quot;0.00113545&quot;,
+  &quot;missing_overhead&quot;: 0
+}</pre>
+<pre><b>$ python3.11 -B scripts/task_outcomes.py &quot;$ACCEPTED_SNAPSHOT&quot; --estimates &quot;$UNKNOWN&quot;</b>
+[exit 0, overhead entry omitted]
+{
+  &quot;recorded_per_accepted_usd&quot;: 0.00013545,
+  &quot;estimated_per_accepted_usd&quot;: null,
+  &quot;missing_overhead&quot;: 1
+}</pre>
+</main>
+</html>

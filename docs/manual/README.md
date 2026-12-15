@@ -462,19 +462,20 @@ retain historical evidence and renew captures when source or behavior changes.
 
 ## Execution report walkthrough
 
-The [three-page walkthrough](execution-report.pdf), [editable source](execution-report.json)
-and [capture receipt](execution-report-capture.json) show the offline
+The [five-page walkthrough](execution-report.pdf), [editable source](execution-report.json)
+and [capture receipt](execution-report-capture.json) cover the offline
 [execution report](../../skills/sdlc/references/execution-records.md#report-a-snapshot)
-on its synthetic example: a run that reproduces the documented report, cost
-totals that appear only with complete coverage, and a refused inconsistent
-snapshot. The images are browser renderings of actual command transcripts
-([run](execution-report-run.html), [cost](execution-report-cost.html),
-[refusal](execution-report-refusal.html)), not terminal screenshots. The commands
-ran on 2026-12-13 from a copy of the SDLC skill directory outside the checkout.
-No real record, credential or network call was involved. All three PDF pages were
-rendered and visually checked for clipping, readable text and pagination. Rebuild
-with the screenshot-manual scripts above and `execution-report.json`; recapture
-when the command's output changes.
+and [attempt metering](../../skills/sdlc/references/execution-records.md#meter-an-attempt-in-a-reused-session).
+The first three pages show a [report run](execution-report-run.html),
+[per-model costs](execution-report-cost.html), and an
+[inconsistent snapshot refusal](execution-report-refusal.html) from the
+synthetic example. The two new Ego Lite captures show
+[checkpoint capture and offline finish](execution-report-checkpoints.html)
+and [coverage gaps and READY overhead](execution-report-closeout.html).
+All five images render actual CLI transcripts from synthetic inputs. All five
+PDF pages passed visual checks for clipping, readable text and pagination.
+Rebuild with the screenshot-manual scripts above and `execution-report.json`.
+Recapture when the command output changes.
 
 ## Retry check walkthrough
 

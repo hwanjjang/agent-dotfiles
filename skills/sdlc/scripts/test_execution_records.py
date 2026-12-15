@@ -1,5 +1,6 @@
 """Exercise local state binding, offline recovery and conditional delivery."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import io
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import patch
 
 import execution_records as records
@@ -173,7 +175,9 @@ class RecordTests(unittest.TestCase):
         status, stdout, stderr = self.finish(row)
         self.assertEqual(status, 0, stderr)
         self.assertEqual(json.loads(stdout), dict(id=row['id'], pending=1, delivered=0,
-                                                  duration_ms=1, usage='unknown', assessment='pending'))
+                                                  duration_ms=1, usage='unknown', assessment='pending',
+                                                  coverage=dict(measured=0, missing=1, reasons={
+                                                      'usage-unavailable': 'Check finalized boundaries and counters.'})))
         self.assertEqual(self.stored_bodies(), {row['id']: records.encode(dict(row, duration_ms=1))})
 
     def private_input(self, name, content):
@@ -190,13 +194,8 @@ class RecordTests(unittest.TestCase):
         self.evaluation_file = self.private_input('private-assessment.json', json.dumps(self.assessment))
         self.evidence_file = self.private_input('private-evidence.txt', 'private-evidence-content')
         self.session_id = f'private-session-{uid()}'
-        entry = dict(type='assistant', requestId='private-request', sessionId=self.session_id,
-                     message=dict(id='private-message', model='claude-sonnet-5-5', stop_reason='end_turn',
-                                  usage=dict(input_tokens=10000, cache_read_input_tokens=2000,
-                                             cache_creation_input_tokens=1500, output_tokens=2000,
-                                             cache_creation=dict(ephemeral_5m_input_tokens=1000,
-                                                                 ephemeral_1h_input_tokens=500))))
-        self.log_file = self.private_input('private-log.jsonl', json.dumps(entry) + '\n')
+        self.log_file = self.private_input('private-log.jsonl',
+                                           json.dumps(self.claude_entry('private-request')) + '\n')
         source = self.private_input('private-source.json', json.dumps(dict(session_id=self.session_id,
                                                                           path=str(self.log_file))))
         self.source_options = ('--session-source', str(source))
@@ -204,10 +203,33 @@ class RecordTests(unittest.TestCase):
                                    '--evaluation-evidence', str(self.evidence_file))
         self.assessed_options = self.source_options + self.evaluation_options
 
+    def claude_entry(self, request, output=2000):
+        return dict(type='assistant', requestId=request, sessionId=self.session_id,
+                    message=dict(id=f'message-{request}', model='claude-sonnet-5-5',
+                                 stop_reason='end_turn', usage=dict(
+                                     input_tokens=10000, cache_read_input_tokens=2000,
+                                     cache_creation_input_tokens=1500, output_tokens=output,
+                                     cache_creation=dict(ephemeral_5m_input_tokens=1000,
+                                                         ephemeral_1h_input_tokens=500))))
+
+    def append_claude(self, log, *entries):
+        with log.open('a') as stream:
+            for entry in entries:
+                stream.write(json.dumps(entry) + '\n')
+
+    def claude_checkpoint(self, name, log):
+        checkpoint = session_usage.capture_checkpoint(
+            self.worker['model'], dict(session_id=self.session_id, path=str(log)))
+        return self.private_input(f'{name}-checkpoint.json', json.dumps(checkpoint))
+
+    def pair_file(self, name, before, after):
+        return self.private_input(f'{name}-pair.json', json.dumps(dict(before=str(before), after=str(after))))
+
     def outbox_snapshot(self):
         with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            tables = ('target', 'events', 'session_bindings', 'session_slices', 'evaluation_evidence')
             return {table: conn.execute(f'SELECT * FROM {table} ORDER BY 1').fetchall()
-                    for table in ('target', 'events', 'session_bindings', 'evaluation_evidence')}
+                    for table in tables if records.table_exists(conn, table)}
 
     def assert_finish_rejected(self, row, *options, **kwargs):
         status, stdout, stderr = self.finish(row, *options, **kwargs)
@@ -217,6 +239,186 @@ class RecordTests(unittest.TestCase):
         for marker in (str(self.store), 'private-', 'Traceback'):
             self.assertNotIn(marker, stderr)
 
+    def gemini_slice(self, sid='private-slice', before=1, after=2):
+        model = 'antigravity/gemini-4-neon'
+        paths = {}
+        for tag, scale in (('before', before), ('after', after)):
+            ccusage = dict(sessionId=sid, modelsUsed=['gemini-4-neon'],
+                           inputTokens=5*scale, cacheReadTokens=3*scale, outputTokens=2*scale,
+                           cacheCreationTokens=0, totalTokens=16*scale)
+            report = self.private_input(f'{scale}-{tag}-report.json', json.dumps(dict(sessions=[ccusage])))
+            capture = session_usage.capture_checkpoint(model, dict(
+                session_id=sid, path=str(report), reasoning_tokens=6*scale))
+            paths[tag] = self.private_input(f'{scale}-{tag}-checkpoint.json', json.dumps(capture))
+        return self.pair_file(f'{before}-{after}', paths['before'], paths['after'])
+
+    def test_slice_finish_replay_conflicts_and_source_free_export(self):
+        self.assessed_finish()
+        pair = self.gemini_slice()
+        row = dict(self.worker, model='antigravity/gemini-4-neon')
+        cancelled = dict(row, id=uid(), status='cancelled')
+        self.assertEqual(self.finish(cancelled)[0], 0)
+        row['retry_of'] = cancelled['id']
+        options = ('--session-source', str(pair), *self.evaluation_options)
+        status, stdout, stderr = self.finish(row, *options)
+        self.assertEqual(status, 0, stderr)
+        coverage = json.loads(stdout)['coverage']
+        self.assertEqual((coverage['measured'], coverage['missing']), (1, 1))
+        self.assertEqual(set(coverage['reasons']), {'usage-unavailable'})
+        bodies = self.stored_bodies()
+        self.assertEqual(bodies[cancelled['id']], records.encode(dict(cancelled, duration_ms=1)))
+        stored = dict(row, duration_ms=1, usage='attempt', cost_basis='estimate',
+                      cost_usd=.00013545, output_tokens=8, input_tokens=8, cached_tokens=3,
+                      cache_write_tokens=0)
+        self.assertEqual(bodies[row['id']], records.encode(stored))
+        self.assertEqual(self.finish(row, *options)[0], 0)
+        self.assert_finish_rejected(dict(row, status='completed'), *options)
+        self.assert_finish_rejected(dict(row, id=uid(), comparison=uid()),
+                                    '--session-source', str(pair))
+        moved = self.gemini_slice(before=2, after=3)
+        self.assert_finish_rejected(row, '--session-source', str(moved))
+        self.assertEqual(self.stored_bodies(), bodies)
+        for artifact in (*self.store.glob('*-report.json'), *self.store.glob('*-checkpoint.json'), pair):
+            artifact.unlink()
+        self.assertEqual(session_usage.export_bound({row['id']: stored}, self.store), dict(
+            attempts={row['id']: [dict(uncached=5, read=3, output=8, write_short=0, write_long=0)]},
+            overhead_usd={}))
+
+    def test_claude_adjacent_and_separated_slices_deduplicate_requests(self):
+        self.assessed_finish()
+        log = self.log_file
+        before_first = self.claude_checkpoint('prior', log)
+        first = self.claude_entry('first', 2100)
+        self.append_claude(log, first, first)
+        after_first = self.claude_checkpoint('first', log)
+        self.append_claude(log, first, self.claude_entry('second', 2200))
+        after_second = self.claude_checkpoint('second', log)
+        self.append_claude(log, self.claude_entry('unclaimed', 2300))
+        before_last = self.claude_checkpoint('gap', log)
+        self.append_claude(log, self.claude_entry('last', 2400))
+        after_last = self.claude_checkpoint('last', log)
+
+        # Submit the adjacent interval last. Its selected log also proves the later claim.
+        for name, before, after, output in (
+            ('first', before_first, after_first, 2100),
+            ('last', before_last, after_last, 2400),
+            ('second', after_first, after_second, 2200),
+        ):
+            with self.subTest(interval=name):
+                row = dict(self.worker, id=uid(), comparison=uid())
+                pair = self.pair_file(name, before, after)
+                self.call(row, offline=True, session_source=pair)
+                stored = json.loads(self.stored_bodies()[row['id']])
+                self.assertEqual((stored['input_tokens'], stored['output_tokens']), (13500, output))
+        self.assertEqual(len(self.outbox_snapshot()['session_slices']), 3)
+
+    def test_claude_disjoint_fork_does_not_change_claims(self):
+        self.assessed_finish()
+        before = self.claude_checkpoint('before', self.log_file)
+        self.append_claude(self.log_file, self.claude_entry('accepted'))
+        after = self.claude_checkpoint('after', self.log_file)
+        pair = self.pair_file('accepted', before, after)
+        status, _, stderr = self.finish(self.worker, '--session-source', str(pair), *self.evaluation_options)
+        self.assertEqual(status, 0, stderr)
+        stored = self.outbox_snapshot()
+
+        log = self.private_input('fork.jsonl', self.log_file.read_text().replace('private-request', 'private-changed'))
+        fork_start = self.claude_checkpoint('fork-start', log)
+        self.assertEqual(json.loads(fork_start.read_text())['anchor'][0],
+                         json.loads(after.read_text())['anchor'][0])
+        self.append_claude(log, self.claude_entry('later'))
+        fork = self.pair_file('fork', fork_start, self.claude_checkpoint('fork-end', log))
+        self.assert_finish_rejected(dict(self.worker, id=uid(), comparison=uid()),
+                                    '--session-source', str(fork))
+        self.assertEqual(self.outbox_snapshot(), stored)
+
+    def test_whole_and_slice_claims_conflict_in_both_orders(self):
+        for slice_first in (False, True):
+            with self.subTest(slice_first=slice_first):
+                self.assessed_finish()
+                before = self.claude_checkpoint('before', self.log_file)
+                self.append_claude(self.log_file, self.claude_entry('later'))
+                after = self.claude_checkpoint('after', self.log_file)
+                slice_source = ('--session-source', str(self.pair_file('slice', before, after)))
+                first, second = (slice_source, self.source_options) if slice_first else (
+                    self.source_options, slice_source)
+                status, _, stderr = self.finish(self.worker, *first)
+                self.assertEqual(status, 0, stderr)
+                stored = self.outbox_snapshot()
+                self.assert_finish_rejected(dict(self.worker, id=uid(), comparison=uid()), *second)
+                self.assertEqual(self.finish(self.worker, *first)[0], 0)
+                self.assertEqual(self.outbox_snapshot(), stored)
+
+    def test_concurrent_overlapping_slices_commit_one_execution_and_evaluation(self):
+        self.assessed_finish()
+        self.call(offline=True)
+        submissions = {}
+        for number, pair in enumerate((self.gemini_slice(before=1, after=3),
+                                       self.gemini_slice(before=2, after=4))):
+            row = dict(self.worker, id=uid(), comparison=uid(), model='antigravity/gemini-4-neon')
+            evaluation = dict(self.assessment, id=uid(), execution=row['id'])
+            submissions[row['id']] = (
+                self.private_input(f'event-{number}.json', json.dumps(row)),
+                self.private_input(f'evaluation-{number}.json', json.dumps(evaluation)),
+                pair,
+            )
+
+        ready = Barrier(2, timeout=10)
+        prepare_session = records.prepare_session
+
+        def prepare(*args):
+            claim = prepare_session(*args)
+            ready.wait()
+            return claim
+
+        def finish(execution):
+            event, evaluation, pair = submissions[execution]
+            try:
+                records.process(self.store, event, session_source=pair, evaluation=evaluation,
+                                evaluation_evidence=self.evidence_file, started_at=self.worker['at'])
+            except records.SessionConflict:
+                return None
+            return execution
+
+        with patch.object(records, 'prepare_session', side_effect=prepare):
+            with ThreadPoolExecutor(max_workers=2) as writers:
+                results = list(writers.map(finish, submissions))
+        self.assertEqual(results.count(None), 1)
+        winner = next(result for result in results if result is not None)
+        evaluation = json.loads(submissions[winner][1].read_text())
+        stored = self.outbox_snapshot()
+        self.assertEqual(set(self.stored_bodies()), {winner, evaluation['id']})
+        self.assertEqual([row[0] for row in stored['session_slices']], [winner])
+        self.assertEqual([row[0] for row in stored['evaluation_evidence']], [evaluation['id']])
+        self.assertEqual(finish(winner), winner)
+        self.assertEqual(self.outbox_snapshot(), stored)
+
+    def test_finish_coverage_is_task_and_origin_scoped_and_transactional(self):
+        self.assessed_finish()
+        initial = dict(self.worker, status='failed')
+        self.assertEqual(self.finish(initial)[0], 0)
+        for change in (dict(task=uid()), dict(origin='pilot')):
+            self.call(dict(dict(initial, id=uid(), comparison=uid()), **change), offline=True)
+        retry = dict(initial, id=uid(), status='completed', retry_of=initial['id'])
+        options = self.source_options
+        status, stdout, stderr = self.finish(retry, *options)
+        self.assertEqual(status, 0, stderr)
+        coverage = json.loads(stdout)['coverage']
+        self.assertEqual((coverage['measured'], coverage['missing']), (1, 1))
+        self.assertEqual(set(coverage['reasons']), {'usage-unavailable'})
+        before = self.stored_bodies()
+        with patch.object(records, 'finish_coverage', side_effect=ValueError):
+            self.assert_finish_rejected(retry, *options)
+            self.assessed_finish()
+            pair = self.gemini_slice()
+            self.assert_finish_rejected(dict(self.worker, model='antigravity/gemini-4-neon'),
+                                        '--session-source', str(pair), *self.evaluation_options)
+        self.assertEqual(self.stored_bodies(), before)
+        recovered = self.outbox_snapshot()
+        self.assertEqual(len(recovered['session_bindings']), 1)
+        self.assertNotIn('session_slices', recovered)
+        self.assertNotIn('evaluation_evidence', recovered)
+
     def test_finish_replays_worker_then_records_retry_and_coordinator(self):
         self.assessed_finish()
         status, _, stderr = self.finish(self.worker, *self.assessed_options)
@@ -225,7 +427,8 @@ class RecordTests(unittest.TestCase):
         status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
         self.assertEqual(status, 0, stderr)
         self.assertEqual(json.loads(stdout), dict(id=self.worker['id'], pending=2, delivered=0,
-                                                  duration_ms=1, usage='attempt', assessment='accepted'))
+                                                  duration_ms=1, usage='attempt', assessment='accepted',
+                                                  coverage=dict(measured=1, missing=0, reasons={})))
         self.assertEqual(self.outbox_snapshot(), before)
         canonical = self.stored_bodies()
         expected = dict(self.worker, usage='attempt', duration_ms=1, input_tokens=13500,
@@ -247,7 +450,9 @@ class RecordTests(unittest.TestCase):
             status, stdout, stderr = self.finish(row, started_at=row['at'])
             self.assertEqual(status, 0, stderr)
             self.assertEqual(json.loads(stdout), dict(id=row['id'], pending=pending, delivered=0,
-                                                      duration_ms=0, usage='unknown', assessment='pending'))
+                                                      duration_ms=0, usage='unknown', assessment='pending',
+                                                      coverage=dict(measured=1, missing=pending-2, reasons={
+                                                          'usage-unavailable': 'Check finalized boundaries and counters.'})))
             self.assertEqual(self.stored_bodies()[row['id']], records.encode(dict(row, duration_ms=0)))
         final = self.outbox_snapshot()
         self.assertEqual(final['session_bindings'], before['session_bindings'])

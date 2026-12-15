@@ -59,7 +59,8 @@ python3.11 -B scripts/execution_records.py finish --store "$STORE" --event "$EVE
   --started-at "$STARTED_AT"
 ```
 
-Add `--session-source "$SOURCE"` to include [verified dedicated-session usage](#capture-text-usage-from-a-dedicated-session).
+Add `--session-source "$SOURCE"` for [dedicated usage](#capture-text-usage-from-a-dedicated-session)
+or [checkpointed attempt usage](#meter-an-attempt-in-a-reused-session).
 Add both `--evaluation "$EVALUATION"` and `--evaluation-evidence "$EVIDENCE"`
 when an [explicit evaluation](#evaluate-and-hand-off) is ready for the same
 execution. Its timestamp must be at or after the execution end. The writer
@@ -68,8 +69,10 @@ evaluation and evidence binding in one transaction.
 
 Exit 0 returns JSON with `id`, `pending`, `delivered` (always `0`),
 `duration_ms`, `usage` (`unknown` or `attempt`), and `assessment` (the supplied
-outcome or `pending` when this invocation omits an evaluation). Exit 2 indicates
-an invalid or conflicting submission or local error. After an interruption or
+outcome or `pending` when this invocation omits an evaluation). It also returns
+[coverage](#interpret-attempt-coverage) for the current task and origin in
+this outbox. Exit 2 indicates an invalid or conflicting submission or local
+error. After an interruption or
 lost response, repeat the command with the same destination, IDs, timestamps,
 and reviewed inputs, including the source log and evidence if supplied. An
 exact replay reuses the existing rows. Use [`flush`](#delivery-and-recovery)
@@ -202,9 +205,33 @@ A rejection vetoes a pass. A missing evaluation on a final attempt leaves
 success unverified. Verify required gates and cohort completeness separately.
 Broken attempt chains quarantine the affected tasks. Mixed cost bases,
 unknown costs, snapshot usage, invalid or unverified tasks, or no passes
-suppress the cost ratio. Only recorded costs enter it. Account separately
-for missing orchestration, routing and infrastructure charges before making
-a total-cost claim. This audit preserves the strict per-pair report.
+suppress `recorded_per_accepted_usd`. This attempt-only statistic includes
+recorded attempt costs. Use the estimate below to account for separate
+orchestration, routing and infrastructure charges. The format-1 per-pair
+report remains available for the same snapshot.
+
+### Interpret attempt coverage
+
+Both `finish` and the task audit return `coverage` with `measured`, `missing`
+and a `reasons` object. Finish covers the current task and origin in the
+outbox at commit. The audit aggregates all tasks per origin from the
+explicit snapshot, including snapshots consolidated across stores. Compare
+the two with a canonical single-task snapshot. Every recorded role and retry
+counts, regardless of outcome. Verified zero cost counts as measured.
+
+| Reason | Action |
+| --- | --- |
+| `usage-unavailable` | Check finalized boundaries and counters for unknown usage. |
+| `snapshot-only` | Supply finalized attempt usage. A priced sample still leaves an attribution gap. |
+| `cost-unavailable` | Check rate support for a finalized attempt with unknown cost. |
+| `mixed-cost-basis` | Compare measured costs on a common basis. |
+
+Each missing attempt contributes one reason, with usage checked first.
+The audit's existing `missing_cost` still counts attempts with unknown
+cost basis. A successful retry leaves its predecessor's gap visible.
+Correct evidence before enqueue. If evidence cannot be verified, record the
+original attempt with unknown usage. Use the reported actions for future
+captures and comparisons, and preserve any committed event bytes.
 
 ### Estimate standard text API equivalents
 
@@ -243,6 +270,14 @@ retry-decision route records retain `jev_input_tokens` when returned, including
 on a valid hold or abstention.
 Check provider usage separately for missing or failed calls. Omit the entire
 task overhead entry if any component is unknown.
+
+Take the first before checkpoint after any READY prelude has finalized.
+That prelude stays outside all attempt intervals. If it belongs to the task
+and its cost is verified, include it once in `overhead_usd` (`other_usd` in
+the structured form). Earlier unrelated work stays outside task accounting.
+If READY or another required overhead component is unknown, omit the task's
+overhead entry. The audit withholds the whole-task estimate and cost per
+accepted task even when all recorded attempts are measured.
 
 [Rate card](../assets/text-rates.json) prices are USD per million standard
 text tokens. Verify each release and date against its listed source before
@@ -285,12 +320,66 @@ If it is absent, submit the original unknown event under the same UUID before
 appending a retry. Preserve any existing canonical event. Use `flush` for
 delivery recovery.
 
+### Meter an attempt in a reused session
+
+Select the native session and source on the host. Use the dedicated source
+shape with exactly `session_id` and `path`, plus `reasoning_tokens` for
+Antigravity Gemini. Keep both checkpoints and the pair manifest private.
+Capture the before checkpoint at the observed boundary before attempt work
+begins, and the after checkpoint once its billable records have finalized.
+
+```sh
+umask 077
+python3.11 -B scripts/session_usage.py checkpoint --model "$MODEL" \
+  --session-source "$BEFORE_SOURCE" > "$BEFORE"
+# Run the attempt and verify native closure before capturing the end.
+python3.11 -B scripts/session_usage.py checkpoint --model "$MODEL" \
+  --session-source "$AFTER_SOURCE" > "$AFTER"
+python3.11 -B scripts/execution_records.py finish --store "$STORE" --event "$EVENT" \
+  --started-at "$STARTED_AT" --session-source "$PAIR"
+```
+
+Use a launcher-qualified model such as `antigravity/gemini-4-neon`.
+Proceed after both capture commands exit 0. The pair file has exactly
+`{"before":"/private/before.json","after":"/private/after.json"}`, with
+absolute paths to the two checkpoints. Offline `record` accepts the same
+pair in `--session-source`. Reuse an after checkpoint as the next before
+checkpoint only when it marks the actual start. Capture a fresh start after
+any intervening work.
+
+- For Claude use complete request records with stable request and message IDs
+  and a final `end_turn`. For Codex use matched `task_complete` endings and
+  per-request counters that reconcile to the cumulative delta. Keep the
+  append-only source available through the latest prior claim, even when
+  submitting an older interval. Native interruptions or incomplete endings
+  inside the slice leave usage unknown. An externally failed attempt can be
+  measured when native closure and all billable records are verified.
+- For flat-rate Antigravity Gemini verify contiguous responses and all
+  cumulative counters at both boundaries from the same native session
+  origin. Supply independently verified thinking as the integer
+  `reasoning_tokens`, including an observed zero. Never compute it as a
+  residual from the ccusage totals. Each selected row must reconcile and
+  the pair must advance without counter regressions. For unavailable
+  continuity or counters, record unknown usage without a pair.
+
+The outbox permits adjacent and separated claims on one provable lineage.
+Overlaps, forks and either order of whole-session and slice claims conflict.
+Use only slice-aware writers on a slice-enabled outbox. Older writers
+cannot see slice claims, so do not run them alongside slice-aware writers
+or downgrade that outbox to them.
+
+For a rejected submission, review the boundaries, counters and existing
+claims. After an ambiguous response, retry the identical event and reviewed
+evidence under the original execution UUID. When no event was committed,
+correct the evidence and resubmit, or record the original attempt with
+unknown usage. Preserve committed events and claims.
+
 ### Export the recorded usage bindings
 
 Use the original outbox with a snapshot of its canonical execution events.
-The exporter selects stored request lists by execution UUID, checks the event
-and estimate against the canonical bytes, and omits executions without
-bindings. It reads no provider logs and accepts no source mapping in this mode.
+The exporter reads whole-session and slice bindings in one snapshot. It checks
+stored requests and the estimate against the canonical bytes, omits executions
+without bindings, and works after provider logs and checkpoints are removed.
 Use the matching rate-card revision for this check.
 
 ```sh
