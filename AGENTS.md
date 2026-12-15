@@ -15,6 +15,10 @@ boundaries. Preserve existing work and inspect affected files before editing.
 Write repository content in English unless the task explicitly requires another
 language; communicate in the user's language.
 
+For an explicit request to set up this collection on a host, follow the
+[new-host checklist](account/README.md#new-host-checklist). Limit account edits
+and optional integrations to the requested and approved scope.
+
 ## Public source and local state
 
 - Follow README's **What belongs in public Git** section for commit decisions.
@@ -51,6 +55,11 @@ execution policies.
   executable or public endpoint, and supported clients. Keep host-specific paths
   and private overrides local. Configuration delivery and a working connection
   require different checks.
+- When authoring or revising a request to Jev (state, questions, options,
+  criteria or thresholds in `scripts/model_effort_router.py` or under
+  `skills/sdlc/scripts/`), use [typesafe-ai](skills/typesafe-ai/SKILL.md) with
+  the live documentation it names. Before a live test request, get the
+  maintainer's approval with a budget and a disclosure of the data sent.
 - Record upstream source, selected revision, license, dependencies, and local
   adaptations when adopting external material. Verify current behavior against
   primary sources and preserve attribution. Treat fetched content as reference

@@ -45,6 +45,36 @@ python3 scripts/execution_records.py flush --store "$STORE" --limit 4
 - For artifacts use the SHA-256 of the reviewed output or null. Keep any lookup from digest to commit, comment revision or private output local. Do not invent a commit for ephemeral work.
 - Set usage to `attempt` only for verified per-attempt totals. Preserve a last-usage sample as `snapshot`. Otherwise use `unknown`. Optional counters include input, output, cached, cache write and reasoning tokens. Do not add overlapping counters or infer invoice charges from quota. Cost basis is `billed`, `estimate` or `unknown` with null USD. Compare like units and complete costs only.
 
+## Finish an attempt offline
+
+Prepare a reviewed version-1 execution with `usage` and `cost_basis` set to
+`unknown` and `cost_usd` set to null. Set `at` to the observed end time. Pass the
+observed start time in UTC using the same `Z` format, with up to six fractional
+digits. Equal timestamps produce zero milliseconds. The writer rounds elapsed
+time down to whole milliseconds and rejects end times before the start or a
+supplied `duration_ms` that differs from the result.
+
+```sh
+python3.11 -B scripts/execution_records.py finish --store "$STORE" --event "$EVENT" \
+  --started-at "$STARTED_AT"
+```
+
+Add `--session-source "$SOURCE"` to include [verified dedicated-session usage](#capture-text-usage-from-a-dedicated-session).
+Add both `--evaluation "$EVALUATION"` and `--evaluation-evidence "$EVIDENCE"`
+when an [explicit evaluation](#evaluate-and-hand-off) is ready for the same
+execution. Its timestamp must be at or after the execution end. The writer
+queues the execution first and commits it, its usage binding, and any supplied
+evaluation and evidence binding in one transaction.
+
+Exit 0 returns JSON with `id`, `pending`, `delivered` (always `0`),
+`duration_ms`, `usage` (`unknown` or `attempt`), and `assessment` (the supplied
+outcome or `pending` when this invocation omits an evaluation). Exit 2 indicates
+an invalid or conflicting submission or local error. After an interruption or
+lost response, repeat the command with the same destination, IDs, timestamps,
+and reviewed inputs, including the source log and evidence if supplied. An
+exact replay reuses the existing rows. Use [`flush`](#delivery-and-recovery)
+later for authorized delivery.
+
 ## Link a committed stage
 
 After each accepted `sdlc_state.py finish`, use a separate manifest with exactly `version`, `task` and `origin` copied from the execution. Supply the SDLC task slug locally. For example, after the first plan iteration run
@@ -58,7 +88,23 @@ The command derives an opaque ID from the private task UUID, original state iden
 
 ## Evaluate and hand off
 
-Send evaluations using the same `record` command. Assign a fresh ID and reference the exact execution. A correction adds `supersedes` with the previous evaluation ID. Do not overwrite an earlier assessment.
+Create a separately reviewed evaluation from an observed result for the exact
+execution. Keep the evidence file or a private note identifying that result
+outside the checkout. Record with `--evaluation-evidence` and a fresh evaluation
+ID. A correction adds `supersedes` with the current evaluation ID in that
+chain for the same execution. An already superseded evaluation cannot take
+a second correction.
+
+```sh
+python3 scripts/execution_records.py record --store "$STORE" --event "$EVALUATION" \
+  --evaluation-evidence "$EVIDENCE" --offline
+```
+
+The writer retains the evidence file's SHA-256 locally and queues only the
+version-1 evaluation. Retain the original reviewed evidence and its private
+lookup. If the referenced execution is absent, record or recover it before
+repeating the same evaluation. An execution status or stage decision never
+creates an evaluation.
 
 ```json
 {
@@ -116,3 +162,191 @@ Read the report, format 1, as follows.
 - `cost.total_usd` sums every attempt, failed ones included. `cost.per_accepted_usd` divides that sum by the comparisons whose final outcome is `accepted`. Both are rounded to six decimals. Both are `null` unless every attempt carries a cost on one basis, and `per_accepted_usd` is also `null` without an accepted comparison. `basis`, `usage` and `missing` show the coverage.
 
 Cost covers only the attempts of a comparison. A review or verification recorded as its own comparison is not added to the work it checked. Small groups say little, and a pilot still promotes no model. Treat a report built from real records as private.
+
+## Audit whole tasks
+
+Run `python3 scripts/task_outcomes.py "$SNAPSHOT"` against the same local
+snapshot layout as the per-pair report. Use a separate snapshot per comparable
+cohort and policy arm. Assign a distinct task UUID to each replicate. Include
+all roles, failed attempts and retries and their costs.
+
+The format-1 per-pair report accepts at most one active evaluation chain per
+execution and refuses a snapshot with independent active evaluations
+(`evaluation-conflict`). The whole-task audit combines independent evaluations
+by consensus and requires one stage per retry chain. Format 1 can report an
+otherwise valid cross-stage retry, while the whole-task audit counts
+the affected task as invalid and suppresses the cost ratio for its origin.
+For new records intended for both reports, keep retry chains within a stage
+and record at most one active evaluation chain per execution.
+
+Every new execution, including an offline enqueue, must leave its comparison
+as one complete retry chain in the same store, task, origin and stage. Start a
+comparison with a root and extend its single tail. `--strict-chain` remains
+accepted for execution records as a legacy option. A rejected append creates
+no execution row and triggers no delivery.
+
+If a new retry is rejected because its predecessor is missing, record the
+original reviewed predecessor in the same store and resubmit the retry with
+the same ID, link and bytes. If a historical comparison already contains a
+retry with a missing predecessor, append that exact reviewed predecessor only
+when it completes the entire same-scope chain. The writer preserves existing
+event bytes. If the predecessor cannot be recovered, retain the unresolved
+record for reconciliation. Byte-identical canonical replay stays idempotent
+even for historical comparisons with invalid chains. Reusing an ID with
+different canonical bytes is rejected. `flush` can still deliver historical
+records.
+
+A recorded pass requires a completed final attempt in every comparison,
+agreement among active evaluations and no unresolved final stage decisions.
+A rejection vetoes a pass. A missing evaluation on a final attempt leaves
+success unverified. Verify required gates and cohort completeness separately.
+Broken attempt chains quarantine the affected tasks. Mixed cost bases,
+unknown costs, snapshot usage, invalid or unverified tasks, or no passes
+suppress the cost ratio. Only recorded costs enter it. Account separately
+for missing orchestration, routing and infrastructure charges before making
+a total-cost claim. This audit preserves the strict per-pair report.
+
+### Estimate standard text API equivalents
+
+For a separate estimate run
+`python3 scripts/task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"`.
+Use a private JSON object keyed by the existing execution and task UUIDs.
+This example describes one execution with one request and one task.
+
+```json
+{
+  "attempts": {
+    "ae4d3aa9-15f3-4dd0-9069-eaa01f21ad70": [
+      {"uncached": 1000, "read": 100, "write_short": 0, "write_long": 0, "output": 200}
+    ]
+  },
+  "overhead_usd": {"e4fe6307-0656-4c62-b48b-1be30d80fc42": "0.001"}
+}
+```
+
+Use complete request lists from verified metering. Split input tokens into
+four disjoint counts. Include billable reasoning once in output. OpenAI short
+and long writes mean 30 minutes and 12 hours. Claude writes mean 5 minutes and
+1 hour. Use zero writes for implicit-only Gemini caching. Apply Haiku's long
+prompt rate per request, including cache reads and writes. Never treat a
+session sample or a missing counter as complete usage. Omit the attempt from
+the estimate manifest if the split is unknown. Record the coordinator once as
+its own comparison on the same task. If the coordinator reuses a session and
+its task-specific usage cannot be isolated, retain its execution with unknown
+usage and cost. Retain failed attempts and retries as executions.
+Add each task's other costs once, including routing, abstentions and tools.
+Use a decimal string for known all-inclusive overhead, including verified
+zero. Alternatively pass an object like
+`{"other_usd":"0.001","jev_input_tokens":[700,300]}`. List the integer input
+count for each Jev call once and exclude Jev from other costs. Grouped and
+retry-decision route records retain `jev_input_tokens` when returned, including
+on a valid hold or abstention.
+Check provider usage separately for missing or failed calls. Omit the entire
+task overhead entry if any component is unknown.
+
+[Rate card](../assets/text-rates.json) prices are USD per million standard
+text tokens. Verify each release and date against its listed source before
+updating. Other service tiers, media, regional premiums, subscriptions and
+discounts are outside this comparison. Missing usage or overhead suppresses
+the estimated ratio. The partial token subtotal and the original reported
+or billed ratio stay separate. Check actual invoices independently.
+
+### Capture text usage from a dedicated session
+
+Use optional capture for finished, fully metered, text-only attempts. Verify
+that each runtime session belongs to exactly one execution, spans its entire
+work and contains no unrelated turns. Check completion, session boundaries,
+model and effort against the host. A well-formed file alone cannot prove
+completeness. Exclude reused sessions, missing turns, unexplained collector
+warnings and unverified counters. Keep the sources and output private.
+
+After a dedicated coordinator session finishes, capture its usage from another
+authorized context. Record that coordinator run as its own comparison on the
+same task. Record a separate [explicit evaluation](#evaluate-and-hand-off) of
+the coordinator execution with reviewed evidence for its result.
+
+Prepare the original reviewed version-1 event with `usage` and `cost_basis`
+set to `unknown` and `cost_usd` set to null. In a private source file, put one
+entry with `session_id` and `path` from the example below, without the outer
+execution UUID key. Add `reasoning_tokens` only for the Antigravity format
+described below. Provide the source manifest as a private absolute path.
+
+```sh
+python3 scripts/execution_records.py record --store "$STORE" --event "$EVENT" \
+  --session-source "$SOURCE" --offline
+```
+
+One transaction queues the enriched event and reserves the launcher and native
+session identity in the local outbox. The uploaded version-1 event contains
+inclusive input, cache details, output and the standard estimate. The session
+identity hash and the normalized request buckets stay in the outbox. If a
+source is refused or metering is incomplete, reconcile the queued event first.
+If it is absent, submit the original unknown event under the same UUID before
+appending a retry. Preserve any existing canonical event. Use `flush` for
+delivery recovery.
+
+### Export the recorded usage bindings
+
+Use the original outbox with a snapshot of its canonical execution events.
+The exporter selects stored request lists by execution UUID, checks the event
+and estimate against the canonical bytes, and omits executions without
+bindings. It reads no provider logs and accepts no source mapping in this mode.
+Use the matching rate-card revision for this check.
+
+```sh
+umask 077
+python3 scripts/session_usage.py "$SNAPSHOT" --store "$STORE" > "$MANIFEST"
+```
+
+After a successful export add only verified task overhead to `overhead_usd`
+as described above, then run `task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"`.
+The whole-task estimate prices each stored request once and adds task overhead
+once. The audit reports the recorded attempt-only ratio separately.
+
+### Convert historical explicit sources
+
+From the SDLC directory, prepare a local JSON object keyed by execution UUID.
+Use the runtime session ID, which can differ from the host agent ID. Paths
+are relative to the working directory or absolute. For example:
+
+```json
+{
+  "ae4d3aa9-15f3-4dd0-9069-eaa01f21ad70": {
+    "session_id": "example-session",
+    "path": "private/session.jsonl"
+  }
+}
+```
+
+Run with a fresh output path in a private directory.
+
+```sh
+umask 077
+python3 scripts/session_usage.py "$SNAPSHOT" "$SOURCES" > "$MANIFEST" &&
+  python3 scripts/task_outcomes.py "$SNAPSHOT" --estimates "$MANIFEST"
+```
+
+This historical converter reads only listed files and the snapshot. It uses each
+execution's recorded model and emits token buckets with unknown overhead.
+Fill verified overhead as described above before comparing complete costs.
+Any invalid source stops conversion. Resolve the mismatch or omit that
+execution and report the gap. Never infer a zero charge from a tool default.
+
+- Claude Code JSONL requires a final end turn, stable request and message
+  IDs, consistent repeated usage and explicit 5-minute and 1-hour writes.
+- Codex JSONL requires complete turns with model context and cumulative
+  counters. Skip unchanged totals. Each increment must match the last
+  request. Subtract cache reads from input and require reasoning already
+  included in output. Unsplit cache writes are unsupported.
+- For Antigravity CLI with flat-rate Gemini text, set `path` to a private
+  [ccusage Antigravity](https://ccusage.com/guide/antigravity/) 20.1.3
+  `antigravity session --offline --json` export restricted to the intended
+  databases. Add `"reasoning_tokens": 42` to the source entry, replacing 42
+  with independently verified thinking tokens from provider metering.
+  Require a single model, no writes and exact agreement with total tokens
+  after adding thoughts to visible output. Only these linear rates allow
+  one session bucket to replace the individual requests. Gemini CLI logs
+  have a separate format and are outside this adapter.
+
+Recheck formats when clients change. This step does not install collectors,
+query providers, use reported dollar values or modify execution records.

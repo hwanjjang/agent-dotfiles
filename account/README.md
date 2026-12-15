@@ -11,6 +11,65 @@ an installed `hermes` executable. Antigravity CLI is also opt-in. See the
 model account or credentials are installed by this tool. Install Python 3.11+ and Git first; the shell entry point
 finds a compatible Python on PATH, or accepts `AGENT_DOTFILES_PYTHON`.
 
+## New-host checklist
+
+Use this sequence for an explicit host setup request. A normal agent session in
+the checkout can follow it. A dedicated Paseo profile is not a prerequisite.
+
+1. Confirm the requested target account, supported OS, Git and Python 3.11+.
+   Check Codex, Claude Code and the opt-in [Antigravity setup](#antigravity-cli-agy).
+   Use an approved commit if supplied. Otherwise run `git rev-parse HEAD` and
+   propose that full commit for review. Install clients separately and authenticate
+   on this host through their own flows. Do not request or expose
+   credentials in chat or tracked files. Unsupported clients or missing inputs
+   block the affected steps. Continue independent checks when an optional
+   prerequisite is unavailable.
+2. Inspect `sh scripts/setup-account.sh status`. For a first installation use
+   `sh scripts/setup-account.sh install --revision <commit>`. For an existing
+   managed installation use `sh scripts/setup-account.sh update --revision <commit>`.
+   Replace `<commit>` with the proposed or previously approved full commit ID
+   available in the local repository. These commands preview only. Check the resolved `source_revision`,
+   paths, conflicts, selected clients, missing executables and hook activation.
+   The installer reads committed content, not uncommitted edits, and never fetches.
+3. Preserve unrelated settings. Resolve drift and conflicts using the
+   [installation and takeover instructions](#install-update-and-remove). Do not
+   overwrite or trust hooks implicitly. Before applying, obtain approval for the
+   target, exact revision, reviewed preview and hook execution effects described
+   in [hook activation](#review-installation-and-hook-activation-together).
+   Without approval, stop at the preview. If approved, close agent sessions and
+   follow the existing apply, status and diagnostic instructions. Verify native
+   trust separately. A preview alone is not an installation.
+4. **Optional Paseo and Jev.** When requested and approved, establish
+   local client authentication and inspect the available host capabilities.
+   Paseo [agent profiles](https://paseo.sh/docs/agent-profiles) are configured
+   under Settings → Host → Agent profiles and live on that host. Review existing
+   profiles before changing them. Request the approved coordinator profile prompts
+   and settings, routing runtime revision and checksum, catalog, reviewed evidence
+   and credential loader as private inputs. Do not invent or publish them. Use the
+   [offline routing replay](../docs/guides/jev-routing/README.md) for synthetic
+   pass and hold cases. It does not establish live eligibility. For a live grouped
+   route, follow the [routing prerequisites and preflight](../skills/jev-routing/SKILL.md#resolve-eligible-pairs).
+   Fresh host inventory, reviewed local pair policy, approved sanitized input,
+   credentials and billing authority are required. Missing material or a hold
+   stops that path. Do not substitute a live call or another route. Verify the
+   chosen pair and mode before an authorized assignment. When a live trial is
+   approved, verify that a separate builder actually executes and returns its
+   result. A profile or replay does not prove delegation works.
+5. **Optional private reporting.** Check readiness and, only if requested, follow the
+   [host enablement and delivery contract](../skills/sdlc/references/execution-records.md#enable-a-host)
+   with an explicitly authorized private destination and local credentials.
+   Keep records and identifiers private. Cover execution costs and evaluations linked
+   to attempts. Check the outbox's total pending count. For authorized delivery,
+   flush bounded batches until zero and stop to investigate if no progress occurs,
+   as described in [delivery and recovery](../skills/sdlc/references/execution-records.md#delivery-and-recovery).
+   Preserve pending records and leave unknown costs unknown. Leave
+   centralized scheduled jobs alone. A local or offline check does not prove
+   remote delivery. Do not upload without authorization.
+6. Report the source revision and each requested capability as **verified**,
+   **blocked** or **untested**, with the actual check or missing prerequisite.
+   Distinguish preview, installation, client discovery, hook trust, live routing,
+   delegation and reporting. Do not claim a capability from a narrower check.
+
 ## Antigravity CLI (agy)
 
 Install `agy` separately. Preview the following commands and repeat the chosen

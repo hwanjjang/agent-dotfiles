@@ -4,6 +4,9 @@ Use the [router](../../../scripts/model_effort_router.py) for a shadow compariso
 
 For operational routing use [the SDLC assignment procedure](../../../skills/sdlc/references/assignment-routing.md).
 It checks readiness and independent reviewer eligibility before comparing pairs.
+Follow the [routing principle](../../../skills/sdlc/references/assignment-routing.md#routing-principle)
+and use the [grouped pilot](../../../skills/jev-routing/SKILL.md) for role-specific three-axis trials.
+The [pilot CLI guide](../jev-routing/README.md) shows grouped replay, a hold and whole-task auditing.
 This guide describes the standalone comparison and historical replay interface.
 
 ## Try a synthetic decision offline
@@ -62,6 +65,8 @@ python3 -m scripts.model_effort_router .local/comparison.json \
 
 One request includes scope, summary, checks, cohort label and an opaque candidate ID per combination with effort, assigned and accepted counts and optional capabilities. No automatic text redaction occurs. Model names, prices, raw logs and observations are excluded from the request fields. Do not embed private information in free text. Jev sees one question per candidate. The router abstains on an unknown choice, confidence below the provisional 0.7 threshold, missing or invalid answers, timeout or missing key. [Confidence](https://docs.typesafe.ai/confidence) describes the classifier's decision. Observed success comes from the evidence.
 
+To change the question, its options or the threshold, follow [typesafe-ai](../../../skills/typesafe-ai/SKILL.md) and the live documentation it names; send a live test request only after the maintainer approves a budget and the data sent.
+
 A measured call may incur charges even when its answer is uncertain. Uncertain or malformed responses leave no replay file. Include those calls in private attempt counts when computing abstention rates.
 
 Use `--observed PATH` with `--record` to store a separately measured result such as `{"model":"example/alpha","effort":"medium","accepted":false}`. A pending result uses `null` for acceptance. Without an observation the record stores `null`. Records include classifier results, policy version, source revision, margin, recommendation and an input digest. They are private and created exclusively with mode 0600. Protect them along with the original task. Only replay trusted files. The digest detects input changes, not tampering with the answers.
@@ -83,13 +88,25 @@ and family. For example, a private configuration might contain
 ```json
 {
   "workers": [
-    {"model": "codex/gpt-6.2-sol"}, {"model": "codex/gpt-6.1-terra"},
-    {"model": "codex/gpt-6-luna"}, {"model": "claude/claude-haiku-5-5"},
-    {"model": "antigravity/gemini-4-hydrogen"}
+    {"model": "codex/gpt-6.2-sol", "modeCeiling": "full-access", "explicitBuilderOnly": true},
+    {"model": "codex/gpt-6.1-terra", "modeCeiling": "full-access"},
+    {"model": "codex/gpt-6-luna", "modeCeiling": "full-access"},
+    {"model": "claude/claude-haiku-5-5", "modeCeiling": "bypassPermissions"},
+    {"model": "antigravity/gemini-4-hydrogen", "modeCeiling": "full-access"}
   ],
-  "reviewOnly": [{"model": "codex/gpt-6.3-astra"}]
+  "reviewOnly": [{"model": "codex/gpt-6.3-astra", "modeCeiling": "full-access"}]
 }
 ```
+
+Grouped admission requires `modeCeiling` on each entry. Use `bypassPermissions`
+for native Claude (`claude/`) and `full-access` for Codex (`codex/`) and
+Antigravity (`antigravity/`). The optional boolean `explicitBuilderOnly` defaults
+to `false`. Set it to `true` to exclude the entry from automatic build, plan and
+investigation pools. Review and design-review can still use the entry when it
+meets their provider independence and other eligibility rules. The `reviewOnly`
+list reserves its entries for those two review roles in automatic routing.
+After catalog admission, verify the actual provider, model, effort and
+permission mode on the launched session before it starts work.
 
 ```sh
 python3 -m scripts.paseo_pair_catalog .local/candidates.json
@@ -103,8 +120,8 @@ Refresh the configured floors when adopting releases to guard against later
 catalog rollbacks. Review new naming schemes and quota windows before use.
 A shared pool can appear on several rows. Never add those percentages.
 
-The list includes unavailable rows to explain exclusions. A host wrapper can
-pass `validate_live=lambda task: paseo_pair_catalog.validate(config, task)` to
+The list includes unavailable rows to explain exclusions. For legacy routing, a
+host wrapper can pass `validate_live=lambda task: paseo_pair_catalog.validate(config, task)` to
 `route_assignment.main`. This checks the prepared input on both validation and
 send. Unknown or exhausted quota blocks a fresh recommendation through that
 wrapper. Rebuild the shortlist with other eligible pairs. The standalone

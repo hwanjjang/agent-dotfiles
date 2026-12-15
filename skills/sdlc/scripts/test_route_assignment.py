@@ -522,6 +522,67 @@ class RetryDecisionTests(unittest.TestCase):
         self.assertEqual(self.main(build, '--check', validate_live=callback)[0], 0)
         callback.assert_called_once()
 
+    def test_retry_record_keeps_only_a_verified_jev_input_count(self):
+        usage = dict(input_tokens=192, output_tokens=31, other='private-usage-field')
+        for choice, confidence, expected in (('continue', .9, {'decision': 'continue'}), ('continue', .6, None)):
+            with self.subTest(choice=choice, confidence=confidence):
+                record = self.root / f'tokens-{confidence}.json'
+                answer = dict(retry_answer(choice, confidence), usage=usage)
+                with patch.object(self.router.router, 'send', return_value=answer):
+                    saved = self.router.route(retry_file(), record)
+                self.assertEqual(saved['recommendation'], expected)
+                stored = self.router.router.read_json(record)
+                self.assertEqual(stored['jev_input_tokens'], 192)
+                self.assertNotIn('private-usage-field', record.read_text())
+                self.assertEqual(self.router.replay(stored), expected)
+        for label, value in {'zero': 0, 'boolean': True, 'text': '192', 'float': 192.0,
+                             'above bound': 10**10 + 1}.items():
+            with self.subTest(usage=label):
+                record = self.root / f'tokens-{label}.json'
+                answer = dict(retry_answer('continue'), usage=dict(input_tokens=value))
+                with patch.object(self.router.router, 'send', return_value=answer):
+                    self.assertNotIn('jev_input_tokens', self.router.route(retry_file(), record))
+        for label, answer in {'no usage': retry_answer('continue'),
+                              'usage not an object': dict(retry_answer('continue'), usage=[192])}.items():
+            with self.subTest(usage=label):
+                record = self.root / f'tokens-{label[:5]}.json'
+                with patch.object(self.router.router, 'send', return_value=answer):
+                    self.assertNotIn('jev_input_tokens', self.router.route(retry_file(), record))
+
+    def test_existing_default_routes_still_drop_usage(self):
+        record = self.root / 'build-record.json'
+        with patch.object(self.router.router, 'send', return_value=dict(response(), usage=dict(input_tokens=192))):
+            saved = self.router.route(ticket(), record)
+        self.assertNotIn('jev_input_tokens', saved)
+        self.assertNotIn('jev_input_tokens', self.router.router.read_json(record))
+
+    def test_retry_decision_is_not_a_grouped_role(self):
+        """No strategy, candidates or catalog: the default preflight and route only."""
+        self.assertNotIn(self.router.RETRY_KIND, self.router.grouped.ROLES)
+        for label, data in {'strategy': retry_file(strategy=self.router.grouped.STRATEGY),
+                            'pool': retry_file(pool=self.router.grouped.POOL),
+                            'candidates': retry_file(candidates=[dict(model='claude/claude-opus-5-5',
+                                                                      effort='high')])}.items():
+            with self.subTest(extra=label), self.assertRaises(ValueError):
+                self.router.prepare(data)
+        catalog = self.write('catalog.json', {})
+        self.assertEqual(self.router.preflight(retry_file()), self.router.prepare(retry_file()))
+        with self.assertRaises(ValueError):
+            self.router.preflight(retry_file(), catalog)
+        path = self.write('retry.json', retry_file())
+        record = self.root / 'catalog-record.json'
+        self.assertEqual(self.main(path, '--check', '--catalog', catalog), (1, 'null\n'))
+        with patch.object(self.router.router, 'send', return_value=retry_answer('continue')) as send:
+            self.assertEqual(self.main(path, '--send-to-jev', '--record', record, '--catalog', catalog),
+                             (1, 'null\n'))
+            send.assert_not_called()
+        self.assertFalse(record.exists())
+        with patch.object(self.router.router, 'send', return_value=retry_answer('continue')):
+            saved = self.router.route(retry_file(), record)
+        self.assertEqual(saved['recommendation'], {'decision': 'continue'})
+        self.assertEqual(self.main(record, '--replay', '--catalog', catalog), (1, 'null\n'))
+        self.assertEqual(self.main(record, '--replay'), (0, '{"decision": "continue"}\n'))
+
 
 class BaseRecordTests(unittest.TestCase):
     """T5: records written by the base revision for existing kinds replay unchanged."""

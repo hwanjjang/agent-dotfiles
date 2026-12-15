@@ -7,6 +7,33 @@ projects, clients, and machines. This repository aims to keep the shared parts i
 one reviewable place, so improvements can carry forward to the next task and
 environment.
 
+## Start on a new host
+
+Clone the repository on the destination host, then start a normal agent session
+in the checkout. A dedicated Jev profile is not needed to make the request.
+
+```sh
+git clone https://github.com/hwanjjang/agent-dotfiles.git
+cd agent-dotfiles
+```
+
+Paste this request into the session. Review the proposed commit and preview
+before approving any installation.
+
+> Help me set up this host using the new-host checklist in
+> `account/README.md#new-host-checklist`. Check Codex, Claude Code and the
+> opt-in Antigravity path. Check Paseo/Jev and private reporting readiness.
+> Use my approved commit if I supplied one. Otherwise run `git rev-parse HEAD`
+> and propose that commit for my review. Inspect installer status and preview that exact
+> revision first. Preserve existing settings, explain conflicts and hook effects,
+> and stop for my approval before applying anything or enabling integrations.
+> If an optional prerequisite is missing or routing holds, stop that path and
+> continue independent checks. Do not fall back to a live call. Report verified,
+> blocked and untested results.
+
+Follow the [new-host checklist](account/README.md#new-host-checklist) for the
+sequence and approval boundaries.
+
 Follow the [AK SDLC skill map](docs/map/workflow.html) for ordered stages, skill
 choices and Anytime triggers. See its [guide](docs/map/workflow.md) and
 [screenshot walkthrough](docs/manual/workflow.pdf). The complete user guides are available
@@ -18,7 +45,7 @@ links, and implementation status. Open the HTML from a local checkout; GitHub's
 file view shows source. See the [map guide](docs/map/README.md) for upkeep and
 the [screenshot walkthrough](docs/manual/catalog.pdf) for a usage example.
 
-**Status:** Initial content collection: 29 skill packages, ten portable policies,
+**Status:** Initial content collection: 31 skill packages, ten portable policies,
 three opt-in Claude Code MCP templates, and an external tool registry. Diagram
 production and screenshot-based PDF manuals are included. Source adoption and
 focused checks are documented. Codex 0.159.2 previously discovered the initial 18 packages in a
@@ -61,9 +88,15 @@ synthetic offline replay or opt into a Jev shadow comparison without changing di
 The optional [Paseo catalog](docs/guides/model-effort-router/README.md#live-paseo-catalog)
 resolves each approved family to its latest release and supported efforts.
 
+The opt-in Jev routing pilot assesses work by domain, depth and risk and selects an eligible pair in code. [Try the offline CLI guide](docs/guides/jev-routing/README.md).
+
 On enabled hosts, [private SDLC records](skills/sdlc/references/execution-records.md)
-link individual attempts and evaluations to committed stage history. Delivery
-uses an explicit local outbox and conditional S3 writes.
+link individual attempts and evaluations to committed stage history. Use
+[`finish`](skills/sdlc/references/execution-records.md#finish-an-attempt-offline)
+to queue a timed attempt, optional verified usage and optional evaluation in one
+offline transaction. The local outbox can export dedicated-session usage
+bindings for [whole-task cost estimates](skills/sdlc/references/execution-records.md#export-the-recorded-usage-bindings).
+Delivery uses conditional S3 writes.
 An offline [report](skills/sdlc/references/execution-records.md#report-a-snapshot)
 summarizes a local snapshot of them per model and effort.
 
@@ -131,6 +164,9 @@ design process for UI built or reshaped in code; Archify keeps diagrams and expl
 The [watchOS design skill](docs/decisions/watchos-design.md) adds a design procedure and a rule
 checklist sourced from Apple's guidance for Apple Watch screens, with two Axiom files vendored as
 SwiftUI references; watchOS engineering topics stay outside it.
+The [TypeSafe skill adoption](docs/decisions/typesafe-ai-skill.md) adds the vendor's unchanged guidance for
+writing requests to Jev, which maintainers use when they change this repository's Jev questions; it installs
+nothing and sends no request.
 
 ## Repository structure
 

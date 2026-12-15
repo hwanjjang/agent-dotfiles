@@ -207,9 +207,19 @@
       }
     },
     {
+      "id": "jev-routing",
+      "source_basis": "local-original",
+      "local_skill_sha256": "b1a84792a750a5bb8587c400f9b59ac6b22738738f8ccac78c442c8d1a3503cd",
+      "supporting_sources": {
+        "skills/sdlc/references/assignment-routing.md": "d6d2b896f1c23c6472c302f42ccb0a6852c7abc6a5db1bba9c286ced9c47208a",
+        "scripts/assignment_pool.py": "01ef7b15042254f0b13dd42fca253fd376df991ef286c32fcb7b81ef6e88fc32",
+        "skills/sdlc/references/execution-records.md": "ffe70872dd162a90a1d9bcbe1775477e16562082ee416bd0b44ad783f5c83d26"
+      }
+    },
+    {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "0e16c3c03d49b29f7c3170548ee23ada6ad1092ff1cdbe587f8d45eb256e4c15",
+      "local_skill_sha256": "7feddf81d655885dae0c21a2c9046999ad15538b9b29cb19866276c9d4ba3c00",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "1d3208ca73e3ea71ecc04b5d6c7ac8bb365c6209ac9eda56bf69fb23eea28927",
         "skills/sdlc/references/verification.md": "f56de52eb1bb05697bd42f1c213e3a6315525597d4a87cd8468edbab8d834c51",
@@ -217,8 +227,8 @@
         "skills/sdlc/references/host-adapters.md": "482ded339abfcd2e58822cb09a74af366d8cdcbe6adac5a435c709b695d21661",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
-        "skills/sdlc/references/assignment-routing.md": "95bae7fd6c64fa98a939048fa9a09dca4f9825400df595f63b58ce688d73d8ad",
-        "skills/sdlc/references/execution-records.md": "bf0374617c38915abc614e692f105c4d7800ee655d248e29aead45ee95668d99",
+        "skills/sdlc/references/assignment-routing.md": "d6d2b896f1c23c6472c302f42ccb0a6852c7abc6a5db1bba9c286ced9c47208a",
+        "skills/sdlc/references/execution-records.md": "ffe70872dd162a90a1d9bcbe1775477e16562082ee416bd0b44ad783f5c83d26",
         "skills/sdlc/references/subagents.md": "f1ed3a3b44c72482d3923c337fd391feebb2e29ca244531af6702f972165fa11"
       }
     },
@@ -277,6 +287,15 @@
         "skills/watchos-design/references/rules.md": "79829496e78913c2bf657441757b6db78994f419c0840fc6f68377ff3e38fdd2"
       },
       "reviewed": "2026-12-08"
+    },
+    {
+      "id": "typesafe-ai",
+      "source_basis": "adopted-upstream",
+      "local_skill_sha256": "d1513cb2e0f72f58c11ac004ce99fd828fce8668a741b6a274247201e57db724",
+      "adopted_upstream": "https://github.com/typesafe-ai/skills",
+      "adopted_revision": "302eea662c54bca6730873fe245bec1d69ebc23d",
+      "adopted_path": "skills/typesafe-ai",
+      "reviewed": "2026-12-13"
     }
   ]
 }

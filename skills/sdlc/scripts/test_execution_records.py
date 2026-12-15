@@ -1,8 +1,12 @@
 """Exercise local state binding, offline recovery and conditional delivery."""
 import base64
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
+import io
 import json
+import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
@@ -11,6 +15,7 @@ from unittest.mock import patch
 
 import execution_records as records
 import sdlc_state as state
+import session_usage
 
 
 def uid():
@@ -18,6 +23,92 @@ def uid():
 
 
 class RecordTests(unittest.TestCase):
+    def test_new_appends_require_one_same_scope_chain(self):
+        for options in ({}, {'offline': True, 'strict_chain': False}):
+            root = dict(self.row, id=uid(), comparison=uid())
+            retry = dict(root, id=uid(), retry_of=root['id'], effort='low')
+            self.call(root, offline=True)
+            self.call(retry, offline=True)
+            tail = dict(retry, retry_of=retry['id'])
+            invalid = {
+                'second root': dict(root, id=uid()),
+                'stale sibling': dict(retry, id=uid()),
+                'stage': dict(tail, id=uid(), stage='pr-review'),
+                'task': dict(tail, id=uid(), task=uid()),
+                'origin': dict(tail, id=uid(), origin='pilot'),
+            }
+            for case, event in invalid.items():
+                with self.subTest(case=case, options=options):
+                    self.assert_rejected(event, **options)
+
+    def test_rejected_retry_can_be_resubmitted_after_predecessor(self):
+        self.call(offline=True)
+        retry = dict(self.row, id=uid(), retry_of=self.row['id'])
+        self.assert_rejected(retry)
+        self.call(self.row, offline=True, strict_chain=True)
+        self.assertEqual(self.call(retry)['pending'], 0)
+        expected = {f"model-effort-router/v1/executions/{item['id']}.json": records.encode(item)
+                    for item in (self.row, retry)}
+        self.assertEqual(self.objects, expected)
+        self.assertEqual(self.call(retry, strict_chain=True)['delivered'], 0)
+
+    def test_exact_missing_predecessor_completes_recorded_chain(self):
+        predecessor = dict(self.row, id=uid(), retry_of=self.row['id'])
+        tail = dict(self.row, id=uid(), retry_of=predecessor['id'])
+        self.seed_history(self.row, tail)
+        before = self.stored_bodies()
+        self.assertEqual(self.call(predecessor, offline=True, strict_chain=True)['pending'], 3)
+        self.assertEqual(self.stored_bodies(), before | {predecessor['id']: records.encode(predecessor)})
+        self.assertFalse(self.calls)
+
+    def test_predecessor_recovery_rejects_a_still_invalid_comparison(self):
+        for case in ('missing link', 'fork', 'cycle', 'second root', 'scope'):
+            with self.subTest(case=case):
+                root = dict(self.row, id=uid(), comparison=uid())
+                tail = dict(root, id=uid(), retry_of=root['id'])
+                extra = dict(root, id=uid())
+                history = [tail]
+                if case == 'missing link':
+                    root = dict(root, retry_of=extra['id'])
+                elif case == 'fork':
+                    history.append(dict(tail, id=extra['id']))
+                elif case == 'cycle':
+                    other = dict(extra, id=uid(), retry_of=extra['id'])
+                    history.extend((dict(extra, retry_of=other['id']), other))
+                elif case == 'second root':
+                    history.append(extra)
+                else:
+                    history = [dict(tail, stage='pr-review')]
+                self.seed_history(*history)
+                self.assert_rejected(root)
+
+    def test_legacy_invalid_comparison_can_be_replayed_and_flushed(self):
+        retry = dict(self.row, id=uid(), stage='pr-review', retry_of=self.row['id'])
+        self.seed_history(retry, self.row)
+        before = self.stored_bodies()
+        self.assertEqual(self.call(retry, offline=True, strict_chain=True)['pending'], 2)
+        self.assert_rejected(dict(retry, effort='low'), strict_chain=True)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertCountEqual(self.objects.values(), before.values())
+        self.assertEqual(self.stored_bodies(), before)
+
+    def seed_history(self, *rows):
+        self.call(offline=True)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.executemany('INSERT INTO events(id,body) VALUES (?,?)',
+                             ((row['id'], records.encode(row)) for row in rows))
+
+    def stored_bodies(self):
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            return dict(conn.execute('SELECT id,body FROM events'))
+
+    def assert_rejected(self, row, **options):
+        before = self.stored_bodies()
+        with self.assertRaises(ValueError):
+            self.call(row, **options)
+        self.assertEqual(self.stored_bodies(), before)
+        self.assertFalse(self.calls)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -63,6 +154,195 @@ class RecordTests(unittest.TestCase):
         with patch.object(records, 'aws_run', side_effect=self.aws):
             return records.process(self.store, self.event if row is not None else None, **kw)
 
+    def finish(self, row, *options, started_at='2026-12-13T01:22:59.998001Z'):
+        self.event.write_text(json.dumps(row))
+        argv = ['execution_records.py', 'finish', '--store', str(self.store),
+                '--event', str(self.event), '--started-at', started_at, *options]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (patch.object(sys, 'argv', argv), patch.object(records, 'aws_run') as aws,
+              redirect_stdout(stdout), redirect_stderr(stderr)):
+            try:
+                status = records.main()
+            except SystemExit as exc:
+                status = exc.code
+            aws.assert_not_called()
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def test_finish_enqueues_timed_attempt_with_explicit_gaps(self):
+        row = dict(self.row, origin='synthetic', usage='unknown', input_tokens=None, cached_tokens=None)
+        status, stdout, stderr = self.finish(row)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout), dict(id=row['id'], pending=1, delivered=0,
+                                                  duration_ms=1, usage='unknown', assessment='pending'))
+        self.assertEqual(self.stored_bodies(), {row['id']: records.encode(dict(row, duration_ms=1))})
+
+    def private_input(self, name, content):
+        path = self.store / name
+        path.touch(mode=0o600)
+        path.write_text(content)
+        return path
+
+    def assessed_finish(self):
+        self.worker = dict(self.row, id=uid(), comparison=uid(), origin='synthetic', usage='unknown',
+                           input_tokens=None, cached_tokens=None, model='claude/claude-sonnet-5-5')
+        self.assessment = dict(version=1, kind='evaluation', id=uid(), execution=self.worker['id'],
+                               at=self.worker['at'], outcome='accepted', method='test')
+        self.evaluation_file = self.private_input('private-assessment.json', json.dumps(self.assessment))
+        self.evidence_file = self.private_input('private-evidence.txt', 'private-evidence-content')
+        self.session_id = f'private-session-{uid()}'
+        entry = dict(type='assistant', requestId='private-request', sessionId=self.session_id,
+                     message=dict(id='private-message', model='claude-sonnet-5-5', stop_reason='end_turn',
+                                  usage=dict(input_tokens=10000, cache_read_input_tokens=2000,
+                                             cache_creation_input_tokens=1500, output_tokens=2000,
+                                             cache_creation=dict(ephemeral_5m_input_tokens=1000,
+                                                                 ephemeral_1h_input_tokens=500))))
+        self.log_file = self.private_input('private-log.jsonl', json.dumps(entry) + '\n')
+        source = self.private_input('private-source.json', json.dumps(dict(session_id=self.session_id,
+                                                                          path=str(self.log_file))))
+        self.source_options = ('--session-source', str(source))
+        self.evaluation_options = ('--evaluation', str(self.evaluation_file),
+                                   '--evaluation-evidence', str(self.evidence_file))
+        self.assessed_options = self.source_options + self.evaluation_options
+
+    def outbox_snapshot(self):
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            return {table: conn.execute(f'SELECT * FROM {table} ORDER BY 1').fetchall()
+                    for table in ('target', 'events', 'session_bindings', 'evaluation_evidence')}
+
+    def assert_finish_rejected(self, row, *options, **kwargs):
+        status, stdout, stderr = self.finish(row, *options, **kwargs)
+        self.assertEqual(status, 2)
+        self.assertEqual(stdout, '')
+        self.assertTrue(stderr)
+        for marker in (str(self.store), 'private-', 'Traceback'):
+            self.assertNotIn(marker, stderr)
+
+    def test_finish_replays_worker_then_records_retry_and_coordinator(self):
+        self.assessed_finish()
+        status, _, stderr = self.finish(self.worker, *self.assessed_options)
+        self.assertEqual(status, 0, stderr)  # The operator loses this response.
+        before = self.outbox_snapshot()
+        status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout), dict(id=self.worker['id'], pending=2, delivered=0,
+                                                  duration_ms=1, usage='attempt', assessment='accepted'))
+        self.assertEqual(self.outbox_snapshot(), before)
+        canonical = self.stored_bodies()
+        expected = dict(self.worker, usage='attempt', duration_ms=1, input_tokens=13500,
+                        cached_tokens=2000, cache_write_tokens=1500, output_tokens=2000,
+                        cost_basis='estimate', cost_usd=.0447)
+        self.assertEqual(canonical, {self.worker['id']: records.encode(expected),
+                                     self.assessment['id']: records.encode(self.assessment)})
+        self.assertEqual(len(before['session_bindings']), 1)
+        self.assertEqual(before['evaluation_evidence'], [(self.assessment['id'],
+                         hashlib.sha256(b'private-evidence-content').hexdigest())])
+        status, stdout, stderr = self.finish(self.worker, *self.source_options)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout)['assessment'], 'pending')
+        self.assertEqual(self.outbox_snapshot(), before)
+
+        retry = dict(self.worker, id=uid(), retry_of=self.worker['id'], status='completed')
+        coordinator = dict(self.worker, id=uid(), comparison=uid(), duration_ms=0)
+        for row, pending in ((retry, 3), (coordinator, 4)):
+            status, stdout, stderr = self.finish(row, started_at=row['at'])
+            self.assertEqual(status, 0, stderr)
+            self.assertEqual(json.loads(stdout), dict(id=row['id'], pending=pending, delivered=0,
+                                                      duration_ms=0, usage='unknown', assessment='pending'))
+            self.assertEqual(self.stored_bodies()[row['id']], records.encode(dict(row, duration_ms=0)))
+        final = self.outbox_snapshot()
+        self.assertEqual(final['session_bindings'], before['session_bindings'])
+        self.assertEqual(final['evaluation_evidence'], before['evaluation_evidence'])
+        self.assertTrue(all(event[2:] == (0, 0) for event in final['events']))
+
+    def test_finish_rejects_ambiguous_or_invalid_input_without_disclosure(self):
+        self.assessed_finish()
+        for start in ('private-invalid-time', '2026-12-13T01:23:00+00:00',
+                      '2026-12-13T01:22:59.9980010Z', '2026-02-31T01:23:00Z',
+                      '2026-12-13T01:23:00.000001Z'):
+            with self.subTest(start=start):
+                self.assert_finish_rejected(self.worker, started_at=start)
+        for changes in (dict(duration_ms=2), dict(usage='snapshot'),
+                        dict(cost_basis='estimate', cost_usd=.1)):
+            with self.subTest(changes=changes):
+                self.assert_finish_rejected(dict(self.worker, **changes))
+        invalid_options = [('--offline',), ('--limit=4',), ('--strict-chain',),
+                           ('--stage', 'build'), ('--root', str(self.store)), ('--iteration', '1'),
+                           ('--task', 'private-task'), ('--private-option',), ('private-value',)]
+        for options in invalid_options + [self.evaluation_options[:2], self.evaluation_options[2:]]:
+            self.assert_finish_rejected(self.worker, *options)
+        for option, value in zip(('--store', '--event', '--started-at', *self.assessed_options[::2]),
+                                 (str(self.store), str(self.event), self.worker['at'], *self.assessed_options[1::2])):
+            for duplicate in ((option, value), (f'{option}={value}',)):
+                with self.subTest(duplicate=duplicate):
+                    self.assert_finish_rejected(self.worker, *self.assessed_options, *duplicate)
+        for changes in (dict(execution=uid()), dict(at='2026-12-13T01:22:59Z'), dict(supersedes=uid())):
+            self.evaluation_file.write_text(json.dumps(dict(self.assessment, **changes)))
+            self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evaluation_file.write_text('{private-malformed-json')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.assertEqual(self.stored_bodies(), {})
+
+    def test_finish_new_assessment_on_stored_attempt_and_replay_conflicts(self):
+        self.assessed_finish()
+        self.assertEqual(self.finish(self.worker, *self.assessed_options)[0], 0)
+        correction = dict(self.assessment, id=uid(), outcome='rejected', supersedes=self.assessment['id'])
+        self.evaluation_file.write_text(json.dumps(correction))
+        self.evidence_file.write_text('Second assessment evidence.')
+        for _ in range(2):
+            status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
+            self.assertEqual(status, 0, stderr)
+            self.assertEqual(json.loads(stdout)['pending'], 3)
+            self.assertEqual(json.loads(stdout)['assessment'], 'rejected')
+        before = self.outbox_snapshot()
+        self.assert_finish_rejected(dict(self.worker, effort='low'), *self.assessed_options)
+        self.assert_finish_rejected(self.worker, *self.assessed_options, started_at=self.worker['at'])
+        self.assert_finish_rejected(dict(self.worker, id=uid(), comparison=uid()), *self.source_options)
+        self.assert_finish_rejected(dict(self.worker, id=uid(), retry_of=uid()))
+        self.assert_finish_rejected(dict(self.worker, id=uid()))
+        self.evaluation_file.write_text(json.dumps(dict(correction, id=uid())))
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evaluation_file.write_text(json.dumps(dict(correction, outcome='unverified')))
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evaluation_file.write_text(json.dumps(correction))
+        self.evidence_file.write_text('Changed evidence.')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evidence_file.write_text('Second assessment evidence.')
+        entry = json.loads(self.log_file.read_text())
+        entry['message']['usage']['output_tokens'] += 1
+        self.log_file.write_text(json.dumps(entry) + '\n')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        entry['message']['usage']['output_tokens'] -= 1
+        self.log_file.write_text(json.dumps(entry) + '\n')
+        self.cfg.write_text(json.dumps(dict(self.config, bucket='changed-routing-data')))
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.assertEqual(self.outbox_snapshot(), before)
+
+    def test_finish_late_insert_failure_rolls_back_execution_and_both_bindings(self):
+        self.assessed_finish()
+        self.assertEqual(self.finish(self.worker, *self.assessed_options)[0], 0)
+        before = self.outbox_snapshot()
+        self.assessed_finish()
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.execute(f'''CREATE TRIGGER fail_assessment BEFORE INSERT ON events
+                WHEN NEW.id = '{self.assessment['id']}' AND EXISTS (
+                    SELECT 1 FROM events JOIN session_bindings ON execution = id
+                    JOIN evaluation_evidence ON evaluation = NEW.id
+                    WHERE id = '{self.worker['id']}'
+                )
+                BEGIN SELECT RAISE(ABORT, 'private-late-failure'); END''')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.assertEqual(self.outbox_snapshot(), before)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.execute('DROP TRIGGER fail_assessment')
+        status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout)['pending'], 4)
+        recovered = self.outbox_snapshot()
+        self.assertEqual(len(recovered['session_bindings']), 2)
+        self.assertEqual(len(recovered['evaluation_evidence']), 2)
+        self.assertEqual(self.finish(self.worker, *self.assessed_options)[0], 0)
+        self.assertEqual(self.outbox_snapshot(), recovered)
+
     def test_retry_and_readback_after_uncertain_put(self):
         with patch.object(records, 'aws_run', side_effect=OSError):
             self.event.write_text(json.dumps(self.row))
@@ -103,9 +383,116 @@ class RecordTests(unittest.TestCase):
         self.call(self.row)
         result = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
                       at=self.row['at'], outcome='unverified', method='review')
+        with self.assertRaises(ValueError):
+            self.call(result, strict_chain=True)
+        with self.assertRaises(ValueError):
+            self.call(strict_chain=True)
         self.call(result)
         self.call(dict(result, id=uid(), outcome='rejected', supersedes=result['id']))
         self.assertEqual(len(self.objects), 3)
+
+    def test_dedicated_usage_is_reserved_with_canonical_execution(self):
+        unknown = dict(self.row, usage='unknown', input_tokens=None, cached_tokens=None,
+                       model='claude/claude-sonnet-5-5')
+        source = self.store / 'source.json'
+        log = self.store / 'private-log.jsonl'
+        source.touch(mode=0o600)
+
+        def select(sid, model='claude-sonnet-5-5'):
+            log.write_text(json.dumps(dict(type='assistant', requestId='request', sessionId=sid,
+                message=dict(id='message', model=model, stop_reason='end_turn', usage=dict(
+                    input_tokens=10000, cache_read_input_tokens=2000, cache_creation_input_tokens=1500,
+                    output_tokens=2000, cache_creation=dict(ephemeral_5m_input_tokens=1000,
+                                                           ephemeral_1h_input_tokens=500))))) + '\n')
+            source.write_text(json.dumps(dict(session_id=sid, path=str(log))))
+
+        select('private-session', model='wrong-model')
+        with self.assertRaises(ValueError):
+            self.call(unknown, session_source=source)
+        self.assertFalse(self.calls)
+        select('private-session')
+        retry = dict(unknown, id=uid(), retry_of=unknown['id'], status='completed')
+        with self.assertRaises(ValueError):
+            self.call(retry, session_source=source)
+        self.assertFalse(self.calls)
+        self.call(unknown, offline=True, strict_chain=True)
+        self.assertEqual(self.call(retry, offline=True, session_source=source)['pending'], 2)
+        self.assertEqual(self.call(retry, offline=True, session_source=source)['pending'], 2)
+        conflict = dict(unknown, id=uid(), comparison=uid())
+        with self.assertRaises(ValueError):
+            self.call(conflict, session_source=source)
+        select('different-private-session')
+        with self.assertRaises(ValueError):
+            self.call(retry, session_source=source)
+        self.assertFalse(self.calls)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertEqual(len(self.objects), 2)
+        canonical = next(body for key, body in self.objects.items() if retry['id'] in key)
+        expected = dict(retry, usage='attempt', input_tokens=13500, cached_tokens=2000,
+                        cache_write_tokens=1500, output_tokens=2000, cost_basis='estimate', cost_usd=.0447)
+        self.assertEqual(canonical, records.encode(expected))
+        log.unlink()
+        manifest = session_usage.export_bound({unknown['id']: unknown, retry['id']: expected}, self.store)
+        self.assertEqual(manifest, dict(attempts={retry['id']: [
+            dict(uncached=10000, read=2000, write_short=1000, write_long=500, output=2000)]},
+            overhead_usd={}))
+        with self.assertRaises(ValueError):
+            session_usage.export_bound({retry['id']: dict(expected, input_tokens=13501)}, self.store)
+
+    def test_reviewed_evaluation_checks_exact_target_and_keeps_evidence_private(self):
+        notes = self.store / 'private-notes.txt'
+        notes.touch(mode=0o600)
+        notes.write_text('Observed the recorded attempt pass its focused check.')
+        evaluation = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
+                          at=self.row['at'], outcome='accepted', method='test')
+        with self.assertRaises(ValueError):
+            self.call(evaluation, evaluation_evidence=notes)
+        self.assertFalse(self.calls)
+        self.call(self.row, offline=True, strict_chain=True)
+        self.assertEqual(self.call(evaluation, offline=True, evaluation_evidence=notes)['pending'], 2)
+        self.assertEqual(self.call(evaluation, offline=True, evaluation_evidence=notes)['pending'], 2)
+        other = dict(self.row, id=uid(), comparison=uid())
+        self.call(other, offline=True, strict_chain=True)
+        wrong = dict(evaluation, id=uid(), execution=other['id'], supersedes=evaluation['id'])
+        with self.assertRaises(ValueError):
+            self.call(wrong, evaluation_evidence=notes)
+        changed_notes = self.store / 'other-notes.txt'
+        changed_notes.touch(mode=0o600)
+        changed_notes.write_text('Different evidence.')
+        with self.assertRaises(ValueError):
+            self.call(evaluation, evaluation_evidence=changed_notes)
+        self.assertFalse(self.calls)
+        correction = dict(evaluation, id=uid(), supersedes=evaluation['id'], outcome='rejected')
+        self.assertEqual(self.call(correction, offline=True, evaluation_evidence=changed_notes)['pending'], 4)
+        self.assertEqual(self.call()['pending'], 0)
+        self.assertIn(records.encode(evaluation), self.objects.values())
+        self.assertIn(records.encode(correction), self.objects.values())
+
+    def test_reviewed_evaluation_refuses_supersession_fork(self):
+        notes = self.store / 'private-review.txt'
+        notes.touch(mode=0o600)
+        notes.write_text('Synthetic evidence for each explicit assessment.')
+        self.call(self.row, offline=True, strict_chain=True)
+        evaluation = dict(version=1, kind='evaluation', id=uid(), execution=self.row['id'],
+                          at=self.row['at'], outcome='accepted', method='test')
+        self.call(evaluation, offline=True, evaluation_evidence=notes)
+        correction = dict(evaluation, id=uid(), supersedes=evaluation['id'], outcome='rejected')
+        self.assertEqual(self.call(correction, offline=True, evaluation_evidence=notes)['pending'], 3)
+        self.assertEqual(self.call(correction, offline=True, evaluation_evidence=notes)['pending'], 3)
+
+        fork = dict(correction, id=uid(), outcome='unverified')
+        with self.assertRaises(ValueError):
+            self.call(fork, evaluation_evidence=notes)
+        self.assertFalse(self.calls)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            self.assertIsNone(conn.execute('SELECT 1 FROM events WHERE id=?', (fork['id'],)).fetchone())
+            self.assertIsNone(conn.execute('SELECT 1 FROM evaluation_evidence WHERE evaluation=?',
+                                           (fork['id'],)).fetchone())
+
+        independent = dict(evaluation, id=uid(), method='review')
+        self.assertEqual(self.call(independent, offline=True, evaluation_evidence=notes)['pending'], 4)
+        next_correction = dict(correction, id=uid(), supersedes=correction['id'], outcome='unverified')
+        self.assertEqual(self.call(next_correction, offline=True, evaluation_evidence=notes)['pending'], 5)
 
     def test_stage_replay_reads_only_accepted_history(self):
         root = self.store / 'checkout'
@@ -118,6 +505,8 @@ class RecordTests(unittest.TestCase):
             self.call(manifest, stage=binding)
         state.finish(root, 'private-slug', 'triage', dict(iteration=1, decision='BLOCKED',
             reason='Private reason', authority_source='fixture', candidate='c', next_action='Retry'))
+        with self.assertRaises(ValueError):
+            self.call(manifest, stage=binding, strict_chain=True)
         for _ in range(2):
             self.call(manifest, stage=binding)
         self.assertEqual(len(self.objects), 1)
@@ -126,6 +515,15 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(json.loads(data)['decision'], 'BLOCKED')
         with self.assertRaises(ValueError):
             self.call(manifest, stage=(*binding[:3], 0))
+
+        stage_key, = self.objects
+        self.call(self.row, strict_chain=True)
+        self.call(dict(self.row, id=uid(), retry_of=self.row['id']), strict_chain=True)
+        sent_before_replay = len(self.calls)
+        self.call(manifest, stage=binding)
+        self.assertEqual(self.objects[stage_key], data)
+        self.assertEqual(len(self.objects), 3)
+        self.assertEqual(len(self.calls), sent_before_replay)
 
     def test_iterations_up_to_ten_stay_valid_after_the_new_task_limit(self):
         # Issue 138, T3: records made under the earlier limit of 10 keep validating.
@@ -158,7 +556,6 @@ class RecordTests(unittest.TestCase):
         records.validate(row)
 
     def test_lost_local_ack_and_cli_recovery(self):
-        import sqlite3
         self.call(self.row)
         with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
             conn.execute('UPDATE events SET sent=0')

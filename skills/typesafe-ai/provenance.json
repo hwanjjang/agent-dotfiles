@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "upstream": "https://github.com/typesafe-ai/skills",
+  "revision": "302eea662c54bca6730873fe245bec1d69ebc23d",
+  "path": "skills/typesafe-ai",
+  "tree": "1d7aa7574f194619b5189d96c6f79bdd4cc452f2",
+  "license": "MIT",
+  "license_path": "skills/typesafe-ai/LICENSE",
+  "retrieved": "2026-12-13",
+  "adaptations": [],
+  "skill_dependencies": [],
+  "runtime_requirements": [],
+  "selection": "Selected at typesafe-ai/skills tag v0.6.2 (2026-10-23), the latest revision on 2026-12-13. It is TypeSafe's own skill for building with its Jev model, and the vendor's documentation names it as the agent skill for its API. It is two files with no scripts, hook or runtime. Community skills seen but not adopted and not read in full: dbreunig/building-with-jev-skill, wuyoscar/jev-skill, aaddrick/building-with-typesafe-jev (states it is unofficial and not endorsed) and notque building-with-jev (its listing recommends the official skill for API shapes); none is the vendor's source of truth for request syntax. The maintainer preference order (pstack, Matt Pocock, Addy Osmani) has no candidate for this topic. Provisional with respect to community validation: no independent firsthand report about the skill with a stated client, version and task was found; two guides report that a stale copy makes an agent invent request fields and trace this to the vendor's own page. See docs/decisions/typesafe-ai-skill.md.",
+  "validation": "On 2026-12-13 both files equal the upstream blobs at the pinned revision. tests/test_typesafe_ai_vendored.py first checks, without following links, that skills/typesafe-ai is a directory holding exactly SKILL.md, LICENSE and this file as regular files, and reads them only after that check. It then compares the vendored bytes with the upstream blob IDs recorded in the test independently of this file, checks the recorded digests and the MIT declaration, and checks that each of five records declares the pin exactly once: this file's revision, tree and digests, the explanation entry, the catalog entry's upstream link, the decision note's revision line and the upstream import entry. A declaration is a JSON member, decoded with any repeated member name in one object rejected at any depth, or an occurrence of a reserved marker in the decision note or the upstream records; every marker occurrence counts, also in examples, quotes and code blocks, and the value is read only at the sole occurrence. The markers are reserved in those two files: the note's revision label when a colon follows it or when it starts a line, also after indentation or a list, quote or emphasis marker, and the package path followed by the separate word at in the upstream records. Free prose in these records, such as a release tag or date, is not checked, and the check assumes a stable checkout. On scratch copies the test fails on a one-byte change, on that change together with updated digests, on a changed, missing or repeated declaration in any one record, including a repeated JSON member name or a second marker occurrence, on a linked package path or package file, and on an extra or missing package entry. Claude Code 2.1.341 headless on Linux (its default model, Sonnet 5.5), with the skill in a scratch project's .claude/skills directory, no TYPESAFE_API_KEY set and Bash, WebFetch and WebSearch disallowed, invoked typesafe-ai for a brief to plan, not build, routing support messages to departments with Jev, and did not invoke it for a brief to rename a variable in a small Python file (one run each). Both briefs forbade network requests to the TypeSafe API, and no request was sent. The planning run could not read the live documentation and said so. Not exercised: live API requests, the vendor's live documentation as read by an agent, Codex and Hermes model runs, macOS and Windows, and scored quality of the resulting questions.",
+  "packaging_notes": [
+    "Loading the skill needs no runtime. The skill tells the agent to read the vendor's live documentation as the source of truth for request syntax and, before any live test request, to ask the user for permission, a budget and a disclosure of the data sent with TYPESAFE_API_KEY.",
+    "Install one copy only: where this package is installed, do not also install the vendor's Claude Code plugin (typesafe@typesafe-ai) or the npx skills copy. The vendor's documentation warns that duplicate or stale copies can make an agent invent request fields.",
+    "Update by replacing the whole skills/typesafe-ai directory with the upstream files at a new pin, and move every record of the pin together: this file, the revision, tree and blob ID constants in tests/test_typesafe_ai_vendored.py, docs/map/skill-explanations.json, docs/map/catalog.json, docs/decisions/typesafe-ai-skill.md and docs/upstream/README.md.",
+    "Adding the package to this repository installs nothing and sends nothing; the upstream plugin manifest and README are not vendored."
+  ],
+  "files": {
+    "LICENSE": "835f233f1d6ed84a9b9a351aba0689b47644a4137d6316911fc7957bde523b02",
+    "SKILL.md": "d1513cb2e0f72f58c11ac004ce99fd828fce8668a741b6a274247201e57db724"
+  }
+}

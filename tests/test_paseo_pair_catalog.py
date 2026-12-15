@@ -46,7 +46,12 @@ class PairCatalogTests(unittest.TestCase):
             live("claude-haiku-5-5", "off", "low"), live("claude-haiku-4-5", "medium"),
             live("claude-haiku-5-6[1m]", "low"), live("claude-fable-5-2", "high")]
         check("claude/claude-haiku-5-5", "off")
+        catalog.validate(cfg, dict(kind="build", pool="all-pairs-v1", simulation=True,
+                                  candidates=[dict(model="claude/claude-haiku-5-5", effort="off")]))
         check("claude/claude-fable-5-2", "high", "review")
+        for kind in ("plan", "investigation"):
+            with self.assertRaises(ValueError):
+                check("claude/claude-fable-5-2", "high", kind)
         for name, effort in [("haiku-4-5", "medium"), ("haiku-5-5", "high"), ("fable-5-2", "high")]:
             with self.assertRaises(ValueError):
                 check("claude/claude-" + name, effort)
