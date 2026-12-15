@@ -45,6 +45,36 @@ python3 scripts/execution_records.py flush --store "$STORE" --limit 4
 - For artifacts use the SHA-256 of the reviewed output or null. Keep any lookup from digest to commit, comment revision or private output local. Do not invent a commit for ephemeral work.
 - Set usage to `attempt` only for verified per-attempt totals. Preserve a last-usage sample as `snapshot`. Otherwise use `unknown`. Optional counters include input, output, cached, cache write and reasoning tokens. Do not add overlapping counters or infer invoice charges from quota. Cost basis is `billed`, `estimate` or `unknown` with null USD. Compare like units and complete costs only.
 
+## Finish an attempt offline
+
+Prepare a reviewed version-1 execution with `usage` and `cost_basis` set to
+`unknown` and `cost_usd` set to null. Set `at` to the observed end time. Pass the
+observed start time in UTC using the same `Z` format, with up to six fractional
+digits. Equal timestamps produce zero milliseconds. The writer rounds elapsed
+time down to whole milliseconds and rejects end times before the start or a
+supplied `duration_ms` that differs from the result.
+
+```sh
+python3.11 -B scripts/execution_records.py finish --store "$STORE" --event "$EVENT" \
+  --started-at "$STARTED_AT"
+```
+
+Add `--session-source "$SOURCE"` to include [verified dedicated-session usage](#capture-text-usage-from-a-dedicated-session).
+Add both `--evaluation "$EVALUATION"` and `--evaluation-evidence "$EVIDENCE"`
+when an [explicit evaluation](#evaluate-and-hand-off) is ready for the same
+execution. Its timestamp must be at or after the execution end. The writer
+queues the execution first and commits it, its usage binding, and any supplied
+evaluation and evidence binding in one transaction.
+
+Exit 0 returns JSON with `id`, `pending`, `delivered` (always `0`),
+`duration_ms`, `usage` (`unknown` or `attempt`), and `assessment` (the supplied
+outcome or `pending` when this invocation omits an evaluation). Exit 2 indicates
+an invalid or conflicting submission or local error. After an interruption or
+lost response, repeat the command with the same destination, IDs, timestamps,
+and reviewed inputs, including the source log and evidence if supplied. An
+exact replay reuses the existing rows. Use [`flush`](#delivery-and-recovery)
+later for authorized delivery.
+
 ## Link a committed stage
 
 After each accepted `sdlc_state.py finish`, use a separate manifest with exactly `version`, `task` and `origin` copied from the execution. Supply the SDLC task slug locally. For example, after the first plan iteration run

@@ -2,7 +2,7 @@
 import argparse
 import base64
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import json
 import math
@@ -53,7 +53,7 @@ def keys(row, required, optional=()):
 
 def valid_time(value):
     require(isinstance(value, str) and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z', value))
-    datetime.fromisoformat(value.replace('Z', '+00:00'))
+    return datetime.fromisoformat(value.replace('Z', '+00:00'))
 
 
 def validate(row):
@@ -248,8 +248,33 @@ def bind_evaluation(conn, row, evidence, *, replay):
                          (row['id'],)).fetchone() == (evidence,))
 
 
+def enqueue(conn, row, *, session=None, evidence=None):
+    data = encode(row)
+    existing = conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()
+    require(existing is None or existing == (data,))
+    replay = existing is not None
+    if not replay and row['kind'] == 'execution':
+        check_append(conn, row)
+    if session is not None:
+        bind_session(conn, row['id'], session, replay)
+    if evidence is not None:
+        bind_evaluation(conn, row, evidence, replay=replay)
+    if not replay:
+        conn.execute('INSERT INTO events(id,body) VALUES (?,?)', (row['id'], data))
+
+
+def finish_execution(row, started_at):
+    require(row is not None and row['kind'] == 'execution'
+            and row['usage'] == row['cost_basis'] == 'unknown')
+    elapsed = valid_time(row['at']) - valid_time(started_at)
+    require(elapsed >= timedelta(0))
+    duration = elapsed // timedelta(milliseconds=1)
+    require('duration_ms' not in row or row['duration_ms'] == duration)
+    return dict(row, duration_ms=duration)
+
+
 def process(store, event=None, *, stage=None, offline=False, limit=4, strict_chain=False,
-            session_source=None, evaluation_evidence=None):
+            session_source=None, evaluation_evidence=None, started_at=None, evaluation=None):
     private(store, directory=True)
     cfg = destination(store)
     require(type(limit) is int and 1 <= limit <= 32)
@@ -261,13 +286,27 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
         else:
             require(isinstance(row, dict) and row.get('kind') in ('execution', 'evaluation'))
         validate(row)
+    finishing = started_at is not None
+    assessment = None
+    if finishing:
+        row = finish_execution(row, started_at)
+        offline = True
+        require((evaluation is None) == (evaluation_evidence is None))
+        if evaluation is not None:
+            assessment = read(evaluation)
+            validate(assessment)
+            require(assessment['kind'] == 'evaluation' and assessment['execution'] == row['id'])
+            require(valid_time(assessment['at']) >= valid_time(row['at']))
+    else:
+        require(evaluation is None)
     session = evidence = None
     if session_source is not None:
         require(row is not None)
         row, session = prepare_session(row, session_source)
         validate(row)
     if evaluation_evidence is not None:
-        require(row is not None and row['kind'] == 'evaluation')
+        subject = assessment if finishing else row
+        require(subject is not None and subject['kind'] == 'evaluation')
         private(evaluation_evidence)
         require(evaluation_evidence.stat().st_size > 0)
         with evaluation_evidence.open('rb') as stream:
@@ -285,21 +324,13 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
             conn.execute('CREATE TABLE IF NOT EXISTS target (id INTEGER PRIMARY KEY, config BLOB)')
             conn.execute('CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, body BLOB, '
                          'sent INTEGER DEFAULT 0, tries INTEGER DEFAULT 0)')
+            # This write serializes lineage, bindings and canonical event writes.
             conn.execute('INSERT OR IGNORE INTO target VALUES (1, ?)', (encode(cfg),))
             require(conn.execute('SELECT config FROM target WHERE id=1').fetchone()[0] == encode(cfg))
             if row:
-                data = encode(row)
-                existing = conn.execute('SELECT body FROM events WHERE id=?', (row['id'],)).fetchone()
-                # The write to target serializes lineage, bindings and canonical event writes.
-                require(existing is None or existing == (data,))
-                if existing is None and row['kind'] == 'execution':
-                    check_append(conn, row)
-                if session is not None:
-                    bind_session(conn, row['id'], session, existing is not None)
-                if evidence is not None:
-                    bind_evaluation(conn, row, evidence, replay=existing is not None)
-                if existing is None:
-                    conn.execute('INSERT INTO events(id,body) VALUES (?,?)', (row['id'], data))
+                enqueue(conn, row, session=session, evidence=None if finishing else evidence)
+            if assessment is not None:
+                enqueue(conn, assessment, evidence=evidence)
 
         sent = 0
         if not offline:
@@ -317,18 +348,29 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
                         conn.execute('UPDATE events SET sent=1 WHERE id=?', (identity,))
                     sent += 1
         pending = conn.execute('SELECT count(*) FROM events WHERE sent=0').fetchone()[0]
-        return dict(id=row['id'] if row else None, delivered=sent, pending=pending)
+        summary = dict(id=row['id'] if row else None, delivered=sent, pending=pending)
+        if finishing:
+            summary.update(duration_ms=row['duration_ms'], usage=row['usage'],
+                           assessment=assessment['outcome'] if assessment is not None else 'pending')
+        return summary
+
+
+class PrivateArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, 'Invalid arguments. Use --help for accepted commands and options.\n')
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument('command', choices=('record', 'stage', 'flush'))
+    parser = PrivateArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('command', choices=('record', 'stage', 'flush', 'finish'))
     parser.add_argument('--store', type=Path, required=True)
     parser.add_argument('--event', type=Path)
+    parser.add_argument('--started-at', help='Required UTC start time for finish')
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--strict-chain', action='store_true',
                         help='Legacy execution-only option. Every new execution is checked.')
     parser.add_argument('--session-source', type=Path, help='Reviewed local dedicated-session binding')
+    parser.add_argument('--evaluation', type=Path, help='Explicit evaluation record for finish')
     parser.add_argument('--evaluation-evidence', type=Path, help='Private evidence supporting an explicit evaluation')
     parser.add_argument('--limit', type=int, default=4)
     parser.add_argument('--root', type=Path)
@@ -337,21 +379,32 @@ def main():
     parser.add_argument('--iteration', type=int)
     a = parser.parse_args()
     binding = (a.root, a.task, a.stage, a.iteration)
+    finishing = a.command == 'finish'
     try:
         require(bool(a.event) == (a.command != 'flush'))
         require(all(v is not None for v in binding) if a.command == 'stage'
                 else all(v is None for v in binding))
         require(not a.offline or a.command != 'flush')
-        require(a.command == 'record' or (a.session_source is None and a.evaluation_evidence is None))
+        if finishing:
+            # argparse otherwise keeps the last value when an option repeats.
+            options = [arg.partition('=')[0] for arg in sys.argv[1:] if arg.startswith('--')]
+            present = set(options)
+            allowed = {'--store', '--event', '--started-at', '--session-source',
+                       '--evaluation', '--evaluation-evidence'}
+            require(a.started_at is not None and len(options) == len(present) and present <= allowed)
+        else:
+            require(a.started_at is None and a.evaluation is None)
+            require(a.command == 'record' or (a.session_source is None and a.evaluation_evidence is None))
         summary = process(a.store, a.event, stage=binding if a.command == 'stage' else None,
                           offline=a.offline, limit=a.limit, strict_chain=a.strict_chain,
-                          session_source=a.session_source, evaluation_evidence=a.evaluation_evidence)
+                          session_source=a.session_source, evaluation_evidence=a.evaluation_evidence,
+                          started_at=a.started_at, evaluation=a.evaluation)
     except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
         print('Check private inputs, committed history, store permissions and identity conflicts.',
               file=sys.stderr)
         return 2
     print(json.dumps(summary))
-    return 1 if summary['pending'] and not a.offline else 0
+    return 1 if summary['pending'] and not (a.offline or finishing) else 0
 
 
 if __name__ == '__main__':
