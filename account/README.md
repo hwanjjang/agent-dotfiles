@@ -58,7 +58,7 @@ the checkout can follow it. A dedicated Paseo profile is not a prerequisite.
 5. **Optional private reporting.** Check readiness and, only if requested, follow the
    [host enablement and delivery contract](../skills/sdlc/references/execution-records.md#enable-a-host)
    with an explicitly authorized private destination and local credentials.
-   Keep records and identifiers private. Cover execution costs, evaluations linked
+   Keep records and identifiers private. Cover execution costs and evaluations linked
    to attempts. Check the outbox's total pending count. For authorized delivery,
    flush bounded batches until zero and stop to investigate if no progress occurs,
    as described in [delivery and recovery](../skills/sdlc/references/execution-records.md#delivery-and-recovery).

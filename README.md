@@ -24,7 +24,7 @@ before approving any installation.
 > `account/README.md#new-host-checklist`. Check Codex, Claude Code and the
 > opt-in Antigravity path. Check Paseo/Jev and private reporting readiness.
 > Use my approved commit if I supplied one. Otherwise run `git rev-parse HEAD`
-> and propose that commit for my review. Inspect status and preview that exact
+> and propose that commit for my review. Inspect installer status and preview that exact
 > revision first. Preserve existing settings, explain conflicts and hook effects,
 > and stop for my approval before applying anything or enabling integrations.
 > If an optional prerequisite is missing or routing holds, stop that path and
