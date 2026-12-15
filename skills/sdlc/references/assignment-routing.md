@@ -286,15 +286,27 @@ grouped role: it has no `strategy`, candidates or catalog, and `--catalog` is
 refused. `--check` refuses a file with other keys or facts that
 are not exactly the helper's output structure: `decision: "BLOCKED"`, a known
 stage name, consistent counts and rounds. `--check` and `--send-to-jev` also
-refuse facts the helper cannot produce: a limit other than 5 or 10, findings on
-a stage other than `plan` or `pr-review`, a first round with reopened findings,
-reopened findings counted as new, more carried findings than earlier rounds
-introduced, or build changes on a round that is not a later `pr-review` round.
-These are necessary conditions only; they cannot show that the facts match a
-task's records, which `begin` checks against the state. Validation happens
-before anything is sent or written. `--replay` checks the structure and the
-binding but not these conditions, so an earlier record replays unchanged. The
-live catalog callback is not called, because the file has no candidates. Like grouped records, a retry record keeps
+refuse facts that break a condition every output of the helper meets. With
+`carried = findings - new_findings` in each round:
+
+- the limit is 5 or 10;
+- only `plan` and `pr-review` rounds list findings;
+- `carried` is at most the `new_findings` of earlier rounds, so the first round
+  has only new findings;
+- `reopened <= carried`: a reopened finding is a carried one, never a new one;
+- `open_required <= new_required + carried`: an open required finding is new
+  and required, or carried;
+- `new_in_changed_files` is 0 and `spec_amended` is false except on a
+  `pr-review` round after the first.
+
+These conditions use only the counts in the file; they do not rebuild the
+history. They cannot show that the counts are the task's actual ones or which
+findings were carried. `begin --retry-decision` makes that check: it refuses a
+record whose facts differ from the facts the helper computes from the state.
+Validation happens before anything is sent or written. `--replay` checks the
+structure and the binding but not these conditions, so an earlier record
+replays unchanged. The live catalog callback is not called, because the file
+has no candidates. Like grouped records, a retry record keeps
 `jev_input_tokens` when the response reports a positive integer input count.
 
 The request holds the work kind, the stage name, `iterations_used`,

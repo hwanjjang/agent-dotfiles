@@ -331,6 +331,9 @@ def inconsistent_retry_files():
         'new and reopened overlap': rounds(2, new_findings=3, new_required=1, reopened=3),
         'more carried findings than earlier IDs': rounds(1, new_findings=0, new_required=0,
                                                          new_in_changed_files=0),
+        'first round open required without a new required finding': retry_file(facts=plan_facts(rounds=[
+            retry_round(1, findings=1, open_required=1, new_findings=1, new_required=0), *quiet[1:]])),
+        'more open required than new required and carried': rounds(1, new_required=0, open_required=4),
     }
 
 
@@ -581,7 +584,12 @@ class RetryDecisionTests(unittest.TestCase):
                  'plan findings without build changes': retry_file(facts=plan_facts()),
                  'stage without findings': retry_file(facts=retry_facts(stage='spec', rounds=[
                      retry_round(n) for n in (1, 2, 3)])),
-                 'later pr-review round with build changes': retry_file()}
+                 'later pr-review round with build changes': retry_file(),
+                 'open required findings all carried': retry_file(facts=retry_facts(rounds=[
+                     *retry_facts()['rounds'][:1],
+                     retry_round(2, findings=4, open_required=3, new_findings=1, new_required=0,
+                                 new_in_changed_files=1, spec_amended=True),
+                     *retry_facts()['rounds'][2:]]))}
         for label, data in valid.items():
             with self.subTest(valid=label):
                 self.assertEqual(self.router.preflight(data), self.router.prepare(data))

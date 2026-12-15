@@ -117,7 +117,8 @@ def retry_consistency(facts):
 
     Only live preflight runs them, so the request, the binding and the replay of an earlier
     record stay as they were. They cannot show that the facts match a task's records; begin
-    compares the facts with the state. Every distinct finding ID is new in exactly one round.
+    requires the record's facts to equal the facts computed from the state. Every distinct
+    finding ID is new in exactly one round; a listed finding is new or carried.
     """
     require(facts['iteration_limit'] in (5, 10), 'Unsupported iteration limit')
     stage, earlier_ids = facts['stage'], 0
@@ -126,6 +127,8 @@ def retry_consistency(facts):
         require(stage in REVIEWED_STAGES or row['findings'] == 0, 'Findings on a stage without review findings')
         # New and reopened findings are disjoint; carried ones were new in an earlier round.
         require(row['reopened'] <= carried <= earlier_ids, 'Retry round inconsistent with earlier rounds')
+        # An open required finding is either a new required one or a carried one.
+        require(row['open_required'] <= row['new_required'] + carried, 'More open required findings than possible')
         # Only a later pr-review round is compared with an earlier reviewed build.
         require((stage == 'pr-review' and number > 1)
                 or (row['new_in_changed_files'] == 0 and row['spec_amended'] is False),
