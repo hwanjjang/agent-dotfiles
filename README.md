@@ -91,8 +91,10 @@ resolves each approved family to its latest release and supported efforts.
 The opt-in Jev routing pilot assesses work by domain, depth and risk and selects an eligible pair in code. [Try the offline CLI guide](docs/guides/jev-routing/README.md).
 
 On enabled hosts, [private SDLC records](skills/sdlc/references/execution-records.md)
-link individual attempts and evaluations to committed stage history. The local
-outbox can bind verified usage to one dedicated execution and export those
+link individual attempts and evaluations to committed stage history. Use
+[`finish`](skills/sdlc/references/execution-records.md#finish-an-attempt-offline)
+to queue a timed attempt, optional verified usage and optional evaluation in one
+offline transaction. The local outbox can export dedicated-session usage
 bindings for [whole-task cost estimates](skills/sdlc/references/execution-records.md#export-the-recorded-usage-bindings).
 Delivery uses conditional S3 writes.
 An offline [report](skills/sdlc/references/execution-records.md#report-a-snapshot)

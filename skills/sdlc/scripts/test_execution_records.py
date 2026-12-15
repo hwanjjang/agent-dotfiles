@@ -1,9 +1,12 @@
 """Exercise local state binding, offline recovery and conditional delivery."""
 import base64
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
+import io
 import json
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
@@ -150,6 +153,195 @@ class RecordTests(unittest.TestCase):
             self.event.write_text(json.dumps(row))
         with patch.object(records, 'aws_run', side_effect=self.aws):
             return records.process(self.store, self.event if row is not None else None, **kw)
+
+    def finish(self, row, *options, started_at='2026-12-13T01:22:59.998001Z'):
+        self.event.write_text(json.dumps(row))
+        argv = ['execution_records.py', 'finish', '--store', str(self.store),
+                '--event', str(self.event), '--started-at', started_at, *options]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (patch.object(sys, 'argv', argv), patch.object(records, 'aws_run') as aws,
+              redirect_stdout(stdout), redirect_stderr(stderr)):
+            try:
+                status = records.main()
+            except SystemExit as exc:
+                status = exc.code
+            aws.assert_not_called()
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def test_finish_enqueues_timed_attempt_with_explicit_gaps(self):
+        row = dict(self.row, origin='synthetic', usage='unknown', input_tokens=None, cached_tokens=None)
+        status, stdout, stderr = self.finish(row)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout), dict(id=row['id'], pending=1, delivered=0,
+                                                  duration_ms=1, usage='unknown', assessment='pending'))
+        self.assertEqual(self.stored_bodies(), {row['id']: records.encode(dict(row, duration_ms=1))})
+
+    def private_input(self, name, content):
+        path = self.store / name
+        path.touch(mode=0o600)
+        path.write_text(content)
+        return path
+
+    def assessed_finish(self):
+        self.worker = dict(self.row, id=uid(), comparison=uid(), origin='synthetic', usage='unknown',
+                           input_tokens=None, cached_tokens=None, model='claude/claude-sonnet-5-5')
+        self.assessment = dict(version=1, kind='evaluation', id=uid(), execution=self.worker['id'],
+                               at=self.worker['at'], outcome='accepted', method='test')
+        self.evaluation_file = self.private_input('private-assessment.json', json.dumps(self.assessment))
+        self.evidence_file = self.private_input('private-evidence.txt', 'private-evidence-content')
+        self.session_id = f'private-session-{uid()}'
+        entry = dict(type='assistant', requestId='private-request', sessionId=self.session_id,
+                     message=dict(id='private-message', model='claude-sonnet-5-5', stop_reason='end_turn',
+                                  usage=dict(input_tokens=10000, cache_read_input_tokens=2000,
+                                             cache_creation_input_tokens=1500, output_tokens=2000,
+                                             cache_creation=dict(ephemeral_5m_input_tokens=1000,
+                                                                 ephemeral_1h_input_tokens=500))))
+        self.log_file = self.private_input('private-log.jsonl', json.dumps(entry) + '\n')
+        source = self.private_input('private-source.json', json.dumps(dict(session_id=self.session_id,
+                                                                          path=str(self.log_file))))
+        self.source_options = ('--session-source', str(source))
+        self.evaluation_options = ('--evaluation', str(self.evaluation_file),
+                                   '--evaluation-evidence', str(self.evidence_file))
+        self.assessed_options = self.source_options + self.evaluation_options
+
+    def outbox_snapshot(self):
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            return {table: conn.execute(f'SELECT * FROM {table} ORDER BY 1').fetchall()
+                    for table in ('target', 'events', 'session_bindings', 'evaluation_evidence')}
+
+    def assert_finish_rejected(self, row, *options, **kwargs):
+        status, stdout, stderr = self.finish(row, *options, **kwargs)
+        self.assertEqual(status, 2)
+        self.assertEqual(stdout, '')
+        self.assertTrue(stderr)
+        for marker in (str(self.store), 'private-', 'Traceback'):
+            self.assertNotIn(marker, stderr)
+
+    def test_finish_replays_worker_then_records_retry_and_coordinator(self):
+        self.assessed_finish()
+        status, _, stderr = self.finish(self.worker, *self.assessed_options)
+        self.assertEqual(status, 0, stderr)  # The operator loses this response.
+        before = self.outbox_snapshot()
+        status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout), dict(id=self.worker['id'], pending=2, delivered=0,
+                                                  duration_ms=1, usage='attempt', assessment='accepted'))
+        self.assertEqual(self.outbox_snapshot(), before)
+        canonical = self.stored_bodies()
+        expected = dict(self.worker, usage='attempt', duration_ms=1, input_tokens=13500,
+                        cached_tokens=2000, cache_write_tokens=1500, output_tokens=2000,
+                        cost_basis='estimate', cost_usd=.0447)
+        self.assertEqual(canonical, {self.worker['id']: records.encode(expected),
+                                     self.assessment['id']: records.encode(self.assessment)})
+        self.assertEqual(len(before['session_bindings']), 1)
+        self.assertEqual(before['evaluation_evidence'], [(self.assessment['id'],
+                         hashlib.sha256(b'private-evidence-content').hexdigest())])
+        status, stdout, stderr = self.finish(self.worker, *self.source_options)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout)['assessment'], 'pending')
+        self.assertEqual(self.outbox_snapshot(), before)
+
+        retry = dict(self.worker, id=uid(), retry_of=self.worker['id'], status='completed')
+        coordinator = dict(self.worker, id=uid(), comparison=uid(), duration_ms=0)
+        for row, pending in ((retry, 3), (coordinator, 4)):
+            status, stdout, stderr = self.finish(row, started_at=row['at'])
+            self.assertEqual(status, 0, stderr)
+            self.assertEqual(json.loads(stdout), dict(id=row['id'], pending=pending, delivered=0,
+                                                      duration_ms=0, usage='unknown', assessment='pending'))
+            self.assertEqual(self.stored_bodies()[row['id']], records.encode(dict(row, duration_ms=0)))
+        final = self.outbox_snapshot()
+        self.assertEqual(final['session_bindings'], before['session_bindings'])
+        self.assertEqual(final['evaluation_evidence'], before['evaluation_evidence'])
+        self.assertTrue(all(event[2:] == (0, 0) for event in final['events']))
+
+    def test_finish_rejects_ambiguous_or_invalid_input_without_disclosure(self):
+        self.assessed_finish()
+        for start in ('private-invalid-time', '2026-12-13T01:23:00+00:00',
+                      '2026-12-13T01:22:59.9980010Z', '2026-02-31T01:23:00Z',
+                      '2026-12-13T01:23:00.000001Z'):
+            with self.subTest(start=start):
+                self.assert_finish_rejected(self.worker, started_at=start)
+        for changes in (dict(duration_ms=2), dict(usage='snapshot'),
+                        dict(cost_basis='estimate', cost_usd=.1)):
+            with self.subTest(changes=changes):
+                self.assert_finish_rejected(dict(self.worker, **changes))
+        invalid_options = [('--offline',), ('--limit=4',), ('--strict-chain',),
+                           ('--stage', 'build'), ('--root', str(self.store)), ('--iteration', '1'),
+                           ('--task', 'private-task'), ('--private-option',), ('private-value',)]
+        for options in invalid_options + [self.evaluation_options[:2], self.evaluation_options[2:]]:
+            self.assert_finish_rejected(self.worker, *options)
+        for option, value in zip(('--store', '--event', '--started-at', *self.assessed_options[::2]),
+                                 (str(self.store), str(self.event), self.worker['at'], *self.assessed_options[1::2])):
+            for duplicate in ((option, value), (f'{option}={value}',)):
+                with self.subTest(duplicate=duplicate):
+                    self.assert_finish_rejected(self.worker, *self.assessed_options, *duplicate)
+        for changes in (dict(execution=uid()), dict(at='2026-12-13T01:22:59Z'), dict(supersedes=uid())):
+            self.evaluation_file.write_text(json.dumps(dict(self.assessment, **changes)))
+            self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evaluation_file.write_text('{private-malformed-json')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.assertEqual(self.stored_bodies(), {})
+
+    def test_finish_new_assessment_on_stored_attempt_and_replay_conflicts(self):
+        self.assessed_finish()
+        self.assertEqual(self.finish(self.worker, *self.assessed_options)[0], 0)
+        correction = dict(self.assessment, id=uid(), outcome='rejected', supersedes=self.assessment['id'])
+        self.evaluation_file.write_text(json.dumps(correction))
+        self.evidence_file.write_text('Second assessment evidence.')
+        for _ in range(2):
+            status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
+            self.assertEqual(status, 0, stderr)
+            self.assertEqual(json.loads(stdout)['pending'], 3)
+            self.assertEqual(json.loads(stdout)['assessment'], 'rejected')
+        before = self.outbox_snapshot()
+        self.assert_finish_rejected(dict(self.worker, effort='low'), *self.assessed_options)
+        self.assert_finish_rejected(self.worker, *self.assessed_options, started_at=self.worker['at'])
+        self.assert_finish_rejected(dict(self.worker, id=uid(), comparison=uid()), *self.source_options)
+        self.assert_finish_rejected(dict(self.worker, id=uid(), retry_of=uid()))
+        self.assert_finish_rejected(dict(self.worker, id=uid()))
+        self.evaluation_file.write_text(json.dumps(dict(correction, id=uid())))
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evaluation_file.write_text(json.dumps(dict(correction, outcome='unverified')))
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evaluation_file.write_text(json.dumps(correction))
+        self.evidence_file.write_text('Changed evidence.')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.evidence_file.write_text('Second assessment evidence.')
+        entry = json.loads(self.log_file.read_text())
+        entry['message']['usage']['output_tokens'] += 1
+        self.log_file.write_text(json.dumps(entry) + '\n')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        entry['message']['usage']['output_tokens'] -= 1
+        self.log_file.write_text(json.dumps(entry) + '\n')
+        self.cfg.write_text(json.dumps(dict(self.config, bucket='changed-routing-data')))
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.assertEqual(self.outbox_snapshot(), before)
+
+    def test_finish_late_insert_failure_rolls_back_execution_and_both_bindings(self):
+        self.assessed_finish()
+        self.assertEqual(self.finish(self.worker, *self.assessed_options)[0], 0)
+        before = self.outbox_snapshot()
+        self.assessed_finish()
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.execute(f'''CREATE TRIGGER fail_assessment BEFORE INSERT ON events
+                WHEN NEW.id = '{self.assessment['id']}' AND EXISTS (
+                    SELECT 1 FROM events JOIN session_bindings ON execution = id
+                    JOIN evaluation_evidence ON evaluation = NEW.id
+                    WHERE id = '{self.worker['id']}'
+                )
+                BEGIN SELECT RAISE(ABORT, 'private-late-failure'); END''')
+        self.assert_finish_rejected(self.worker, *self.assessed_options)
+        self.assertEqual(self.outbox_snapshot(), before)
+        with sqlite3.connect(self.store / 'outbox.sqlite3') as conn:
+            conn.execute('DROP TRIGGER fail_assessment')
+        status, stdout, stderr = self.finish(self.worker, *self.assessed_options)
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual(json.loads(stdout)['pending'], 4)
+        recovered = self.outbox_snapshot()
+        self.assertEqual(len(recovered['session_bindings']), 2)
+        self.assertEqual(len(recovered['evaluation_evidence']), 2)
+        self.assertEqual(self.finish(self.worker, *self.assessed_options)[0], 0)
+        self.assertEqual(self.outbox_snapshot(), recovered)
 
     def test_retry_and_readback_after_uncertain_put(self):
         with patch.object(records, 'aws_run', side_effect=OSError):
