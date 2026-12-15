@@ -7,6 +7,33 @@ projects, clients, and machines. This repository aims to keep the shared parts i
 one reviewable place, so improvements can carry forward to the next task and
 environment.
 
+## Start on a new host
+
+Clone the repository on the destination host, then start a normal agent session
+in the checkout. A dedicated Jev profile is not needed to make the request.
+
+```sh
+git clone https://github.com/hwanjjang/agent-dotfiles.git
+cd agent-dotfiles
+```
+
+Paste this request into the session. Review the proposed commit and preview
+before approving any installation.
+
+> Help me set up this host using the new-host checklist in
+> `account/README.md#new-host-checklist`. Check Codex, Claude Code and the
+> opt-in Antigravity path. Check Paseo/Jev and private reporting readiness.
+> Use my approved commit if I supplied one. Otherwise run `git rev-parse HEAD`
+> and propose that commit for my review. Inspect status and preview that exact
+> revision first. Preserve existing settings, explain conflicts and hook effects,
+> and stop for my approval before applying anything or enabling integrations.
+> If an optional prerequisite is missing or routing holds, stop that path and
+> continue independent checks. Do not fall back to a live call. Report verified,
+> blocked and untested results.
+
+Follow the [new-host checklist](account/README.md#new-host-checklist) for the
+sequence and approval boundaries.
+
 Follow the [AK SDLC skill map](docs/map/workflow.html) for ordered stages, skill
 choices and Anytime triggers. See its [guide](docs/map/workflow.md) and
 [screenshot walkthrough](docs/manual/workflow.pdf). The complete user guides are available
