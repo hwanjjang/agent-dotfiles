@@ -5,6 +5,8 @@ costs are synthetic. The commands use local files and require no credentials,
 Paseo session or TypeSafe request. See the [illustrated walkthrough](manual.pdf)
 and its [editable source](manual.json).
 
+For the separate coordinator study, see [coordinator selection](coordinator-selection.md).
+
 ## Replay a decision
 
 ```sh
