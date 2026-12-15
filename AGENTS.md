@@ -15,6 +15,10 @@ boundaries. Preserve existing work and inspect affected files before editing.
 Write repository content in English unless the task explicitly requires another
 language; communicate in the user's language.
 
+For an explicit request to set up this collection on a host, follow the
+[new-host checklist](account/README.md#new-host-checklist). Limit account edits
+and optional integrations to the requested and approved scope.
+
 ## Public source and local state
 
 - Follow README's **What belongs in public Git** section for commit decisions.
