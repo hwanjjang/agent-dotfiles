@@ -185,8 +185,13 @@ def claude_abort(event, content):
                    for item in content))
 
 
-def claude_slice(events, sid, model, effort, start):
+def claude_entry(message):
+    return (message['id'], message['model'], message.get('stop_reason'), message['usage'])
+
+
+def claude_slice(events, sid, model, effort, start, *, suffix=b''):
     requests, messages = {}, {}
+    claimed = set()
     result = []
     identified = clean = awaiting_tool = False
     for index, event in enumerate(events):
@@ -220,16 +225,34 @@ def claude_slice(events, sid, model, effort, start):
             if inside:
                 check(msg['model'] == model and observed_effort(event, effort)
                       and observed_effort(msg, effort) and ending in ('end_turn', 'tool_use'))
-            entry = (mid, msg['model'], ending, msg['usage'])
+            entry = claude_entry(msg)
             if rid in requests:
                 check(requests[rid] == entry)
                 continue
+            check(not inside or not awaiting_tool)
             requests[rid] = entry
             clean = ending == 'end_turn'
             awaiting_tool = ending == 'tool_use'
             if inside:
+                claimed.add(rid)
                 result.append(claude_bucket(msg['usage']))
     check(identified and clean)
+
+    # A writer may have appended another fragment after the captured boundary.
+    # Validate the final line even without a newline so torn records fail closed.
+    for line in suffix.splitlines():
+        event = decode(line)
+        if event.get('type') != 'assistant':
+            continue
+        rid, msg = event.get('requestId'), event.get('message')
+        mid = msg.get('id') if isinstance(msg, dict) else None
+        known_request = messages.get(mid) if isinstance(mid, str) else None
+        claimed_request = isinstance(rid, str) and rid in claimed
+        if claimed_request or known_request in claimed:
+            check(claimed_request and known_request == rid
+                  and event.get('sessionId') == sid and not event.get('isSidechain')
+                  and not claude_abort(event, []) and observed_effort(event, effort)
+                  and observed_effort(msg, effort) and requests[rid] == claude_entry(msg))
     return result
 
 
@@ -379,7 +402,10 @@ def collect_slice(pair, effort, source):
         check(len(identities) == 1)
         sid = next(iter(identities))
         check(isinstance(sid, str) and sid and session_hash(launcher, sid) == identity)
-        requests = NATIVE_READERS[launcher](events, sid, model, effort, start)
+        if launcher == 'claude':
+            requests = claude_slice(events, sid, model, effort, start, suffix=data[last[0]:])
+        else:
+            requests = codex_slice(events, sid, model, effort, start)
     return requests, Slice(identity, pair, first, last, data)
 
 

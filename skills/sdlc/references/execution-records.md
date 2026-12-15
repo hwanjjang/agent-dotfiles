@@ -348,8 +348,14 @@ checkpoint only when it marks the actual start. Capture a fresh start after
 any intervening work.
 
 - For Claude use complete request records with stable request and message IDs
-  and a final `end_turn`. For Codex use matched `task_complete` endings and
-  per-request counters that reconcile to the cumulative delta. Keep the
+  and a final `end_turn`. A `tool_use` needs a recorded tool result before
+  the next distinct assistant request. The writer checks later records for
+  conflicting copies of those request or message IDs, including a final JSON
+  record without a newline. If the source has a partial record, let the log
+  settle before retrying. Identical repeats and unrelated later usage stay
+  outside the measured interval.
+- For Codex use matched `task_complete` endings and per-request counters
+  that reconcile to the cumulative delta. For both providers keep the
   append-only source available through the latest prior claim, even when
   submitting an older interval. Native interruptions or incomplete endings
   inside the slice leave usage unknown. An externally failed attempt can be
@@ -364,9 +370,11 @@ any intervening work.
 
 The outbox permits adjacent and separated claims on one provable lineage.
 Overlaps, forks and either order of whole-session and slice claims conflict.
-Use only slice-aware writers on a slice-enabled outbox. Older writers
-cannot see slice claims, so do not run them alongside slice-aware writers
-or downgrade that outbox to them.
+The updated writer installs a persistent SQLite guard with the first slice
+or on its next successful write to an existing slice-enabled outbox. The
+guard rejects whole-session inserts for sessions with slices, including
+inserts issued by older writers. Mixed writers and downgrades remain
+unsupported. Use only current slice-aware writers for such an outbox.
 
 For a rejected submission, review the boundaries, counters and existing
 claims. After an ambiguous response, retry the identical event and reviewed

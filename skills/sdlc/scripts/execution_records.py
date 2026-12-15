@@ -240,14 +240,30 @@ def prepare_session(row, path):
     return measured, (identity, encode(requests), claim)
 
 
+def create_session_bindings(conn):
+    conn.execute('CREATE TABLE IF NOT EXISTS session_bindings (execution TEXT PRIMARY KEY, '
+                 'session_hash TEXT NOT NULL UNIQUE, requests BLOB NOT NULL)')
+
+
+def install_slice_guard(conn):
+    create_session_bindings(conn)
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS reject_whole_session_with_slices
+        BEFORE INSERT ON session_bindings
+        WHEN EXISTS (SELECT 1 FROM session_slices WHERE session_hash = NEW.session_hash)
+        BEGIN
+            SELECT RAISE(ABORT, 'Session claim conflict');
+        END
+    """)
+
+
 def bind_session(conn, execution, binding, replay):
     identity, requests, claim = binding
     if claim is None:
         if not replay and table_exists(conn, 'session_slices') and conn.execute(
                 'SELECT 1 FROM session_slices WHERE session_hash=?', (identity,)).fetchone():
             raise SessionConflict
-        conn.execute('CREATE TABLE IF NOT EXISTS session_bindings (execution TEXT PRIMARY KEY, '
-                     'session_hash TEXT NOT NULL UNIQUE, requests BLOB NOT NULL)')
+        create_session_bindings(conn)
         if not replay:
             conn.execute('INSERT OR IGNORE INTO session_bindings VALUES (?, ?, ?)',
                          (execution, identity, requests))
@@ -255,11 +271,13 @@ def bind_session(conn, execution, binding, replay):
                              (execution,)).fetchone() == (identity, requests))
         return
 
-    conn.execute('CREATE TABLE IF NOT EXISTS session_slices (execution TEXT PRIMARY KEY, '
-                 'session_hash TEXT NOT NULL, model TEXT NOT NULL, start INTEGER NOT NULL, '
-                 'end INTEGER NOT NULL, start_proof BLOB NOT NULL, end_proof BLOB NOT NULL, '
-                 'requests BLOB NOT NULL)')
-    conn.execute('CREATE INDEX IF NOT EXISTS session_slices_hash ON session_slices(session_hash)')
+    if not table_exists(conn, 'session_slices'):
+        conn.execute('CREATE TABLE session_slices (execution TEXT PRIMARY KEY, '
+                     'session_hash TEXT NOT NULL, model TEXT NOT NULL, start INTEGER NOT NULL, '
+                     'end INTEGER NOT NULL, start_proof BLOB NOT NULL, end_proof BLOB NOT NULL, '
+                     'requests BLOB NOT NULL)')
+        conn.execute('CREATE INDEX session_slices_hash ON session_slices(session_hash)')
+        install_slice_guard(conn)
     start, start_proof = claim.before
     end, end_proof = claim.after
     values = (identity, claim.model, start, end, encode(start_proof), encode(end_proof), requests)
@@ -269,8 +287,7 @@ def bind_session(conn, execution, binding, replay):
         if found != values:
             raise SessionConflict
         return
-    if table_exists(conn, 'session_bindings') and conn.execute(
-            'SELECT 1 FROM session_bindings WHERE session_hash=?', (identity,)).fetchone():
+    if conn.execute('SELECT 1 FROM session_bindings WHERE session_hash=?', (identity,)).fetchone():
         raise SessionConflict
     claims = conn.execute(
         'SELECT model, start, end, start_proof, end_proof FROM session_slices WHERE session_hash=?',
@@ -420,6 +437,8 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
             # This write serializes lineage, bindings and canonical event writes.
             conn.execute('INSERT OR IGNORE INTO target VALUES (1, ?)', (encode(cfg),))
             require(conn.execute('SELECT config FROM target WHERE id=1').fetchone()[0] == encode(cfg))
+            if table_exists(conn, 'session_slices'):
+                install_slice_guard(conn)
             if row:
                 enqueue(conn, row, session=session, evidence=None if finishing else evidence)
             if assessment is not None:

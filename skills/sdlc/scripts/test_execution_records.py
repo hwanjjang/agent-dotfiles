@@ -312,6 +312,46 @@ class RecordTests(unittest.TestCase):
                 self.assertEqual((stored['input_tokens'], stored['output_tokens']), (13500, output))
         self.assertEqual(len(self.outbox_snapshot()['session_slices']), 3)
 
+    def test_claude_finish_rejects_conflicting_post_checkpoint_records(self):
+        self.assessed_finish()
+        before = self.claude_checkpoint('before', self.log_file)
+        claimed = self.claude_entry('claimed', 2100)
+        self.append_claude(self.log_file, claimed)
+        after = self.claude_checkpoint('after', self.log_file)
+        pair = self.pair_file('claude', before, after)
+        options = ('--session-source', str(pair), *self.evaluation_options)
+        prefix = self.log_file.read_bytes()
+        self.call(offline=True)
+        stored = self.outbox_snapshot()
+
+        changed = self.claude_entry('claimed', 2150)
+        for label, suffix in (
+            ('changed counters', json.dumps(changed) + '\n'),
+            ('changed message ID', json.dumps(dict(
+                claimed, message=dict(claimed['message'], id='different-message'))) + '\n'),
+            ('reused message ID', json.dumps(dict(claimed, requestId='different-request')) + '\n'),
+            ('changed counters without LF', json.dumps(changed)),
+            ('torn JSON', json.dumps(changed)[:-1]),
+        ):
+            with self.subTest(record=label):
+                self.log_file.write_bytes(prefix)
+                self.append_claude(self.log_file, self.claude_entry('unrelated'))
+                with self.log_file.open('a') as stream:
+                    stream.write(suffix)
+                self.assert_finish_rejected(self.worker, *options)
+                self.assertEqual(self.outbox_snapshot(), stored)
+
+        unrelated = self.claude_entry('unrelated', 9999)
+        for first, last in ((unrelated, claimed), (claimed, unrelated)):
+            self.log_file.write_bytes(prefix)
+            self.append_claude(self.log_file, first)
+            with self.log_file.open('a') as stream:
+                stream.write(json.dumps(last))
+            status, _, stderr = self.finish(self.worker, *options)
+            self.assertEqual(status, 0, stderr)
+        row = json.loads(self.stored_bodies()[self.worker['id']])
+        self.assertEqual(row['output_tokens'], 2100)
+
     def test_claude_disjoint_fork_does_not_change_claims(self):
         self.assessed_finish()
         before = self.claude_checkpoint('before', self.log_file)
@@ -348,6 +388,62 @@ class RecordTests(unittest.TestCase):
                 self.assert_finish_rejected(dict(self.worker, id=uid(), comparison=uid()), *second)
                 self.assertEqual(self.finish(self.worker, *first)[0], 0)
                 self.assertEqual(self.outbox_snapshot(), stored)
+
+    def test_slice_guard_blocks_legacy_insert_and_upgrades_existing_outbox(self):
+        self.assessed_finish()
+        pair = self.gemini_slice()
+        row = dict(self.worker, model='antigravity/gemini-4-neon')
+        status, _, stderr = self.finish(row, '--session-source', str(pair))
+        self.assertEqual(status, 0, stderr)
+        db = self.store / 'outbox.sqlite3'
+        for upgrade in (False, True):
+            with self.subTest(upgrade=upgrade):
+                if upgrade:
+                    # Simulate an old slice-only schema, before the persistent guard existed.
+                    with sqlite3.connect(db) as conn:
+                        conn.execute('DROP TABLE IF EXISTS session_bindings')
+                    self.call(dict(self.row, id=uid(), comparison=uid()), offline=True)
+                stored = self.outbox_snapshot()
+                with sqlite3.connect(db) as conn:
+                    identity, requests = conn.execute(
+                        'SELECT session_hash, requests FROM session_slices').fetchone()
+                    with self.assertRaises(sqlite3.IntegrityError), conn:
+                        pending = dict(self.row, id=uid(), comparison=uid())
+                        conn.execute('INSERT INTO events(id,body) VALUES (?,?)',
+                                     (pending['id'], records.encode(pending)))
+                        conn.execute('CREATE TABLE IF NOT EXISTS session_bindings (execution TEXT PRIMARY KEY, '
+                                     'session_hash TEXT NOT NULL UNIQUE, requests BLOB NOT NULL)')
+                        conn.execute('INSERT OR IGNORE INTO session_bindings VALUES (?, ?, ?)',
+                                     (uid(), identity, requests))
+                self.assertEqual(stored.get('session_bindings'), [])
+                self.assertEqual(self.outbox_snapshot(), stored)
+
+        unrelated = dict(self.worker, id=uid(), comparison=uid())
+        self.assertEqual(self.finish(unrelated, *self.source_options)[0], 0)
+        stored = self.outbox_snapshot()
+        self.assertEqual(self.finish(unrelated, *self.source_options)[0], 0)
+        self.assertEqual(self.outbox_snapshot(), stored)
+
+    def test_dedicated_rejections_keep_the_existing_sanitized_diagnostic(self):
+        self.assessed_finish()
+        row = dict(self.worker, model='antigravity/gemini-4-neon')
+        report = self.private_input('private-report.json', '{"sessions":[]}')
+        source = self.private_input('private-dedicated.json', json.dumps(dict(
+            session_id='private-sentinel', path=str(report), reasoning_tokens=0)))
+        options = ('--session-source', str(source))
+        diagnostic = 'Check private inputs, committed history, store permissions and identity conflicts.\n'
+        self.call(offline=True)
+        prior = self.outbox_snapshot()
+        self.assertEqual(self.finish(row, *options), (2, '', diagnostic))
+        self.assertEqual(self.outbox_snapshot(), prior)
+        report.write_text(json.dumps(dict(sessions=[dict(
+            sessionId='private-sentinel', modelsUsed=['gemini-4-neon'], inputTokens=2,
+            cacheReadTokens=0, outputTokens=2, cacheCreationTokens=0, totalTokens=4)])))
+        self.assertEqual(self.finish(row, *options)[0], 0)
+        prior = self.outbox_snapshot()
+        self.assertEqual(self.finish(dict(row, id=uid(), comparison=uid()), *options), (2, '', diagnostic))
+        self.assertEqual(self.finish(row, *options)[0], 0)
+        self.assertEqual(self.outbox_snapshot(), prior)
 
     def test_concurrent_overlapping_slices_commit_one_execution_and_evaluation(self):
         self.assessed_finish()

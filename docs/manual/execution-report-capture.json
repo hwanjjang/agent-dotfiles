@@ -82,8 +82,8 @@
     "captured_at": "2026-12-16",
     "base_revision": "7c2ed95d0ba03e2f34abfde4991079ae6a7d6ae5",
     "runtime_sha256": {
-      "skills/sdlc/scripts/session_usage.py": "bb5d785afcdcca8a7903feb473b057564264730fa6dec27d0ee0a220c9a27253",
-      "skills/sdlc/scripts/execution_records.py": "d8a01b8dd24d53ea6552caf0b27c7ea47e5664abab0008e87567704f6b5ccd53",
+      "skills/sdlc/scripts/session_usage.py": "3974f67b2cafc15e339fe7e0897b7a1d4e9131b9bce04566f4da4422ed8b9d73",
+      "skills/sdlc/scripts/execution_records.py": "6b4a9e177d934b6cb87758df836f68885260609a07cd9432d644260c1322a2dc",
       "skills/sdlc/scripts/task_outcomes.py": "0f5979a11527cc6b39d5fe08134ccb5477b2e200333be72ca1077a13fd46b39f",
       "skills/sdlc/assets/text-rates.json": "6148a05fd78b35860b086477d2055c4ac91c0f8933bd0c16f33863375f028556"
     },
@@ -111,6 +111,11 @@
       "Validated both checkpoint exits, timed finish coverage and sanitized missing-row refusal.",
       "Compared single-task audit and finish coverage. Verified the whole-task estimate with and without READY overhead.",
       "Regenerated the PDF, checked its text and visually inspected all five rendered pages."
-    ]
+    ],
+    "recheck": {
+      "date": "2026-12-16",
+      "reason": "Claude boundary validation and SQLite claim guard corrections",
+      "result": "The offline CLI runs reproduced the published transcript fields byte for byte."
+    }
   }
 }

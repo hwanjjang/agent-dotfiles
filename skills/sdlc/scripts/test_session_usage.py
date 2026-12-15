@@ -194,6 +194,7 @@ class SessionTests(unittest.TestCase):
                 dict(type='result', subtype='error_during_execution', terminal_reason='aborted_tools'),
                 user([dict(type='text', text=None)]),
                 assistant(2, ending=None),
+                assistant(2, ending='tool_use'),
             ):
                 with self.subTest(event=bad):
                     write(prior, assistant(1), bad, assistant(3))
@@ -203,6 +204,19 @@ class SessionTests(unittest.TestCase):
                     after.write_text(json.dumps(row))
                     with self.assertRaises(ValueError):
                         meter.collect_slice(model, 'high', pair)
+            tool_request = assistant(2, ending='tool_use')
+            tool_request['message']['content'] = [dict(type='tool_use', id='tool-1', name='Read', input={})]
+            write(prior, tool_request, tool_request,
+                  user([dict(type='tool_result', tool_use_id='tool-1', content='ok')]), assistant(3))
+            after.write_text(json.dumps(meter.capture_checkpoint(model, source)))
+            requests, _ = meter.collect_slice(model, 'high', pair)
+            self.assertEqual(requests, [dict(uncached=5, read=3, output=2,
+                                             write_short=0, write_long=0)] * 2)
+            write(prior, tool_request, user('[Request interrupted by user for tool use]'), assistant(3))
+            after.write_text(json.dumps(meter.capture_checkpoint(model, source)))
+            with self.assertRaises(ValueError):
+                meter.collect_slice(model, 'high', pair)
+
             write(prior, assistant(1), dict(type='user', sessionId='synthetic',
                                            message=dict(content='[Request interrupted by user]')))
             before.write_text(json.dumps(meter.capture_checkpoint(model, source)))
