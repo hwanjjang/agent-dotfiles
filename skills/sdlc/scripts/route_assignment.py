@@ -23,6 +23,8 @@ STAGES = ('triage', 'intent', 'investigation', 'spec', 'design', 'plan', 'test-d
           'build', 'self-verification', 'independent-verification', 'pr-review',
           'correction', 'merge', 'completion')
 RETRY_KIND = 'retry-decision'
+# The stages whose records list findings (the state helper's finding_list); a test compares them.
+REVIEWED_STAGES = ('plan', 'pr-review')
 RETRY_FACTS = {'version', 'task', 'stage', 'iteration', 'decision', 'receipt_sha256',
                'iterations_used', 'iteration_limit', 'rounds'}
 RETRY_ROUND = {'iteration', 'decision', 'findings', 'open_required', 'new_findings', 'new_required',
@@ -108,6 +110,27 @@ def retry_facts(facts):
                 and max(row['new_required'], row['new_in_changed_files']) <= row['new_findings']
                 and type(row['spec_amended']) is bool, 'Invalid retry round')
     require(rounds[-1]['decision'] == 'BLOCKED', 'Invalid retry facts')
+
+
+def retry_consistency(facts):
+    """Necessary conditions of the helper's facts, checked before a billable send.
+
+    Only live preflight runs them, so the request, the binding and the replay of an earlier
+    record stay as they were. They cannot show that the facts match a task's records; begin
+    compares the facts with the state. Every distinct finding ID is new in exactly one round.
+    """
+    require(facts['iteration_limit'] in (5, 10), 'Unsupported iteration limit')
+    stage, earlier_ids = facts['stage'], 0
+    for number, row in enumerate(facts['rounds'], 1):
+        carried = row['findings'] - row['new_findings']
+        require(stage in REVIEWED_STAGES or row['findings'] == 0, 'Findings on a stage without review findings')
+        # New and reopened findings are disjoint; carried ones were new in an earlier round.
+        require(row['reopened'] <= carried <= earlier_ids, 'Retry round inconsistent with earlier rounds')
+        # Only a later pr-review round is compared with an earlier reviewed build.
+        require((stage == 'pr-review' and number > 1)
+                or (row['new_in_changed_files'] == 0 and row['spec_amended'] is False),
+                'Build changes on a round without an earlier reviewed build')
+        earlier_ids += row['new_findings']
 
 
 def prepare_retry(task):
@@ -238,6 +261,8 @@ def binding(task):
 
 def preflight(task, catalog_path=None):
     body = prepare(task)
+    if task.get('kind') == RETRY_KIND:
+        retry_consistency(task['facts'])
     if 'strategy' in task:
         require(__package__ == 'skills.sdlc.scripts' and catalog_path is not None
                 and task.get('pool') == grouped.POOL,

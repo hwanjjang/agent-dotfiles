@@ -416,23 +416,29 @@ class AnswerGateTests(GateCase):
         self.begin('spec', retry=own)
 
     def test_record_for_another_failure_of_the_same_task_is_stale(self):
-        """The record binds the full facts, not only the task: one difference at a time is stale."""
-        self.failed_task()
+        """The record binds the full facts, not only the task: one difference at a time is stale.
+
+        A plan failure with a required finding, so that each variant is facts the helper could
+        produce for another failure and passes the router's live checks.
+        """
+        self.failed_task(stage='plan', design_review=dict(findings=[
+            dict(id='DR-1', classification='required', severity='MEDIUM', location='plan.md')]))
         current = s.retry_facts(s.load(self.root, 'task'))
         other_digest = 'e' * 64 if current['receipt_sha256'] != 'e' * 64 else 'f' * 64
         first = current['rounds'][0]
+        self.assertEqual((first['findings'], first['open_required']), (1, 1))
         variants = {
             'another receipt digest': dict(current, receipt_sha256=other_digest),
-            'another stage': dict(current, stage='design'),
-            'another round count': dict(current, rounds=[dict(first, findings=first['findings'] + 1)]),
+            'another stage': dict(current, stage='pr-review'),
+            'another round count': dict(current, rounds=[dict(first, open_required=0)]),
         }
         before = self.raw()
         for label, facts in variants.items():
             with self.subTest(changed=label):
                 answer = self.record('continue', facts=facts)
                 self.assertEqual(router.replay(router.router.read_json(self.root / answer)), dict(decision='continue'))
-                self.refused('^retry-decision-stale', 'spec', retry=answer)
-                self.refused('^retry-decision-stale', 'spec', retry=answer, resolution='Synthetic human decision')
+                self.refused('^retry-decision-stale', 'plan', retry=answer)
+                self.refused('^retry-decision-stale', 'plan', retry=answer, resolution='Synthetic human decision')
                 self.assertEqual(self.raw(), before)
 
     def test_record_replaced_after_the_read_pins_the_bytes_that_replayed(self):
@@ -480,6 +486,8 @@ class AnswerGateTests(GateCase):
         broken = {
             'digest differs': dict(open_failure=dict(failure, receipt_sha256='0' * 64)),
             'iteration differs': dict(open_failure=dict(failure, iteration=2)),
+            'iteration is a boolean': dict(open_failure=dict(failure, iteration=True)),
+            'iteration is a float': dict(open_failure=dict(failure, iteration=1.0)),
             'decision differs': dict(open_failure=dict(failure, decision='NEEDS_HUMAN')),
             'stage differs': dict(open_failure=dict(failure, stage='intent')),
             'reexamination without design outputs': dict(reexamination=dict(reexamination, outputs=dict(spec=[]))),

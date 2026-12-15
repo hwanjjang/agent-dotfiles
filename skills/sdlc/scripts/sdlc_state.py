@@ -240,7 +240,8 @@ def check_retry_fields(state, limit):
         history = state['stages'][failure['stage']]['history']
         receipt = history[-1].get('receipt') if history else None
         require(isinstance(receipt, dict) and failure['decision'] in FAILED
-                and failure['iteration'] == history[-1]['iteration'] and receipt.get('decision') == failure['decision']
+                and type(failure['iteration']) is int and failure['iteration'] == history[-1]['iteration']
+                and receipt.get('decision') == failure['decision']
                 and failure['receipt_sha256'] == receipt_digest(receipt),
                 'Open failure does not name the last finished attempt of its stage')
     if 'reexamination' in state:

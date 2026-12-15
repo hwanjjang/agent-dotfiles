@@ -285,9 +285,16 @@ Run `--check`, then `--send-to-jev --record` with a fresh record path, then
 grouped role: it has no `strategy`, candidates or catalog, and `--catalog` is
 refused. `--check` refuses a file with other keys or facts that
 are not exactly the helper's output structure: `decision: "BLOCKED"`, a known
-stage name, consistent counts and rounds. Validation happens before anything
-is sent or written. The live catalog callback is not called, because the file
-has no candidates. Like grouped records, a retry record keeps
+stage name, consistent counts and rounds. `--check` and `--send-to-jev` also
+refuse facts the helper cannot produce: a limit other than 5 or 10, findings on
+a stage other than `plan` or `pr-review`, a first round with reopened findings,
+reopened findings counted as new, more carried findings than earlier rounds
+introduced, or build changes on a round that is not a later `pr-review` round.
+These are necessary conditions only; they cannot show that the facts match a
+task's records, which `begin` checks against the state. Validation happens
+before anything is sent or written. `--replay` checks the structure and the
+binding but not these conditions, so an earlier record replays unchanged. The
+live catalog callback is not called, because the file has no candidates. Like grouped records, a retry record keeps
 `jev_input_tokens` when the response reports a positive integer input count.
 
 The request holds the work kind, the stage name, `iterations_used`,

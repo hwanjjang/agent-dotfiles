@@ -1,5 +1,6 @@
 """Behavioral checks for the pre-dispatch gate, provider isolation and attribution."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -288,6 +289,51 @@ def retry_facts(**changes):
     return facts
 
 
+def plan_facts(**changes):
+    """A plan failure: design review findings, never build changes."""
+    facts = retry_facts(stage='plan')
+    for row in facts['rounds']:
+        row.update(new_in_changed_files=0, spec_amended=False)
+    facts.update(changes)
+    return facts
+
+
+def inconsistent_retry_files():
+    """Well-formed files whose facts the state helper cannot produce, by label."""
+    facts = retry_facts()
+
+    def rounds(index, **change):
+        changed = copy.deepcopy(facts['rounds'])
+        changed[index].update(change)
+        return retry_file(facts=dict(facts, rounds=changed))
+
+    def at(stage, **change):
+        return retry_file(facts=dict(copy.deepcopy(facts), stage=stage, **change))
+
+    quiet = [retry_round(n) for n in (1, 2, 3)]
+    return {
+        'limit 7': retry_file(facts=dict(facts, iteration_limit=7)),
+        'limit 6': retry_file(facts=dict(facts, iteration_limit=6)),
+        'findings on a stage without a review': at('spec'),
+        'findings on build': at('build'),
+        'one finding on design': retry_file(facts=dict(facts, stage='design', rounds=[
+            retry_round(1, findings=1, new_findings=1), *quiet[1:]])),
+        'first round not all new': rounds(0, new_findings=2, new_required=2),
+        'first round reopened': rounds(0, reopened=1, new_findings=2, new_required=2),
+        'first round new in changed files': rounds(0, new_in_changed_files=1),
+        'first round spec amended': rounds(0, spec_amended=True),
+        'plan with new in changed files': retry_file(facts=plan_facts(rounds=[
+            retry_round(1, findings=3, open_required=2, new_findings=3, new_required=2),
+            retry_round(2, findings=4, open_required=1, new_findings=1, new_required=1, new_in_changed_files=1),
+            quiet[2]])),
+        'plan with spec amended': retry_file(facts=plan_facts(rounds=[quiet[0], retry_round(2, spec_amended=True),
+                                                                    quiet[2]])),
+        'new and reopened overlap': rounds(2, new_findings=3, new_required=1, reopened=3),
+        'more carried findings than earlier IDs': rounds(1, new_findings=0, new_required=0,
+                                                         new_in_changed_files=0),
+    }
+
+
 def retry_file(**changes):
     data = dict(kind='retry-decision', summary=RETRY_SUMMARY, facts=retry_facts())
     data.update(changes)
@@ -395,6 +441,11 @@ class RetryDecisionTests(unittest.TestCase):
         path.write_bytes(self.router.router.encode(data))
         return path
 
+    def test_router_review_stages_are_the_stages_whose_records_list_findings(self):
+        receipt = dict(review=dict(findings=[dict(id='F1')]), design_review=dict(findings=[dict(id='F1')]))
+        self.assertEqual(self.router.REVIEWED_STAGES,
+                         tuple(stage for stage in state.STAGES if state.finding_list(stage, receipt)))
+
     def test_router_stage_names_equal_the_state_helper_stages(self):
         self.assertIsInstance(self.router.STAGES, tuple)
         self.assertEqual(self.router.STAGES, state.STAGES)
@@ -405,7 +456,7 @@ class RetryDecisionTests(unittest.TestCase):
         facts['rounds'][1]['decision'] = 'NEEDS_HUMAN'
         accepted = [retry_file(), retry_file(facts=facts), retry_file(summary='x' * 600),
                     retry_file(facts=retry_facts(iteration_limit=10)),
-                    retry_file(facts=retry_facts(stage='plan')),
+                    retry_file(facts=plan_facts()),
                     retry_file(facts=dict(retry_facts(), iteration=1, iterations_used=1,
                                           rounds=[retry_round(1)]))]
         for index, data in enumerate(accepted):
@@ -521,6 +572,52 @@ class RetryDecisionTests(unittest.TestCase):
         build = self.write('build.json', ticket())
         self.assertEqual(self.main(build, '--check', validate_live=callback)[0], 0)
         callback.assert_called_once()
+
+    def test_check_and_send_refuse_facts_the_helper_cannot_produce(self):
+        """Live preflight only: the shape still prepares and binds, so earlier records keep replaying."""
+        valid = {'limit 5': retry_file(), 'limit 10 with six attempts': retry_file(facts=retry_facts(
+                     iteration_limit=10, iteration=6, iterations_used=6,
+                     rounds=[retry_round(n) for n in range(1, 7)])),
+                 'plan findings without build changes': retry_file(facts=plan_facts()),
+                 'stage without findings': retry_file(facts=retry_facts(stage='spec', rounds=[
+                     retry_round(n) for n in (1, 2, 3)])),
+                 'later pr-review round with build changes': retry_file()}
+        for label, data in valid.items():
+            with self.subTest(valid=label):
+                self.assertEqual(self.router.preflight(data), self.router.prepare(data))
+                self.assertEqual(self.main(self.write('valid.json', data), '--check'), (0, '{"valid":true}\n'))
+        for label, data in inconsistent_retry_files().items():
+            with self.subTest(refused=label):
+                self.router.prepare(data)  # Well-formed: replay and binding stay as they were.
+                with self.assertRaises(ValueError):
+                    self.router.preflight(data)
+                path = self.write('inconsistent.json', data)
+                record = self.root / 'inconsistent-record.json'
+                self.assertEqual(self.main(path, '--check'), (1, 'null\n'))
+                with patch.object(self.router.router, 'send', return_value=retry_answer('continue')) as send:
+                    self.assertEqual(self.main(path, '--send-to-jev', '--record', record), (1, 'null\n'))
+                    with self.assertRaises(ValueError):
+                        self.router.route(data, record)
+                    send.assert_not_called()
+                self.assertFalse(record.exists())
+
+    def test_record_of_a_shape_now_refused_live_still_replays(self):
+        """A record written before the live consistency checks replays unchanged."""
+        data = inconsistent_retry_files()['limit 7']
+        answer = retry_answer('reexamine')
+        record = dict(version=1, task=data, sha256=self.router.binding(data),
+                      recommendation=self.router.decide(data, answer),
+                      response=dict(model=answer['model'], answers=answer['answers']))
+        self.assertEqual(self.router.replay(record), {'decision': 'reexamine'})
+        self.assertEqual(self.main(self.write('legacy-record.json', record), '--replay'),
+                         (0, '{"decision": "reexamine"}\n'))
+
+    def test_question_and_binding_bytes_are_unchanged(self):
+        data = retry_file()
+        self.assertEqual(hashlib.sha256(self.router.router.encode(self.router.prepare(data))).hexdigest(),
+                         '3295ac480de83f078a0e3c508dcecca7dd53f881d6767b81df6e6678872dcacf')
+        self.assertEqual(self.router.binding(data),
+                         '23e5e9be3766d1a8ccbe6adf17414d6feb434d0504a838d5c0facebf7bdad78e')
 
     def test_retry_record_keeps_only_a_verified_jev_input_count(self):
         usage = dict(input_tokens=192, output_tokens=31, other='private-usage-field')
