@@ -203,8 +203,21 @@ def check_append(conn, row):
     require(not predecessors)
 
 
+def table_exists(conn, table):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                        (table,)).fetchone() is not None
+
+
+class SessionEvidenceError(ValueError):
+    pass
+
+
+class SessionConflict(ValueError):
+    pass
+
+
 def prepare_session(row, path):
-    # Import here because the offline converter also uses the v1 record validator.
+    # The offline converter also uses the v1 record validator.
     if __package__:
         from . import session_usage
     else:
@@ -212,19 +225,84 @@ def prepare_session(row, path):
 
     require(row['kind'] == 'execution' and row['usage'] == row['cost_basis'] == 'unknown')
     source = read(path)
-    requests = session_usage.collect(row['model'], source)
-    launcher = row['model'].split('/')[0]
-    identity = hashlib.sha256(encode([launcher, source['session_id']])).hexdigest()
-    return session_usage.with_estimate(row, requests), (identity, encode(requests))
+    claim = None
+    if isinstance(source, dict) and source.keys() == {'before', 'after'}:
+        try:
+            requests, claim = session_usage.collect_slice(row['model'], row['effort'], source)
+            measured = session_usage.with_estimate(row, requests)
+        except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
+            raise SessionEvidenceError from None
+        identity = claim.session_hash
+    else:
+        requests = session_usage.collect(row['model'], source)
+        measured = session_usage.with_estimate(row, requests)
+        identity = session_usage.session_hash(row['model'].split('/')[0], source['session_id'])
+    return measured, (identity, encode(requests), claim)
 
 
-def bind_session(conn, identity, binding, replay):
+def create_session_bindings(conn):
     conn.execute('CREATE TABLE IF NOT EXISTS session_bindings (execution TEXT PRIMARY KEY, '
                  'session_hash TEXT NOT NULL UNIQUE, requests BLOB NOT NULL)')
-    if not replay:
-        conn.execute('INSERT OR IGNORE INTO session_bindings VALUES (?, ?, ?)', (identity, *binding))
-    require(conn.execute('SELECT session_hash, requests FROM session_bindings WHERE execution=?',
-                         (identity,)).fetchone() == binding)
+
+
+def install_slice_guard(conn):
+    create_session_bindings(conn)
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS reject_whole_session_with_slices
+        BEFORE INSERT ON session_bindings
+        WHEN EXISTS (SELECT 1 FROM session_slices WHERE session_hash = NEW.session_hash)
+        BEGIN
+            SELECT RAISE(ABORT, 'Session claim conflict');
+        END
+    """)
+
+
+def bind_session(conn, execution, binding, replay):
+    identity, requests, claim = binding
+    if claim is None:
+        if not replay and table_exists(conn, 'session_slices') and conn.execute(
+                'SELECT 1 FROM session_slices WHERE session_hash=?', (identity,)).fetchone():
+            raise SessionConflict
+        create_session_bindings(conn)
+        if not replay:
+            conn.execute('INSERT OR IGNORE INTO session_bindings VALUES (?, ?, ?)',
+                         (execution, identity, requests))
+        require(conn.execute('SELECT session_hash, requests FROM session_bindings WHERE execution=?',
+                             (execution,)).fetchone() == (identity, requests))
+        return
+
+    if not table_exists(conn, 'session_slices'):
+        conn.execute('CREATE TABLE session_slices (execution TEXT PRIMARY KEY, '
+                     'session_hash TEXT NOT NULL, model TEXT NOT NULL, start INTEGER NOT NULL, '
+                     'end INTEGER NOT NULL, start_proof BLOB NOT NULL, end_proof BLOB NOT NULL, '
+                     'requests BLOB NOT NULL)')
+        conn.execute('CREATE INDEX session_slices_hash ON session_slices(session_hash)')
+        install_slice_guard(conn)
+    start, start_proof = claim.before
+    end, end_proof = claim.after
+    values = (identity, claim.model, start, end, encode(start_proof), encode(end_proof), requests)
+    if replay:
+        found = conn.execute('SELECT session_hash, model, start, end, start_proof, end_proof, '
+                             'requests FROM session_slices WHERE execution=?', (execution,)).fetchone()
+        if found != values:
+            raise SessionConflict
+        return
+    if conn.execute('SELECT 1 FROM session_bindings WHERE session_hash=?', (identity,)).fetchone():
+        raise SessionConflict
+    claims = conn.execute(
+        'SELECT model, start, end, start_proof, end_proof FROM session_slices WHERE session_hash=?',
+        (identity,)).fetchall()
+    for model, old_start, old_end, left, right in claims:
+        try:
+            proven = claim.proves(model, [old_start, json.loads(left)]) and claim.proves(
+                model, [old_end, json.loads(right)])
+        except ValueError:
+            raise SessionConflict from None
+        if not proven:
+            raise SessionConflict
+    if any(start < old_end and old_start < end for _, old_start, old_end, _, _ in claims):
+        raise SessionConflict
+    conn.execute('INSERT INTO session_slices VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (execution, *values))
 
 
 def bind_evaluation(conn, row, evidence, *, replay):
@@ -271,6 +349,38 @@ def finish_execution(row, started_at):
     duration = elapsed // timedelta(milliseconds=1)
     require('duration_ms' not in row or row['duration_ms'] == duration)
     return dict(row, duration_ms=duration)
+
+
+def usage_coverage(attempts):
+    reasons = {}
+    bases = set()
+    measured = missing = 0
+    for row in attempts:
+        if row['usage'] == 'unknown':
+            reasons['usage-unavailable'] = 'Check finalized boundaries and counters.'
+        elif row['usage'] == 'snapshot':
+            reasons['snapshot-only'] = 'Supply finalized attempt usage.'
+        elif row['cost_basis'] == 'unknown':
+            reasons['cost-unavailable'] = 'Check rate support.'
+        else:
+            bases.add(row['cost_basis'])
+            measured += 1
+            continue
+        missing += 1
+    if len(bases) > 1:
+        reasons['mixed-cost-basis'] = 'Compare costs on a common basis.'
+    return dict(measured=measured, missing=missing, reasons=reasons)
+
+
+def finish_coverage(conn, row):
+    attempts = []
+    for body, in conn.execute('SELECT body FROM events'):
+        event = json.loads(body, object_pairs_hook=unique)
+        if (event['kind'] == 'execution' and event['task'] == row['task']
+                and event['origin'] == row['origin']):
+            validate(event)
+            attempts.append(event)
+    return usage_coverage(attempts)
 
 
 def process(store, event=None, *, stage=None, offline=False, limit=4, strict_chain=False,
@@ -327,10 +437,14 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
             # This write serializes lineage, bindings and canonical event writes.
             conn.execute('INSERT OR IGNORE INTO target VALUES (1, ?)', (encode(cfg),))
             require(conn.execute('SELECT config FROM target WHERE id=1').fetchone()[0] == encode(cfg))
+            if table_exists(conn, 'session_slices'):
+                install_slice_guard(conn)
             if row:
                 enqueue(conn, row, session=session, evidence=None if finishing else evidence)
             if assessment is not None:
                 enqueue(conn, assessment, evidence=evidence)
+            if finishing:
+                coverage = finish_coverage(conn, row)
 
         sent = 0
         if not offline:
@@ -351,7 +465,8 @@ def process(store, event=None, *, stage=None, offline=False, limit=4, strict_cha
         summary = dict(id=row['id'] if row else None, delivered=sent, pending=pending)
         if finishing:
             summary.update(duration_ms=row['duration_ms'], usage=row['usage'],
-                           assessment=assessment['outcome'] if assessment is not None else 'pending')
+                           assessment=assessment['outcome'] if assessment is not None else 'pending',
+                           coverage=coverage)
         return summary
 
 
@@ -369,7 +484,7 @@ def main():
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--strict-chain', action='store_true',
                         help='Legacy execution-only option. Every new execution is checked.')
-    parser.add_argument('--session-source', type=Path, help='Reviewed local dedicated-session binding')
+    parser.add_argument('--session-source', type=Path, help='Reviewed local dedicated source or checkpoint pair')
     parser.add_argument('--evaluation', type=Path, help='Explicit evaluation record for finish')
     parser.add_argument('--evaluation-evidence', type=Path, help='Private evidence supporting an explicit evaluation')
     parser.add_argument('--limit', type=int, default=4)
@@ -399,6 +514,13 @@ def main():
                           offline=a.offline, limit=a.limit, strict_chain=a.strict_chain,
                           session_source=a.session_source, evaluation_evidence=a.evaluation_evidence,
                           started_at=a.started_at, evaluation=a.evaluation)
+    except SessionEvidenceError:
+        print('Check session identity, finalized boundaries, counters and supported rates. '
+              'Correct the evidence or record unknown usage.', file=sys.stderr)
+        return 2
+    except SessionConflict:
+        print('Session claim conflict. Reconcile the existing claim before recording.', file=sys.stderr)
+        return 2
     except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
         print('Check private inputs, committed history, store permissions and identity conflicts.',
               file=sys.stderr)

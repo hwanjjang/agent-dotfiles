@@ -93,7 +93,8 @@ def audit(rows, estimates=None):
         results[origin] = dict(**counts, tasks=len(keys), attempts=len(items),
                                missing_cost=sum(e['cost_basis'] == 'unknown' for e in items),
                                missing_evaluation=sum(not assessments[e['id']] for e in items),
-                               cost_bases=sorted(bases), recorded_per_accepted_usd=cost)
+                               cost_bases=sorted(bases), recorded_per_accepted_usd=cost,
+                               coverage=report_v1.records.usage_coverage(items))
         if estimates is not None:
             results[origin].update(text_cost.rollup(estimates, items, [t for _, t in keys], counts))
     return results

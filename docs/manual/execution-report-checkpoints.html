@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meter an attempt from two checkpoints</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #edf0f6; color: #1c2941; font: 16px system-ui, sans-serif; }
+main { width: min(980px, 100%); padding: 20px 28px 24px; background: #edf0f6; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+p { margin: 0 0 12px; color: #3d5069; }
+pre { margin: 0 0 10px; padding: 12px 14px; border-radius: 6px; background: #202b40; color: #f0f3fa;
+       font: 16px/1.28 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre:last-child { margin-bottom: 0; }
+b { color: #b4e0ff; font-weight: 600; }
+</style>
+<main><h1>Meter an attempt from two checkpoints</h1>
+<p>Synthetic CLI output. Arguments use placeholders.</p>
+<pre><b>$ python3.11 -B scripts/session_usage.py checkpoint --model &quot;$MODEL&quot; \
+    --session-source &quot;$BEFORE_SOURCE&quot; &gt; &quot;$BEFORE&quot;
+$ python3.11 -B scripts/session_usage.py checkpoint --model &quot;$MODEL&quot; \
+    --session-source &quot;$AFTER_SOURCE&quot; &gt; &quot;$AFTER&quot;</b>
+[exit 0 for each capture]</pre>
+<pre><b>$ python3.11 -B scripts/execution_records.py finish --store &quot;$STORE&quot; --event &quot;$EVENT&quot; \
+    --started-at &quot;$STARTED_AT&quot; --session-source &quot;$PAIR&quot;</b>
+[exit 0, selected fields]
+{
+  &quot;usage&quot;: &quot;attempt&quot;,
+  &quot;coverage&quot;: {
+    &quot;measured&quot;: 1,
+    &quot;missing&quot;: 0,
+    &quot;reasons&quot;: {}
+  }
+}</pre>
+<pre><b>$ python3.11 -B scripts/session_usage.py checkpoint --model &quot;$MODEL&quot; \
+    --session-source &quot;$MISSING_ROW_SOURCE&quot;</b>
+[exit 2, stderr]
+Check session identity, finalized boundaries, counters and supported rates.</pre>
+</main>
+</html>

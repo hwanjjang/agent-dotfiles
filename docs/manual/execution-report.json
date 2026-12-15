@@ -1,6 +1,6 @@
 {
-  "title": "Report execution outcomes from a record snapshot",
-  "scenario": "A maintainer has a local copy of private execution records and wants outcome counts per model and effort before any routing decision. Requires Python 3.11+ and the SDLC skill directory; no store, credentials or network. Screenshots are browser renderings of actual command transcripts on the synthetic example, not terminal screenshots. jq is used only to show parts of the report.",
+  "title": "Report execution outcomes and attempt coverage",
+  "scenario": "A maintainer reports execution outcomes from a local snapshot and meters a reused session with explicit before and after checkpoints. Use Python 3.11+ from the SDLC skill directory. The checkpoint examples use a private offline outbox and synthetic inputs. The screenshots show actual CLI output rendered in a browser. The first pages use jq to display selected report fields.",
   "steps": [
     {
       "title": "Run the report on a snapshot",
@@ -22,6 +22,20 @@
       "screenshot": "execution-report-refusal.png",
       "caption": "Removing one execution leaves its evaluation without a target. The command prints the reason only, writes nothing to standard output and exits 2. A missing argument prints the fixed usage line.",
       "expected": "No partial statistics are printed. Error text never repeats a path, an ID or record content."
+    },
+    {
+      "title": "Capture and finish a metered attempt",
+      "instruction": "Verify the selected session and counters. Capture the before checkpoint prior to attempt work and the after checkpoint once the native records finalize. Submit a private pair manifest with both absolute checkpoint paths.",
+      "screenshot": "execution-report-checkpoints.png",
+      "caption": "The synthetic Gemini pair advances by 16 tokens. Finish reports one measured attempt. A report with no selected session row is rejected.",
+      "expected": "Check both capture exit codes before submitting the pair. Use the recovery hint to correct rejected evidence or record the original attempt with unknown usage."
+    },
+    {
+      "title": "Read closeout gaps and account for READY",
+      "instruction": "Run the task audit on a canonical snapshot. Compare a single-task snapshot to finish coverage. For whole-task cost, export stored request buckets and add verified pre-checkpoint READY cost once in the task overhead entry.",
+      "screenshot": "execution-report-closeout.png",
+      "caption": "The retry leaves three attribution or rate gaps. In a separate accepted task, verified READY overhead adds USD 0.001 once. Omitting overhead makes the whole-task ratio null.",
+      "expected": "Resolve the reported evidence gaps before comparing complete costs. The recorded attempt-only ratio stays the same whether separate READY overhead is known or missing."
     }
   ]
 }

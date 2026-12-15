@@ -68,8 +68,9 @@ on new PRs or commits, including fixes and reviews.
 
 On hosts enabled for [private execution records](references/execution-records.md),
 the coordinator records each attempt and model or effort change, including
-failures. Use strict retry lineage and capture usage only from verified
-dedicated sessions. After a committed stage finish, record that iteration and verify
+failures. Use strict retry lineage and capture usage from verified dedicated
+sessions or [verified attempt intervals](references/execution-records.md#meter-an-attempt-in-a-reused-session).
+Check coverage at offline closeout. After a committed stage finish, record that iteration and verify
 local acknowledgment. Reconcile pending records on resume. Keep evaluation
 separate from execution with reviewed evidence for the exact attempt. Report
 delivery gaps without changing a gate.

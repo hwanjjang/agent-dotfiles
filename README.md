@@ -94,8 +94,10 @@ On enabled hosts, [private SDLC records](skills/sdlc/references/execution-record
 link individual attempts and evaluations to committed stage history. Use
 [`finish`](skills/sdlc/references/execution-records.md#finish-an-attempt-offline)
 to queue a timed attempt, optional verified usage and optional evaluation in one
-offline transaction. The local outbox can export dedicated-session usage
-bindings for [whole-task cost estimates](skills/sdlc/references/execution-records.md#export-the-recorded-usage-bindings).
+offline transaction. [Checkpoints](skills/sdlc/references/execution-records.md#meter-an-attempt-in-a-reused-session)
+meter disjoint attempts in a reused session. Finish and the task audit flag
+[coverage gaps](skills/sdlc/references/execution-records.md#interpret-attempt-coverage).
+Export stored usage bindings for [whole-task cost estimates](skills/sdlc/references/execution-records.md#export-the-recorded-usage-bindings).
 Delivery uses conditional S3 writes.
 An offline [report](skills/sdlc/references/execution-records.md#report-a-snapshot)
 summarizes a local snapshot of them per model and effort.

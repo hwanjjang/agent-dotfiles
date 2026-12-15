@@ -46,12 +46,12 @@
     }
   ],
   "verification": {
-    "browser": "headless Chromium 153 from an existing Playwright cache",
+    "browser": "Pages 1\u20133 retain the original headless Chromium 153 captures. Ego Lite rendered and captured pages 4\u20135.",
     "transcripts_checked_for_local_paths": true,
-    "PDF_pages": 3,
+    "PDF_pages": 5,
     "PDF_text_checked": true,
     "every_page_rendered_and_visually_reviewed": true,
-    "visual_result": "All three pages legible; no crop, overlap or missing glyphs; captions and expected results agree with the transcripts."
+    "visual_result": "All five pages were legible, with no cropping, overlap or missing glyphs. Captions and expected results matched the captures."
   },
   "guide": "../../skills/sdlc/references/execution-records.md#report-a-snapshot",
   "artifacts_sha256": {
@@ -61,8 +61,12 @@
     "execution-report-refusal.png": "d9b98e476699fc94cb5210c0e4547425baf3845021cbabf44f90abb5233c2d4c",
     "execution-report-run.html": "44d3f7a1d5e7c89b51af46cbad27a0165d2400f64f8e26f1de7c0b9a77f8e274",
     "execution-report-run.png": "4152e8a8204e37714810a75aaf35409e4a776b1074a188d7d742d9de99bc011a",
-    "execution-report.json": "a1e71fe4a7695348c7fa925743af93335525556fd1c0e5aca1fcd24c63894e2c",
-    "execution-report.pdf": "581047f7351eb80851c2751a44fd67167e5ec7c8e699b8a3fd5c437c1f21f19e"
+    "execution-report.json": "71feefd3d603d9404918c6844b41113bc2d36f3545d09e141c340289bc2b5d70",
+    "execution-report.pdf": "bbbe140f5868e6de3f016e186a15a1a8009666bbc46661150122cedf1406e49d",
+    "execution-report-checkpoints.html": "71574c43b82cc3a80e1504062038683db607d38f22abb720111be1660026152a",
+    "execution-report-checkpoints.png": "421b7da49d51211da9dcafa6e0d0b8d0302c7eaa8fe49275a1ce41e633a9a1c8",
+    "execution-report-closeout.html": "c1ec6a29a3bf6a94efa62a44d5e73358f13c7af264bca83c09c2de50ca62f088",
+    "execution-report-closeout.png": "e45277311124b3bd59afddfff3b374dd63a5cc3d73640e5c4e7cc388f8db7346"
   },
   "limits": [
     "Synthetic example only; no statement about real record populations.",
@@ -73,5 +77,45 @@
     "date": "2026-12-13",
     "reason": "command corrected six times after code review (symlink and parent path forms, model names with a UUID, help combined with other arguments, the -- separator, output encoding, output that cannot be written, checked writes to the descriptor, no bytecode cache written by the command)",
     "result": "the same twelve commands were run again on the corrected command; all three transcripts are byte-identical, so the images and the PDF are unchanged"
+  },
+  "issue_150_extension": {
+    "captured_at": "2026-12-16",
+    "base_revision": "7c2ed95d0ba03e2f34abfde4991079ae6a7d6ae5",
+    "runtime_sha256": {
+      "skills/sdlc/scripts/session_usage.py": "3974f67b2cafc15e339fe7e0897b7a1d4e9131b9bce04566f4da4422ed8b9d73",
+      "skills/sdlc/scripts/execution_records.py": "6b4a9e177d934b6cb87758df836f68885260609a07cd9432d644260c1322a2dc",
+      "skills/sdlc/scripts/task_outcomes.py": "0f5979a11527cc6b39d5fe08134ccb5477b2e200333be72ca1077a13fd46b39f",
+      "skills/sdlc/assets/text-rates.json": "6148a05fd78b35860b086477d2055c4ac91c0f8933bd0c16f33863375f028556"
+    },
+    "guide": "../../skills/sdlc/references/execution-records.md#meter-an-attempt-in-a-reused-session",
+    "captures": [
+      {
+        "scenarios": [
+          "S1",
+          "S2"
+        ],
+        "html": "execution-report-checkpoints.html",
+        "screenshot": "execution-report-checkpoints.png"
+      },
+      {
+        "scenarios": [
+          "S4",
+          "S5"
+        ],
+        "html": "execution-report-closeout.html",
+        "screenshot": "execution-report-closeout.png"
+      }
+    ],
+    "workflow": "Captured real offline subprocess output from synthetic fixtures. Transcripts replace local arguments with shell placeholders and display selected output fields.",
+    "checks": [
+      "Validated both checkpoint exits, timed finish coverage and sanitized missing-row refusal.",
+      "Compared single-task audit and finish coverage. Verified the whole-task estimate with and without READY overhead.",
+      "Regenerated the PDF, checked its text and visually inspected all five rendered pages."
+    ],
+    "recheck": {
+      "date": "2026-12-16",
+      "reason": "Claude boundary validation and SQLite claim guard corrections",
+      "result": "The offline CLI runs reproduced the published transcript fields byte for byte."
+    }
   }
 }

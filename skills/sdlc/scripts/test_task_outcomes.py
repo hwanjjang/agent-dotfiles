@@ -47,6 +47,28 @@ class Costs(fixtures.SnapshotCase):
         self.assertEqual(result['cost_bases'], ['billed', 'estimate'])
         self.assertIsNone(result['recorded_per_accepted_usd'])
 
+    def test_coverage_reasons_use_usage_first_and_measured_bases(self):
+        self.execution(usage='unknown', cost_usd=None, cost_basis='unknown')
+        self.execution(usage='snapshot', cost_usd=None, cost_basis='unknown')
+        self.execution(usage='snapshot', cost_basis='billed')
+        self.execution(cost_usd=None, cost_basis='unknown')
+        self.execution(cost_usd=0)
+        self.execution(origin='pilot', cost_basis='billed')
+        result = outcomes.report(self.snapshot)
+        coverage = result['synthetic']['coverage']
+        self.assertEqual((coverage['measured'], coverage['missing']), (1, 4))
+        self.assertEqual(coverage['reasons'], {
+            'usage-unavailable': 'Check finalized boundaries and counters.',
+            'snapshot-only': 'Supply finalized attempt usage.',
+            'cost-unavailable': 'Check rate support.',
+        })
+        self.assertEqual(result['synthetic']['missing_cost'], 3)
+        self.assertEqual(result['pilot']['coverage'], dict(measured=1, missing=0, reasons={}))
+        self.execution(cost_basis='billed')
+        coverage = outcomes.report(self.snapshot)['synthetic']['coverage']
+        self.assertEqual((coverage['measured'], coverage['missing']), (2, 4))
+        self.assertEqual(coverage['reasons']['mixed-cost-basis'], 'Compare costs on a common basis.')
+
     def test_multiple_assessments_and_correction(self):
         e = self.execution()
         self.evaluation(e)

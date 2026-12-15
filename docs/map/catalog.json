@@ -1468,7 +1468,7 @@
         "Before dispatch, prepare each reviewer's execution so it runs the required checks without coordinator approvals: the narrowest host setting, a preflight in the reviewer's environment, hashed offline evidence and, after the return, an integrity check against a record kept outside the reviewer's checkout.",
         "Treat enforced reviewer isolation as optional unless explicitly required; record actual evidence and limitations while retaining model, effort, independence and action limits.",
         "Stop at the selected endpoint. Pre-merge means verified readiness without merge authority; an authorized main merge checks exact head/base, 40-hex base_sha match against pr-review, and residual_risk_status: clear (stopping with NEEDS_HUMAN on base drift or irreversible/accumulated residual risk), followed by remote integration verification and task-owned post-merge cleanup.",
-        "On authorized hosts, use finish to queue a timed attempt and any verified usage or reviewed evaluation in one offline transaction. Reconcile stage receipts and pending deliveries on resume. Audit bound usage and whole-task cost offline.",
+        "On authorized hosts, use finish to queue a timed attempt with optional verified dedicated or checkpointed usage and a reviewed evaluation. Check task coverage at closeout and audit stored usage and whole-task cost offline. Reconcile stage receipts and pending deliveries on resume.",
         "Resolve review-transfer destination, input manifest and existing authority; inspect available action records and report evidence limits."
       ],
       "outputs": [
@@ -1566,7 +1566,7 @@
             "source": "skills/sdlc/references/subagents.md"
           },
           {
-            "label": "Private execution records and offline finish",
+            "label": "Private execution records, attempt metering and coverage",
             "source": "skills/sdlc/references/execution-records.md"
           },
           {
