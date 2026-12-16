@@ -22,6 +22,24 @@ binding and decision against its saved task and typed response. It does not
 establish current eligibility. See the [pilot skill](../../../skills/jev-routing/SKILL.md#resolve-eligible-pairs)
 for the fresh catalog requirement on grouped preflight and approved live sends.
 
+## Decide who fills a planning stage
+
+```sh
+python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator claude/claude-opus-5-5 high
+python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator codex/gpt-6.3-astra low
+python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator antigravity/gemini-4-neon low
+```
+
+The synthetic plan record needs group 3 and holds a recommendation. All three
+commands exit `0` and print one JSON object with the same `floor` of `3` and the
+same recommendation, `codex/gpt-6.2-sol` at `high`. The first prints
+`"action": "direct"` with `"coordinator_tier": 4`: this coordinator fills the
+role. The other two print `"action": "delegate"` with `"coordinator_tier": 2`:
+dispatch the recommended pair. The
+[coordinator rule](../../../skills/sdlc/references/assignment-routing.md#coordinator-filled-planner-and-researcher-stages)
+defines the decision order, `hold`, the refusals and the exception for a routing
+failure.
+
 ## Audit a synthetic cohort
 
 ```sh

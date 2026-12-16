@@ -263,6 +263,77 @@ cold-start Choice can replay to null. Measured comparisons validate every
 candidate before ranking, so an uncertain candidate stops the comparison
 before a record is written. Never infer the call count from replay files.
 
+## Coordinator-filled planner and researcher stages
+
+**Scope.** On a task whose coordinator routes assignments through the grouped
+pilot, obtain a route before a planner or researcher stage attempt starts: kind
+`investigation` for the investigation stage and kind `plan` for spec, design
+and plan. A retry of the same stage on unchanged inputs reuses its route;
+re-entry with changed inputs routes again. Intent (dialogue with the
+maintainer) and the coordinator's gate records (triage, correction, merge,
+completion) are not routed. Build, design review and code review keep the
+rules above and are never filled by the coordinator.
+
+**Decide in code.** From the repository root, with the coordinator's own
+launcher-qualified model and effort:
+
+```sh
+python3 -m skills.sdlc.scripts.route_assignment "$RECORD" --replay --coordinator MODEL EFFORT
+```
+
+The command replays the record, takes the required group (`floor`) that
+the record's typed response sets, and evaluates in this order:
+
+| Order | Condition | `action` | Exit |
+| --- | --- | --- | --- |
+| 1 | The coordinator's group is rated and at least the required group (equal qualifies), whatever the recommendation | `direct`: the coordinator fills the role | 0 |
+| 2 | Otherwise, the record has a recommendation | `delegate`: dispatch the recommended pair | 0 |
+| 3 | Otherwise (recommendation `null`) | `hold`: keep the work pending | 1 |
+
+- The coordinator's group is the pool's group for the model's release and the
+  effort (`BANDS` in `scripts/assignment_pool.py`). Efforts above `high` use the
+  high band. A release or effort outside those tables is unrated:
+  `coordinator_tier` is `null` and rule 1 cannot apply.
+- Never descend below the required group. Quota does not apply to the
+  coordinator, which is already running. The decision trusts the stated model
+  and effort, so read both from the running session.
+- `MODEL` must pass the pilot's launcher and release check, such as
+  `claude/claude-opus-5-5`; `codex/claude-opus-5-5` is refused. `EFFORT` is a
+  nonempty word without surrounding whitespace.
+
+**Output.** One JSON object on stdout with exactly `action`, `floor` (integer),
+`coordinator_tier` (integer or `null`) and `recommendation`. The last is always
+the replayed recommendation unchanged, an object or `null`, including for
+`direct`. Exit `0` for `direct` and `delegate`, `1` for `hold`.
+
+**Refusals.** The one-line reason goes to stderr, `null` to stdout, and the exit
+is `1`, for: a record whose kind is not `investigation` or `plan` (build, review,
+design-review and retry-decision records); a record without `strategy:
+grouped-v1`; a record that does not replay (stale binding or changed decision);
+an invalid model or effort; and use outside the module
+`skills.sdlc.scripts.route_assignment`, such as running the script file. Full
+pool and historical fixed-pool records are both accepted. `--coordinator`
+without `--replay`, with `--check` or `--send-to-jev`, is a usage error: exit
+`2`, empty stdout, before the file is read. Replay without `--coordinator` is
+unchanged.
+
+**Routing failure.** When no valid route record can be obtained (service
+unreachable, authentication failure, invalid response, or no routing on the
+host), the coordinator may fill only the planner or researcher role and records
+the reason. A `--check` refusal is an input defect: correct the brief.
+`hold` is not a routing failure. On a host that cannot dispatch, a `delegate`
+decision stays held; the [no-delegation allowance](host-adapters.md) applies
+only when routing is unavailable or fails.
+
+**Record.** The stage deliverable's owner field names the route record by its
+repository-relative or private path and the route file's SHA-256, the digest of
+the file bytes (the record's internal `sha256` binds the task, not the
+response), with the action and its reason, or with the routing-failure reason.
+A delegated attempt's execution record carries that file digest as
+`route_digest`. A `direct` stage stays inside the coordinator's own execution
+record: no separate attempt and no double counting. The ledger schema is
+unchanged.
+
 ## Retry decisions
 
 On a task with the [retry check](state-contract.md#retry-check-2026-12-13), a

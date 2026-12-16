@@ -1,14 +1,24 @@
 """Behavioral checks for the pre-dispatch gate, provider isolation and attribution."""
+import contextlib
 import copy
 import hashlib
+import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import sdlc_state as state
 from test_paired_review import fixture
+
+# The coordinator tests import the repository module, as test_grouped_routing does when run from the
+# repository root. Add the root explicitly so discovery from this directory finds the package too.
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def ticket():
@@ -705,3 +715,344 @@ class BaseRecordTests(unittest.TestCase):
             path.write_text(BASE_BUILD_RECORD + '\n')
             with patch('sys.argv', ['route', str(path), '--replay']), patch('sys.stdout'), patch('sys.stderr'):
                 self.assertEqual(route.main(), 0)
+
+
+COORDINATOR_MODULE = 'skills.sdlc.scripts.route_assignment'
+OPUS_HIGH = ('claude/claude-opus-5-5', 'high')          # group 4
+ASTRA_LOW = ('codex/gpt-6.3-astra', 'low')              # group 2
+NEON_LOW = ('antigravity/gemini-4-neon', 'low')         # group 2
+
+
+def grouped_task(kind='plan', count=4, fixed_pool=True):
+    """A grouped task with four ordered groups; count keeps only the first rows (lower groups)."""
+    rows = [('codex/gpt-6-luna', 'low', 1), ('codex/gpt-6.1-terra', 'medium', 2),
+            ('codex/gpt-6.2-sol', 'high', 3), ('codex/gpt-6.3-astra', 'high', 4)][:count]
+    task = dict(kind=kind, task_id='T-coord', revision='r1', summary='Plan one bounded change',
+                checks=['The plan names its tests'], scope='task', strategy='grouped-v1',
+                candidates=[dict(model=m, effort=e, tier=t, remainingPct=12, supported_efforts=[e])
+                            for m, e, t in rows])
+    if not fixed_pool:
+        task.update(pool='all-pairs-v1', reserve_pct=5)
+    return task
+
+
+def typed_answer(depth=0, risk=0, domain='logic'):
+    """Canned typed response. For kind plan the required group is 2, 2, 3 and 4 for depth 0 to 3."""
+    def score(n, size):
+        return dict(type='score', score=n, confidence=1,
+                    probabilities={str(i): float(i == n) for i in range(size)})
+    names = ('logic', 'visual', 'repair', 'test', 'docs')
+    return dict(model='jev-1.14.0', answers=dict(
+        depth=score(depth, 5), risk=score(risk, 3),
+        domain=dict(type='choice', confidence=1, choice=domain,
+                    probabilities={k: float(k == domain) for k in names})))
+
+
+def saved_record(route, task, answer):
+    """A record as route() writes it, built from the same binding and decision without a send."""
+    return dict(version=1, task=task, sha256=route.binding(task),
+                recommendation=route.decide(task, answer),
+                response=dict(model=answer['model'], answers=copy.deepcopy(answer['answers'])))
+
+
+class CoordinatorDecisionTests(unittest.TestCase):
+    """Issue 152: the coordinator's group decides direct, delegate or hold for a replayed plan route."""
+
+    def setUp(self):
+        from skills.sdlc.scripts import route_assignment
+        self.route = route_assignment
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def record(self, kind='plan', depth=0, count=4, fixed_pool=True, **answer):
+        return saved_record(self.route, grouped_task(kind, count, fixed_pool), typed_answer(depth, **answer))
+
+    def decide(self, record, pair=OPUS_HIGH):
+        return self.route.coordinator_decision(record, *pair)
+
+    def refused(self, record, pair=OPUS_HIGH, reason=None):
+        with self.assertRaisesRegex(ValueError, reason or ''):
+            self.decide(record, pair)
+
+    def cli(self, data, *flags, name='record.json'):
+        path = self.dir / name
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+        out, err = io.StringIO(), io.StringIO()
+        with patch('sys.argv', ['route_assignment.py', str(path), *flags]), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = self.route.main()
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def coordinator(self, data, pair=OPUS_HIGH, name='record.json'):
+        code, out, err = self.cli(data, '--replay', '--coordinator', *pair, name=name)
+        return code, json.loads(out), err
+
+    # T1
+    def test_direct_when_the_coordinator_group_exceeds_the_floor(self):
+        record = self.record(depth=2)
+        self.assertEqual(self.decide(record), dict(
+            action='direct', floor=3, coordinator_tier=4,
+            recommendation=dict(model='codex/gpt-6.2-sol', effort='high')))
+        self.assertEqual(self.decide(record)['recommendation'], record['recommendation'])
+        self.assertEqual(self.coordinator(record), (0, self.decide(record), ''))
+
+    # T2
+    def test_direct_with_a_null_recommendation_exits_zero_and_keeps_null(self):
+        for record, floor in ((self.record(depth=0, count=1), 2), (self.record(depth=3, count=2), 4)):
+            with self.subTest(floor=floor):
+                self.assertIsNone(record['recommendation'])
+                expected = dict(action='direct', floor=floor, coordinator_tier=4, recommendation=None)
+                self.assertEqual(self.decide(record), expected)
+                self.assertEqual(self.coordinator(record), (0, expected, ''))
+
+    # T3
+    def test_equal_groups_qualify_and_one_group_short_does_not(self):
+        at_floor, above = self.record(depth=0), self.record(depth=2)
+        self.assertEqual(self.decide(at_floor, ASTRA_LOW)['action'], 'direct')
+        self.assertEqual((self.decide(at_floor, ASTRA_LOW)['floor'], self.decide(at_floor, ASTRA_LOW)['coordinator_tier']), (2, 2))
+        self.assertEqual(self.decide(above, ASTRA_LOW)['action'], 'delegate')
+        self.assertEqual(self.decide(above, NEON_LOW)['action'], 'delegate')
+        self.assertEqual(self.decide(above, NEON_LOW)['coordinator_tier'], 2)
+
+    # T4
+    def test_delegate_returns_the_recommended_pair(self):
+        record = self.record(depth=3)
+        expected = dict(action='delegate', floor=4, coordinator_tier=2,
+                        recommendation=dict(model='codex/gpt-6.3-astra', effort='high'))
+        self.assertEqual(self.decide(record, ASTRA_LOW), expected)
+        self.assertEqual(self.coordinator(record, ASTRA_LOW), (0, expected, ''))
+
+    # T5
+    def test_hold_without_a_recommendation_prints_json_and_exits_one(self):
+        record = self.record(depth=3, count=2)
+        expected = dict(action='hold', floor=4, coordinator_tier=2, recommendation=None)
+        self.assertEqual(self.decide(record, ASTRA_LOW), expected)
+        self.assertEqual(self.coordinator(record, ASTRA_LOW), (1, expected, ''))
+
+    # T6
+    def test_efforts_above_high_use_the_high_band(self):
+        record = self.record(depth=2)                          # required group 3
+        for effort in ('high', 'xhigh', 'max', 'ultra', 'persistent'):
+            with self.subTest(effort=effort):
+                result = self.decide(record, ('claude/claude-sonnet-5-5', effort))
+                self.assertEqual((result['action'], result['coordinator_tier']), ('direct', 3))
+        for effort, tier in (('medium', 2), ('low', 1)):
+            with self.subTest(effort=effort):
+                result = self.decide(record, ('claude/claude-sonnet-5-5', effort))
+                self.assertEqual((result['action'], result['coordinator_tier']), ('delegate', tier))
+
+    # T7
+    def test_unrated_release_or_effort_has_no_group_and_never_goes_direct(self):
+        easy = self.record(kind='investigation', depth=0)      # required group 1
+        self.assertEqual(self.decide(easy, ('claude/claude-opus-5-5', 'low'))['action'], 'direct')
+        null = self.record(depth=3, count=2)
+        for pair in (('claude/claude-opus-9-9', 'high'), ('claude/claude-opus-5-5', 'turbo')):
+            with self.subTest(pair=pair):
+                result = self.decide(easy, pair)
+                self.assertEqual((result['action'], result['coordinator_tier'], result['floor']), ('delegate', None, 1))
+                self.assertIsNotNone(result['recommendation'])
+                held = self.decide(null, pair)
+                self.assertEqual(held, dict(action='hold', floor=4, coordinator_tier=None, recommendation=None))
+                self.assertEqual(self.coordinator(null, pair)[0], 1)
+                self.assertEqual(self.coordinator(easy, pair)[0], 0)
+
+    # T8
+    def test_both_kinds_and_both_grouped_record_shapes(self):
+        for kind in ('investigation', 'plan'):
+            for fixed_pool in (True, False):
+                with self.subTest(kind=kind, fixed_pool=fixed_pool):
+                    record = self.record(kind=kind, depth=2, fixed_pool=fixed_pool)
+                    self.assertEqual('pool' in record['task'], not fixed_pool)
+                    self.assertEqual(self.route.replay(record), record['recommendation'])
+                    result = self.decide(record)
+                    self.assertEqual((result['action'], result['floor']), ('direct', 3))
+                    self.assertEqual(self.decide(record, ASTRA_LOW)['action'], 'delegate')
+
+    def test_a_record_written_by_route_with_a_full_pool_is_decided(self):
+        from scripts import assignment_pool, paseo_pair_catalog
+        rows = [dict(model='codex/gpt-6-luna', efforts=['low'], remainingPct=12, modeCeiling='full-access'),
+                dict(model='codex/gpt-6.3-astra', efforts=['low', 'high'], remainingPct=12,
+                     modeCeiling='full-access')]
+        task = dict(grouped_task(count=1, fixed_pool=False),
+                    candidates=assignment_pool.audit(rows, 'plan', reserve=5)['candidates'])
+        catalog, path = self.dir / 'catalog.json', self.dir / 'route.json'
+        catalog.write_text('{"workers": []}')
+        with patch.object(paseo_pair_catalog, 'snapshot', return_value=rows), \
+             patch.object(self.route.router, 'send', return_value=typed_answer(2)):
+            written = self.route.route(task, path, catalog_path=catalog)
+        saved = self.route.router.read_json(path)
+        self.assertEqual(saved, written)
+        self.assertEqual(saved['task']['pool'], 'all-pairs-v1')
+        result = self.decide(saved)
+        self.assertEqual((result['action'], result['floor']), ('direct', 3))
+        self.assertEqual(result['recommendation'], saved['recommendation'])
+        self.assertIsNotNone(result['recommendation'])
+        self.assertEqual(self.decide(saved, ASTRA_LOW)['action'], 'delegate')
+
+    # T9
+    def test_invalid_model_or_effort_is_refused(self):
+        record = self.record(depth=2)
+        for model in ('opus', 'claude/', '/claude-opus-5-5', 'Claude/claude-opus-5-5', 'claude/Claude-opus-5-5',
+                      'codex/claude-opus-5-5', 'claude/gpt-6.3-astra', 'other/model-1', '', None, 5, ['claude/claude-opus-5-5']):
+            with self.subTest(model=model):
+                self.refused(record, (model, 'high'))
+        for effort in ('', ' ', '\n', ' high', 'high ', None, 5, ['high']):
+            with self.subTest(effort=effort):
+                self.refused(record, ('claude/claude-opus-5-5', effort))
+        code, out, err = self.cli(record, '--replay', '--coordinator', 'codex/claude-opus-5-5', 'high')
+        self.assertEqual((code, out), (1, 'null\n'))
+        self.assertTrue(err.strip())
+        code, out, err = self.cli(record, '--replay', '--coordinator', 'claude/claude-opus-5-5', ' ')
+        self.assertEqual((code, out), (1, 'null\n'))
+        self.assertTrue(err.strip())
+
+    # T10-T13
+    def test_other_kinds_are_refused_even_when_the_record_replays(self):
+        build = dict(grouped_task('plan'), kind='build', rubric='build-v1', readiness=ticket()['readiness'])
+        review = dict(grouped_task('plan'), kind='review', author='anthropic', provider='openai')
+        design = dict(review, kind='design-review')
+        retry = dict(version=1, task=retry_file(), sha256=self.route.binding(retry_file()),
+                     recommendation={'decision': 'continue'}, response=retry_answer('continue'))
+        cases = {'build': saved_record(self.route, build, typed_answer(2)),
+                 'review': saved_record(self.route, review, typed_answer(2)),
+                 'design-review': saved_record(self.route, design, typed_answer(2)),
+                 'retry-decision': retry}
+        for kind, record in cases.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(self.route.replay(record), record['recommendation'])     # the record is valid
+                self.refused(record)
+                code, out, err = self.cli(record, '--replay', '--coordinator', *OPUS_HIGH)
+                self.assertEqual((code, out), (1, 'null\n'))
+                self.assertTrue(err.strip())
+                self.assertEqual(self.cli(record, '--replay')[0], 0)                        # plain replay unchanged
+
+    # T14
+    def test_legacy_record_without_a_strategy_is_refused(self):
+        for name, text in (('build', BASE_BUILD_RECORD), ('review', BASE_REVIEW_RECORD)):
+            with self.subTest(kind=name):
+                record = json.loads(text)
+                self.assertNotIn('strategy', record['task'])
+                self.route.replay(record)
+                self.refused(record)
+                code, out, _ = self.cli(record, '--replay', '--coordinator', *OPUS_HIGH)
+                self.assertEqual((code, out), (1, 'null\n'))
+
+    # T15
+    def test_tampered_record_is_refused(self):
+        record = self.record(depth=2)
+        self.decide(record)
+        stale = copy.deepcopy(record)
+        stale['task']['summary'] = 'Plan a different change'
+        self.refused(stale, reason='Stale route')
+        changed = copy.deepcopy(record)
+        changed['recommendation'] = dict(model='codex/gpt-6.3-astra', effort='high')
+        self.refused(changed, reason='Changed decision')
+        nulled = copy.deepcopy(record)
+        nulled['recommendation'] = None
+        self.refused(nulled, reason='Changed decision')
+        for tampered in (stale, changed, nulled):
+            code, out, err = self.cli(tampered, '--replay', '--coordinator', *OPUS_HIGH)
+            self.assertEqual((code, out), (1, 'null\n'))
+            self.assertTrue(err.strip())
+
+    def test_records_and_tasks_that_are_not_objects_are_refused_without_a_crash(self):
+        record = self.record(depth=2)
+        for value in (None, [], [record], 'record', 5, True):
+            with self.subTest(record=value):
+                self.refused(value)
+        for value in (None, [], 'task', 5, [record['task']]):
+            with self.subTest(task=value):
+                self.refused(dict(record, task=value))
+        self.refused({})
+        self.refused(dict(record, task={}))
+        for data in ('[]', '5', 'null', '"text"', '{}'):
+            with self.subTest(file=data):
+                code, out, err = self.cli(data, '--replay', '--coordinator', *OPUS_HIGH)
+                self.assertEqual((code, out), (1, 'null\n'))
+                self.assertTrue(err.strip())
+
+    # T16
+    def test_replay_without_coordinator_is_unchanged(self):
+        record = self.record(depth=2)
+        code, out, err = self.cli(record, '--replay')
+        self.assertEqual((code, json.loads(out), err), (0, record['recommendation'], ''))
+        self.assertEqual(out, json.dumps(record['recommendation']) + '\n')
+        null = self.record(depth=3, count=2)
+        self.assertEqual(self.cli(null, '--replay'), (1, 'null\n', ''))
+
+    # T17
+    def test_coordinator_without_replay_is_a_usage_error_before_the_file_is_read(self):
+        missing = self.dir / 'missing.json'
+        out = io.StringIO()
+        for flags in (('--check',), ('--send-to-jev', '--record', str(self.dir / 'out.json'))):
+            with self.subTest(flags=flags):
+                for path in (missing, self.dir / 'readable.json'):
+                    (self.dir / 'readable.json').write_text(json.dumps(grouped_task()))
+                    err = io.StringIO()
+                    with patch('sys.argv', ['route', str(path), *flags, '--coordinator', *OPUS_HIGH]), \
+                         contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                         patch.object(self.route.router, 'send') as send:
+                        with self.assertRaises(SystemExit) as stop:
+                            self.route.main()
+                    self.assertEqual(stop.exception.code, 2)
+                    self.assertIn('--coordinator requires --replay', err.getvalue())
+                    send.assert_not_called()
+        self.assertEqual(out.getvalue(), '')
+        self.assertFalse((self.dir / 'out.json').exists())
+
+    def test_coordinator_needs_exactly_two_values(self):
+        record = self.record(depth=2)
+        for flags in (('--coordinator',), ('--coordinator', 'claude/claude-opus-5-5')):
+            code, out, err = self.cli(record, '--replay', *flags)
+            self.assertEqual((code, out), (2, ''))
+            self.assertIn('--coordinator: expected 2 arguments', err)
+
+    # T18
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, '-B', *args], cwd=ROOT, capture_output=True, text=True, timeout=60)
+
+    def test_module_entry_point_from_the_repository_root(self):
+        cases = ((self.record(depth=2), OPUS_HIGH, 0, 'direct'),
+                 (self.record(depth=3), ASTRA_LOW, 0, 'delegate'),
+                 (self.record(depth=3, count=2), NEON_LOW, 1, 'hold'),
+                 (self.record(kind='investigation', depth=2, fixed_pool=False), OPUS_HIGH, 0, 'direct'))
+        for index, (record, pair, code, action) in enumerate(cases):
+            with self.subTest(action=action):
+                path = self.dir / f'module-{index}.json'
+                path.write_text(json.dumps(record))
+                done = self.run_cli('-m', COORDINATOR_MODULE, str(path), '--replay', '--coordinator', *pair)
+                self.assertEqual((done.returncode, done.stderr), (code, ''))
+                self.assertEqual(json.loads(done.stdout), self.decide(record, pair))
+                self.assertEqual(json.loads(done.stdout)['action'], action)
+                self.assertEqual(list(json.loads(done.stdout)),
+                                 ['action', 'floor', 'coordinator_tier', 'recommendation'])
+
+    # T19
+    def test_script_use_outside_the_module_is_refused_before_any_import(self):
+        path = self.dir / 'script.json'
+        path.write_text(json.dumps(self.record(depth=2)))
+        done = self.run_cli('skills/sdlc/scripts/route_assignment.py', str(path), '--replay',
+                            '--coordinator', *OPUS_HIGH)
+        self.assertEqual((done.returncode, done.stdout), (1, 'null\n'))
+        self.assertTrue(done.stderr.strip())
+        self.assertNotIn('Traceback', done.stderr)
+        plain = self.run_cli('skills/sdlc/scripts/route_assignment.py', str(path), '--replay')
+        self.assertEqual(plain.returncode, 0)
+
+    def test_direct_call_with_another_package_is_refused_before_importing_the_pool(self):
+        import route_assignment as script
+        record = self.record(depth=2)
+        self.assertNotEqual(script.__package__, 'skills.sdlc.scripts')
+        poisoned = {'scripts.assignment_pool': None}           # An import attempt would raise ImportError
+        with patch.dict(sys.modules, poisoned), self.assertRaises(ValueError):
+            script.coordinator_decision(record, *OPUS_HIGH)
+        with patch.dict(sys.modules, poisoned), patch.object(self.route, '__package__', 'scripts'), \
+             self.assertRaises(ValueError):
+            self.decide(record)
+        with patch.object(self.route, '__package__', None), self.assertRaises(ValueError):
+            self.decide(record)
+        self.assertEqual(self.decide(record)['action'], 'direct')

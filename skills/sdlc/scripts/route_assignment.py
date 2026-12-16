@@ -23,6 +23,9 @@ STAGES = ('triage', 'intent', 'investigation', 'spec', 'design', 'plan', 'test-d
           'build', 'self-verification', 'independent-verification', 'pr-review',
           'correction', 'merge', 'completion')
 RETRY_KIND = 'retry-decision'
+# The roles a coordinator may fill itself, and the effort index that closes the high band.
+COORDINATOR_KINDS = ('investigation', 'plan')
+HIGH_BAND = 2
 # The stages whose records list findings (the state helper's finding_list); a test compares them.
 REVIEWED_STAGES = ('plan', 'pr-review')
 RETRY_FACTS = {'version', 'task', 'stage', 'iteration', 'decision', 'receipt_sha256',
@@ -309,6 +312,31 @@ def replay(record):
     return result
 
 
+def coordinator_decision(record, model, effort):
+    """Whether the coordinator fills a planner or researcher role, delegates it or holds it.
+
+    Offline: replays the record and compares its required group with the coordinator's group.
+    Repository module only; the group table lives in the pool audit, imported after the guard.
+    """
+    require(__package__ == 'skills.sdlc.scripts', 'Coordinator routing requires the repository module')
+    task = record.get('task') if isinstance(record, dict) else None
+    require(isinstance(task, dict) and task.get('strategy') == grouped.STRATEGY
+            and task.get('kind') in COORDINATOR_KINDS, 'Not a grouped planner or researcher route')
+    provider(model)
+    require(text(effort) and effort == effort.strip(), 'Invalid coordinator effort')
+    recommendation = replay(record)
+    floor = grouped.minimum(prepare(task), record['response'])
+    from scripts import assignment_pool
+    band = assignment_pool.BANDS.get(model.split('/')[1])
+    rank = assignment_pool.EFFORTS.index(effort) if effort in assignment_pool.EFFORTS else None
+    tier = None if band is None or rank is None else band[min(HIGH_BAND, rank)]
+    if tier is not None and tier >= floor:
+        action = 'direct'
+    else:
+        action = 'delegate' if recommendation is not None else 'hold'
+    return dict(action=action, floor=floor, coordinator_tier=tier, recommendation=recommendation)
+
+
 def main(validate_live=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('file', type=Path)
@@ -318,9 +346,13 @@ def main(validate_live=None):
     command.add_argument('--check', action='store_true')
     parser.add_argument('--record', type=Path)
     parser.add_argument('--catalog', type=Path, help='Repository module only, refresh the full pool')
+    parser.add_argument('--coordinator', nargs=2, metavar=('MODEL', 'EFFORT'),
+                        help='With --replay, decide direct, delegate or hold for a planner or researcher route')
     args = parser.parse_args()
     if args.send_to_jev != bool(args.record):
         parser.error('Live routing requires --record and only live routing writes records')
+    if args.coordinator and not args.replay:
+        parser.error('--coordinator requires --replay')
     try:
         data = router.read_json(args.file)
         require(not args.replay or args.catalog is None, 'Replay uses the recorded catalog facts')
@@ -333,12 +365,16 @@ def main(validate_live=None):
             preflight(data, args.catalog)
             print('{"valid":true}')
             return 0
-        result = replay(data) if args.replay else route(data, args.record, catalog_path=args.catalog)['recommendation']
+        if args.coordinator:
+            result = coordinator_decision(data, *args.coordinator)
+        else:
+            result = replay(data) if args.replay else route(data, args.record, catalog_path=args.catalog)['recommendation']
     except (ValueError, TypeError, KeyError, OSError, OverflowError, RecursionError, http.client.HTTPException) as exc:
         print(str(exc) if isinstance(exc, router.Abstain) else type(exc).__name__, file=sys.stderr)
         result = None
     print(json.dumps(result))
-    return 0 if result else 1
+    # A hold is a decision with output, and still stops the work.
+    return 0 if result and not (args.coordinator and result['action'] == 'hold') else 1
 
 
 if __name__ == '__main__':
