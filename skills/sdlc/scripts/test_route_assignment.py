@@ -801,18 +801,19 @@ class CoordinatorDecisionTests(unittest.TestCase):
         self.assertEqual(self.coordinator(record), (0, self.decide(record), ''))
 
     # T2
-    def test_null_recommendation_goes_direct_at_the_floor_or_one_above_and_holds_otherwise(self):
-        cases = ((self.record(depth=0, count=1), 2, 'hold'),       # coordinator group 4 is two above floor 2
-                 (self.record(depth=3, count=2), 4, 'direct'))
-        for record, floor, action in cases:
-            with self.subTest(floor=floor):
+    def test_null_recommendation_goes_direct_at_or_above_the_floor_and_holds_below_it(self):
+        cases = ((self.record(depth=0, count=1), 2, 4, OPUS_HIGH, 'direct'),     # two groups above floor 2
+                 (self.record(depth=3, count=2), 4, 4, OPUS_HIGH, 'direct'),
+                 (self.record(depth=3, count=2), 4, 2, ASTRA_LOW, 'hold'))
+        for record, floor, tier, pair, action in cases:
+            with self.subTest(floor=floor, tier=tier):
                 self.assertIsNone(record['recommendation'])
-                expected = dict(action=action, floor=floor, coordinator_tier=4, recommendation=None)
-                self.assertEqual(self.decide(record), expected)
-                self.assertEqual(self.coordinator(record), (0 if action == 'direct' else 1, expected, ''))
+                expected = dict(action=action, floor=floor, coordinator_tier=tier, recommendation=None)
+                self.assertEqual(self.decide(record, pair), expected)
+                self.assertEqual(self.coordinator(record, pair), (0 if action == 'direct' else 1, expected, ''))
 
     # T2b
-    def test_direct_needs_the_floor_or_one_group_above_for_both_kinds_with_and_without_a_recommendation(self):
+    def test_direct_at_or_above_the_floor_for_both_kinds_with_and_without_a_recommendation(self):
         pairs = {1: ('claude/claude-sonnet-5-5', 'low'), 2: ('claude/claude-sonnet-5-5', 'medium'),
                  3: ('claude/claude-sonnet-5-5', 'high'), 4: OPUS_HIGH}
         # depth gives the floor: plan 2, 2, 3, 4 and investigation 1, 2, 3, 4; count 1 leaves no recommendation
@@ -826,7 +827,7 @@ class CoordinatorDecisionTests(unittest.TestCase):
                     for tier, pair in pairs.items():
                         with self.subTest(kind=kind, floor=floor, tier=tier, recommended=count == 4):
                             result = self.decide(record, pair)
-                            direct = tier - floor in (0, 1)
+                            direct = tier >= floor
                             want = 'direct' if direct else 'delegate' if record['recommendation'] else 'hold'
                             self.assertEqual((result['action'], result['floor'], result['coordinator_tier']),
                                              (want, floor, tier))
@@ -836,9 +837,9 @@ class CoordinatorDecisionTests(unittest.TestCase):
     def test_a_recommended_group_above_the_floor_does_not_move_the_comparison(self):
         sonnet = lambda effort: ('claude/claude-sonnet-5-5', effort)
         for kind, floor, expected in (('investigation', 1, ((sonnet('low'), 'direct'), (sonnet('medium'), 'direct'),
-                                                            (sonnet('high'), 'delegate'), (OPUS_HIGH, 'delegate'))),
+                                                            (sonnet('high'), 'direct'), (OPUS_HIGH, 'direct'))),
                                       ('plan', 2, ((sonnet('low'), 'delegate'), (sonnet('medium'), 'direct'),
-                                                   (sonnet('high'), 'direct'), (OPUS_HIGH, 'delegate')))):
+                                                   (sonnet('high'), 'direct'), (OPUS_HIGH, 'direct')))):
             for fixed_pool in (True, False):
                 task = grouped_task(kind, fixed_pool=fixed_pool)
                 task['candidates'] = task['candidates'][3:]            # only group 4 is available

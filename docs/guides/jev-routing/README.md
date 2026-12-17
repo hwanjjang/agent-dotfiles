@@ -37,8 +37,9 @@ same recommendation, `codex/gpt-6.2-sol` at `high`. The first prints
 role. The other two print `"action": "delegate"` with `"coordinator_tier": 2`:
 dispatch the recommended pair. The
 [coordinator rule](../../../skills/sdlc/references/assignment-routing.md#coordinator-filled-planner-and-researcher-stages)
-defines the decision order, `hold`, the refusals and the exception for a routing
-failure.
+defines the decision order, `hold`, the refusals, the exception for a routing
+failure and the live `run_node` entry, which reads the coordinator's model and
+effort from its running session.
 
 ## Audit a synthetic cohort
 
