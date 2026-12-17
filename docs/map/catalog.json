@@ -1384,6 +1384,7 @@
         "Export attributed dedicated-session usage offline and report missing costs.",
         "Compare matched local outcomes and external benchmarks within eligible groups.",
         "Evaluate investigation, planning and independent review depth using role-specific checks.",
+        "Decide whether the coordinator fills a planner or researcher stage, delegates it or holds it, by comparing the replayed required group with the coordinator's own group. Replay decides offline, and the live entry decides per node from the running session with a guarded handoff three groups down.",
         "Compare implementation depth and quality on held-out cases with fixed risk floors.",
         "Verify autonomous worker attribution and repeated task results before promotion."
       ],
@@ -1461,7 +1462,7 @@
         "Read the request and live evidence; distinguish clarity, size and startability. Record the endpoint, reusable work, gaps, next action and stopping condition without repeating settled decisions.",
         "Reuse one execution notebook and the canonical stage-to-skill routing. Load only methods whose triggers apply, passing source revisions and required handoff evidence.",
         "For applicable stages, record bounded attempts (five per stage on every task the current state helper initializes; a state that records ten keeps ten) and evidence-backed decisions to proceed, request a consequential human decision or report a blocker. Only the coordinator writes shared state.",
-        "Keep one coordinator and five stage roles: planner, researcher, builder, design reviewer and code reviewer. On PR implementation tasks a separately dispatched, routed builder makes every tracked change, including corrections; the build gate rejects a build receipt that records the coordinator as author or contributor.",
+        "Keep one coordinator and five stage roles: planner, researcher, builder, design reviewer and code reviewer. On PR implementation tasks a separately dispatched, routed builder makes every tracked change, including corrections; the build gate rejects a build receipt that records the coordinator as author or contributor. A grouped route decides whether the coordinator fills the planner or researcher role, delegates it or holds it, offline by replay or live from the running session.",
         "Choose comparable design alternatives when warranted; pass an independent AI design and plan review gate before test-design or build (unless verified different-provider arena-judge reuse or a trivial five-trigger skip applies), and execute independent authorized implementation slices with isolated resources, explicit owners and serial integration.",
         "Verify the combined candidate with the single tdd method or its explicit alternatives, additional integrated smoke and affected documentation/manual checks.",
         "Route ready tasks and both different-provider code reviewers through Jev. Use code-review-and-quality in each independent context. Preserve findings through fallback, correction and renewed review.",

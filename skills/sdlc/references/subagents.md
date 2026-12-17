@@ -71,7 +71,8 @@ Published execution lines keep their labels under
 - **Reviewers.** Independent contexts under the existing provider rules.
 - **Planner and researcher.** A dispatched session or the coordinator session
   may fill these roles. The deliverable's owner field records which session and
-  model did. Router selection for these roles is planned and not implemented.
+  model did. A route decides whether the coordinator fills the role: see
+  [coordinator-filled planner and researcher stages](assignment-routing.md#coordinator-filled-planner-and-researcher-stages).
 - Local, review-only and plan-only routes keep their earlier arrangement: the
   working session records the roles it filled.
 
