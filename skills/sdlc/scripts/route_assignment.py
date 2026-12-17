@@ -316,6 +316,7 @@ def coordinator_decision(record, model, effort):
     """Whether the coordinator fills a planner or researcher role, delegates it or holds it.
 
     Offline: replays the record and compares its required group with the coordinator's group.
+    Direct only at the required group or one above; any other gap delegates, or holds without a recommendation.
     Repository module only; the group table lives in the pool audit, imported after the guard.
     """
     require(__package__ == 'skills.sdlc.scripts', 'Coordinator routing requires the repository module')
@@ -330,7 +331,7 @@ def coordinator_decision(record, model, effort):
     band = assignment_pool.BANDS.get(model.split('/')[1])
     rank = assignment_pool.EFFORTS.index(effort) if effort in assignment_pool.EFFORTS else None
     tier = None if band is None or rank is None else band[min(HIGH_BAND, rank)]
-    if tier is not None and tier >= floor:
+    if tier is not None and tier - floor in (0, 1):
         action = 'direct'
     else:
         action = 'delegate' if recommendation is not None else 'hold'

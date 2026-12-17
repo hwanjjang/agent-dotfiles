@@ -801,13 +801,54 @@ class CoordinatorDecisionTests(unittest.TestCase):
         self.assertEqual(self.coordinator(record), (0, self.decide(record), ''))
 
     # T2
-    def test_direct_with_a_null_recommendation_exits_zero_and_keeps_null(self):
-        for record, floor in ((self.record(depth=0, count=1), 2), (self.record(depth=3, count=2), 4)):
+    def test_null_recommendation_goes_direct_at_the_floor_or_one_above_and_holds_otherwise(self):
+        cases = ((self.record(depth=0, count=1), 2, 'hold'),       # coordinator group 4 is two above floor 2
+                 (self.record(depth=3, count=2), 4, 'direct'))
+        for record, floor, action in cases:
             with self.subTest(floor=floor):
                 self.assertIsNone(record['recommendation'])
-                expected = dict(action='direct', floor=floor, coordinator_tier=4, recommendation=None)
+                expected = dict(action=action, floor=floor, coordinator_tier=4, recommendation=None)
                 self.assertEqual(self.decide(record), expected)
-                self.assertEqual(self.coordinator(record), (0, expected, ''))
+                self.assertEqual(self.coordinator(record), (0 if action == 'direct' else 1, expected, ''))
+
+    # T2b
+    def test_direct_needs_the_floor_or_one_group_above_for_both_kinds_with_and_without_a_recommendation(self):
+        pairs = {1: ('claude/claude-sonnet-5-5', 'low'), 2: ('claude/claude-sonnet-5-5', 'medium'),
+                 3: ('claude/claude-sonnet-5-5', 'high'), 4: OPUS_HIGH}
+        # depth gives the floor: plan 2, 2, 3, 4 and investigation 1, 2, 3, 4; count 1 leaves no recommendation
+        # from floor 2 up, and the investigation floor 1 always has its own group in the pool.
+        for kind, floors in (('plan', (2, 2, 3, 4)), ('investigation', (1, 2, 3, 4))):
+            for depth, floor in enumerate(floors):
+                for count in (4, 1):
+                    record = self.record(kind=kind, depth=depth, count=count)
+                    if count == 1 and floor == 1:
+                        continue
+                    for tier, pair in pairs.items():
+                        with self.subTest(kind=kind, floor=floor, tier=tier, recommended=count == 4):
+                            result = self.decide(record, pair)
+                            direct = tier - floor in (0, 1)
+                            want = 'direct' if direct else 'delegate' if record['recommendation'] else 'hold'
+                            self.assertEqual((result['action'], result['floor'], result['coordinator_tier']),
+                                             (want, floor, tier))
+                            self.assertEqual(result['recommendation'], record['recommendation'])
+                            self.assertEqual(self.coordinator(record, pair), (0 if want != 'hold' else 1, result, ''))
+
+    def test_a_recommended_group_above_the_floor_does_not_move_the_comparison(self):
+        sonnet = lambda effort: ('claude/claude-sonnet-5-5', effort)
+        for kind, floor, expected in (('investigation', 1, ((sonnet('low'), 'direct'), (sonnet('medium'), 'direct'),
+                                                            (sonnet('high'), 'delegate'), (OPUS_HIGH, 'delegate'))),
+                                      ('plan', 2, ((sonnet('low'), 'delegate'), (sonnet('medium'), 'direct'),
+                                                   (sonnet('high'), 'direct'), (OPUS_HIGH, 'delegate')))):
+            for fixed_pool in (True, False):
+                task = grouped_task(kind, fixed_pool=fixed_pool)
+                task['candidates'] = task['candidates'][3:]            # only group 4 is available
+                record = saved_record(self.route, task, typed_answer(0))
+                self.assertEqual(record['recommendation'], dict(model='codex/gpt-6.3-astra', effort='high'))
+                for pair, action in expected:
+                    with self.subTest(kind=kind, fixed_pool=fixed_pool, pair=pair):
+                        result = self.decide(record, pair)
+                        self.assertEqual((result['action'], result['floor']), (action, floor))
+                        self.assertEqual(result['recommendation'], record['recommendation'])
 
     # T3
     def test_equal_groups_qualify_and_one_group_short_does_not(self):

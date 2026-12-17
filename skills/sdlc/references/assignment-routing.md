@@ -286,7 +286,7 @@ the record's typed response sets, and evaluates in this order:
 
 | Order | Condition | `action` | Exit |
 | --- | --- | --- | --- |
-| 1 | The coordinator's group is rated and at least the required group (equal qualifies), whatever the recommendation | `direct`: the coordinator fills the role | 0 |
+| 1 | The coordinator's group is rated and equals the required group or is exactly one group higher, whatever the recommendation | `direct`: the coordinator fills the role | 0 |
 | 2 | Otherwise, the record has a recommendation | `delegate`: dispatch the recommended pair | 0 |
 | 3 | Otherwise (recommendation `null`) | `hold`: keep the work pending | 1 |
 
@@ -294,8 +294,12 @@ the record's typed response sets, and evaluates in this order:
   effort (`BANDS` in `scripts/assignment_pool.py`). Efforts above `high` use the
   high band. A release or effort outside those tables is unrated:
   `coordinator_tier` is `null` and rule 1 cannot apply.
-- Never descend below the required group. Quota does not apply to the
-  coordinator, which is already running. The decision trusts the stated model
+- Never descend below the required group. Compare the coordinator's group with
+  the required group, even when the recommendation is higher. When a
+  recommendation exists, delegate if the work requires a higher group than the
+  coordinator's or is at least two groups below it. Without a recommendation,
+  hold in those cases. Quota does not apply to the coordinator, which is
+  already running. The decision trusts the stated model
   and effort, so read both from the running session.
 - `MODEL` must pass the pilot's launcher and release check, such as
   `claude/claude-opus-5-5`; `codex/claude-opus-5-5` is refused. `EFFORT` is a
