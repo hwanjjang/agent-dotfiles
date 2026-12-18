@@ -8,6 +8,16 @@ Carry authorized work through execution, relevant verification and reporting.
   three or more stages or more than five tool calls. Skip it for simple questions
   and quick edits. Reuse the selected task's plan when resuming; the skill owns
   plan selection, storage and parallel-task isolation.
+- For substantial work, orient on the goal before acting, and again when resuming
+  or replanning:
+  1. Confirm the session's final goal and its completion criteria.
+  2. Analyze the gap between the current implementation state and that goal.
+  3. Select the work that contributes most to overall completeness.
+  4. Review its priority and which parts can run in parallel.
+  5. State the verification that will show the goal is met;
+     [evidence](evidence.md) owns completion and verification rules.
+
+  Record the result in the task plan when one is used.
 - After each phase and before handoff, align the recorded phase, completion status
   and next action with actual work. Do not mark unverified work complete.
 - At handoff, link existing plans, specs, issues and verification instead of
