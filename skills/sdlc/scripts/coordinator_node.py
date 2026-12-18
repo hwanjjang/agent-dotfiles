@@ -11,16 +11,13 @@ from pathlib import Path
 import re
 import subprocess
 
-from scripts import assignment_pool
-from . import model_effort_router as router, route_assignment as route
+from . import model_effort_router as router, route_assignment as route, routing_tiers
 
 require = router.require
 STAGE_KINDS = {'investigation': 'investigation', 'spec': 'plan', 'design': 'plan', 'plan': 'plan'}
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 LIVE_STATUS = ('running', 'idle')
 INSPECT_SECONDS = 30
-# Only this gap may delegate under a guard: group 4 over floor 1.
-GUARDED_GAP = 3
 
 
 class NotDispatched(Exception):
@@ -62,7 +59,7 @@ def session(agent_id):
             'Invalid coordinator model')
     model = f'{launcher}/{name}'
     route.provider(model)
-    require(effort in assignment_pool.EFFORTS, 'Invalid coordinator effort')
+    require(effort in routing_tiers.EFFORTS, 'Invalid coordinator effort')
     return model, effort
 
 
@@ -121,7 +118,8 @@ def run_node(route_path, stage, agent_id, direct, delegate, *, guard=None):
         raise ValueError(type(exc).__name__) from exc
     action, recommendation = decision['action'], decision['recommendation']
     tier, floor = decision['coordinator_tier'], decision['floor']
-    guarded = guard is not None and tier is not None and tier - floor == GUARDED_GAP
+    guarded = (guard is not None and stage == 'investigation' and floor == 1
+               and tier is not None and tier >= 4)
     if action == 'hold':
         return hold('No recommendation for a higher group', [])
     if action == 'direct' and not guarded:

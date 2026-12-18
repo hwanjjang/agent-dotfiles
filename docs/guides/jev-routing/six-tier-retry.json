@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "task": {
+    "candidates": [
+      {
+        "model": "codex/gpt-6.3-astra",
+        "effort": "xhigh",
+        "tier": 5,
+        "supported_efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "remainingPct": 12
+      }
+    ],
+    "checks": [
+      "The plan names each file to change.",
+      "The plan lists a test for each edge case."
+    ],
+    "kind": "plan",
+    "revision": "example-v1",
+    "scope": "task",
+    "strategy": "grouped-v1",
+    "summary": "Plan a bounded change to how a client retries an upload after a disconnect.",
+    "task_id": "example-plan",
+    "pool": "all-pairs-v2",
+    "unresolved_tier": 4
+  },
+  "sha256": "dcfe9b347158b4c5b78ba7975d065290d56f0798c0435a8f0644e583d0bb1354",
+  "recommendation": {
+    "model": "codex/gpt-6.3-astra",
+    "effort": "xhigh"
+  },
+  "response": {
+    "answers": {
+      "depth": {
+        "confidence": 1,
+        "probabilities": {
+          "0": 0.0,
+          "1": 0.0,
+          "2": 1.0,
+          "3": 0.0,
+          "4": 0.0
+        },
+        "score": 2,
+        "type": "score"
+      },
+      "domain": {
+        "choice": "logic",
+        "confidence": 1,
+        "probabilities": {
+          "docs": 0.0,
+          "logic": 1.0,
+          "repair": 0.0,
+          "test": 0.0,
+          "visual": 0.0
+        },
+        "type": "choice"
+      },
+      "risk": {
+        "confidence": 1,
+        "probabilities": {
+          "0": 1.0,
+          "1": 0.0,
+          "2": 0.0
+        },
+        "score": 0,
+        "type": "score"
+      }
+    },
+    "model": "jev-1.14.0"
+  }
+}

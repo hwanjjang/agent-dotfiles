@@ -41,6 +41,36 @@ defines the decision order, `hold`, the refusals, the exception for a routing
 failure and the live `run_node` entry, which reads the coordinator's model and
 effort from its running session.
 
+## Try six-tier routing
+
+To prepare a fresh task on an approved host, pass `--six-tier` with a
+candidate-free brief. For example, a host that verified an unresolved execution
+at tier 4 and cleared the existing retry gates can prepare one exact tier-5
+route:
+
+```sh
+python3 -B -m scripts.assignment_pool "$CONFIG" plan --six-tier --unresolved-tier 4 --task "$BRIEF" > "$TASK"
+python3 -B -m skills.sdlc.scripts.route_assignment "$TASK" --catalog "$CONFIG" --check
+```
+
+Both commands refresh the host catalog. For ordinary work omit the modifier.
+For a separate benchmark use `--evaluation-tier 5` or `--evaluation-tier 6`.
+See the [six-tier contract](../../../skills/sdlc/references/assignment-routing.md#opt-in-to-six-tier-routing)
+for the eligible pairs and escalation stops. Omit `--six-tier` to use the
+default four-tier pool.
+
+Try the synthetic retry offline with its recorded typed response:
+
+```sh
+RECORD=docs/guides/jev-routing/six-tier-retry.json
+python3 -B -m skills.sdlc.scripts.route_assignment "$RECORD" --replay --coordinator codex/gpt-6.2-sol high
+python3 -B -m skills.sdlc.scripts.route_assignment "$RECORD" --replay --coordinator codex/gpt-6.2-sol xhigh
+```
+
+Both routes use effective floor `5` and recommend Astra 6.3 at `xhigh`.
+The tier-4 coordinator delegates. The tier-5 coordinator fills the plan
+directly. For an explicit evaluation, dispatch the reserved recommendation.
+
 ## Audit a synthetic cohort
 
 ```sh
@@ -58,6 +88,7 @@ private and compare only matched cohorts with complete cost coverage.
 
 ## Rebuild the walkthrough
 
-The captures show actual local commands and their synthetic results. Use the
+The captures show actual local commands and their synthetic results. The
+six-tier capture renders the commands and their stdout in a browser. Use the
 [screenshot manual tools](../../../skills/screenshot-manual/SKILL.md#build-and-verify)
 to rebuild from `manual.json` and inspect each rendered page after changes.

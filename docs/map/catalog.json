@@ -1379,12 +1379,13 @@
       "behavior": [
         "Audit every configured pair by role, quota, host mode and reviewer independence. Keep the inventory local.",
         "Require a fresh, complete ordered pool for grouped preflight or send. Allow percentage drift within eligibility.",
+        "Opt in to six tiers for named automatic pairs, exact-tier escalation after an attested unresolved attempt and separate reserved evaluations.",
         "Assess domain, depth and risk. Apply local group floors and compare costs at similar quality.",
         "Replay the recommendation and verify the actual assignment and outcome.",
         "Export attributed dedicated-session usage offline and report missing costs.",
         "Compare matched local outcomes and external benchmarks within eligible groups.",
         "Evaluate investigation, planning and independent review depth using role-specific checks.",
-        "Decide whether the coordinator fills a planner or researcher stage, delegates it or holds it, by comparing the replayed required group with the coordinator's own group. Replay decides offline, and the live entry decides per node from the running session with a guarded handoff three groups down.",
+        "Compare the coordinator's actual pair with the effective floor for planning and investigation. Reserve the guarded handoff for floor-one investigations and dispatch evaluations to the recommended pair.",
         "Compare implementation depth and quality on held-out cases with fixed risk floors.",
         "Verify autonomous worker attribution and repeated task results before promotion."
       ],
