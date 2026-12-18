@@ -10,10 +10,11 @@ import re
 import sys
 
 if __package__:
-    from . import grouped_routing as grouped, model_effort_router as router
+    from . import grouped_routing as grouped, model_effort_router as router, routing_tiers
 else:
     import grouped_routing as grouped
     import model_effort_router as router
+    import routing_tiers
 
 require, text = router.require, router.text
 
@@ -23,9 +24,9 @@ STAGES = ('triage', 'intent', 'investigation', 'spec', 'design', 'plan', 'test-d
           'build', 'self-verification', 'independent-verification', 'pr-review',
           'correction', 'merge', 'completion')
 RETRY_KIND = 'retry-decision'
-# The roles a coordinator may fill itself, and the effort index that closes the high band.
+# The roles a coordinator may fill itself.
 COORDINATOR_KINDS = ('investigation', 'plan')
-HIGH_BAND = 2
+MEASURED_FIELDS = {'assigned', 'accepted', 'total', 'unit', 'cohort', 'source', 'revision'}
 # The stages whose records list findings (the state helper's finding_list); a test compares them.
 REVIEWED_STAGES = ('plan', 'pr-review')
 RETRY_FACTS = {'version', 'task', 'stage', 'iteration', 'decision', 'receipt_sha256',
@@ -158,9 +159,13 @@ def prepare(task):
     require(isinstance(task, dict) and ('strategy' not in task or task['strategy'] == grouped.STRATEGY),
             'Unknown assignment strategy')
     axes = 'strategy' in task
+    pool = task.get('pool', grouped.POOL)
     if axes:
-        require(task.get('simulation', False) is False and
-                task.get('pool', grouped.POOL) == grouped.POOL, 'Invalid pool or simulation')
+        require(task.get('simulation', False) is False
+                and pool in (grouped.POOL, routing_tiers.SIX_TIER_POOL), 'Invalid pool or simulation')
+    else:
+        require(pool != routing_tiers.SIX_TIER_POOL and not routing_tiers.LOCAL_KEYS & task.keys(),
+                'Six-tier metadata requires grouped routing')
     kinds = grouped.ROLES if axes else ('build', 'review', 'design-review')
     require(text(task.get('kind')) and task['kind'] in kinds
             and task.get('scope') in ('task', 'issue')
@@ -180,6 +185,8 @@ def prepare(task):
         require(text(task.get('author')) and text(task.get('provider'))
                 and task['author'] in FAMILIES and task['provider'] in FAMILIES
                 and task['author'] != task['provider'], 'Resolve an independent provider')
+    if axes:
+        routing_tiers.target_tier(task)
     rows = task.get('candidates')
     require(isinstance(rows, list) and rows, 'No eligible candidates')
     pairs = set()
@@ -191,10 +198,12 @@ def prepare(task):
                 'Missing capabilities or effort')
         vendor = provider(row.get('model'))
         require(not review or vendor == task['provider'], 'Candidate outside reviewer provider')
+        require(routing_tiers.matches_evaluation(task, row['model']), 'Candidate outside evaluation model')
+        require(routing_tiers.matches_builder(task, vendor), 'Candidate outside retained builder provider')
         pair = row['model'], row['effort']
         require(pair not in pairs, 'Duplicate model and effort')
         pairs.add(pair)
-        measured |= bool({'assigned', 'accepted', 'total', 'unit', 'cohort', 'source', 'revision'} & row.keys())
+        measured |= bool(MEASURED_FIELDS & row.keys())
         if not axes:
             options[f'c{i}'] = {k: row[k] for k in ('capabilities', 'effort')}
     gap = task.get('gap_pp', 0)
@@ -271,9 +280,12 @@ def preflight(task, catalog_path=None):
         retry_consistency(task['facts'])
     if 'strategy' in task:
         require(__package__ == 'skills.sdlc.scripts' and catalog_path is not None
-                and task.get('pool') == grouped.POOL,
+                and task.get('pool') in (grouped.POOL, routing_tiers.SIX_TIER_POOL),
                 'Grouped routing requires the repository module, --catalog and a complete ordered pool')
         from scripts import assignment_pool
+        if routing_tiers.target_tier(task, fresh=True) is not None:
+            require(not any(MEASURED_FIELDS & row.keys() for row in task['candidates']),
+                    'Measured candidate rows are replay only for upper-tier routes')
         grouped.pair_evidence.fresh(task)
         assignment_pool.check(router.read_json(catalog_path), task)
     else:
@@ -315,10 +327,9 @@ def replay(record):
 def coordinator_decision(record, model, effort):
     """Whether the coordinator fills a planner or researcher role, delegates it or holds it.
 
-    Offline: replays the record and compares its required group with the coordinator's group.
-    Direct at or above the required group. Below it, or unrated, delegate, or hold without a
-    recommendation. Only coordinator_node.run_node, with a guard, delegates three groups down.
-    Repository module only; the group table lives in the pool audit, imported after the guard.
+    Offline: compare the replayed effective floor with the coordinator's actual pair.
+    Delegate evaluations to the recommended pair. The live entry alone can apply a guard.
+    Repository module only.
     """
     require(__package__ == 'skills.sdlc.scripts', 'Coordinator routing requires the repository module')
     task = record.get('task') if isinstance(record, dict) else None
@@ -327,12 +338,9 @@ def coordinator_decision(record, model, effort):
     provider(model)
     require(text(effort) and effort == effort.strip(), 'Invalid coordinator effort')
     recommendation = replay(record)
-    floor = grouped.minimum(prepare(task), record['response'])
-    from scripts import assignment_pool
-    band = assignment_pool.BANDS.get(model.split('/')[1])
-    rank = assignment_pool.EFFORTS.index(effort) if effort in assignment_pool.EFFORTS else None
-    tier = None if band is None or rank is None else band[min(HIGH_BAND, rank)]
-    if tier is not None and tier >= floor:
+    floor = grouped.effective_floor(task, prepare(task), record['response'])
+    tier = routing_tiers.rate(model, effort, six_tier=task.get('pool') == routing_tiers.SIX_TIER_POOL)
+    if 'evaluation_tier' not in task and tier is not None and tier >= floor:
         action = 'direct'
     else:
         action = 'delegate' if recommendation is not None else 'hold'

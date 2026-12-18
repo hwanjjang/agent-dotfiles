@@ -5,6 +5,7 @@ from datetime import date
 import pair_evidence as evidence
 import route_assignment as route
 from test_grouped_routing import task, response
+from test_route_assignment import six_tier_task
 
 
 def fixture():
@@ -31,6 +32,19 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(route.decide(t, response(3))['model'], 'codex/gpt-6.3-astra')
         t['candidates'][-1]['remainingPct'] = 0
         self.assertEqual(route.decide(t, response(1))['model'], 'codex/gpt-6.1-terra')
+
+    def test_six_tier_evidence_stays_within_ordinary_eligible_options(self):
+        t = fixture()
+        t.update(pool='all-pairs-v2')
+        t['candidates'][2:4] = []
+        self.assertEqual(route.decide(t, response(1))['model'], 'claude/claude-sonnet-5-5')
+        t['candidates'].pop()
+        self.assertEqual(route.decide(t, response(1))['model'], 'codex/gpt-6.1-terra')
+        for context in (dict(unresolved_tier=4), dict(evaluation_tier=6)):
+            upper = six_tier_task('build', **context)
+            upper['evidence'] = t['evidence']
+            with self.assertRaises(ValueError):
+                route.prepare(upper)
 
     def test_internal_results_outrank_index_and_hold(self):
         t = fixture()

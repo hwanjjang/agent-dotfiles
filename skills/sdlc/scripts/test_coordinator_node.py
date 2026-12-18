@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_route_assignment import grouped_task, saved_record, typed_answer
+from test_route_assignment import grouped_task, saved_record, six_tier_task, typed_answer
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
@@ -144,6 +144,20 @@ class RunNodeTests(unittest.TestCase):
                 result, calls = self.run_node(path, stage)
                 self.expect(result, 'direct', GOOD, ['direct'])
                 self.assertEqual(calls.log, [('direct',)])
+
+    def test_upper_coordinator_guard_only_at_investigation_floor_one(self):
+        for effort in ('xhigh', 'max', 'ultra', 'persistent'):
+            self.sessions = [session(effort=effort)]
+            for kind, depth, expected in [('investigation', 0, 'delegate'),
+                                          ('investigation', 1, 'direct'), ('plan', 2, 'direct')]:
+                with self.subTest(effort=effort, kind=kind, depth=depth):
+                    path = self.dir / 'six-tier.json'
+                    record = saved_record(self.route, six_tier_task(kind), typed_answer(depth))
+                    path.write_text(json.dumps(record))
+                    result, _ = self.run_node(path, kind, guard=self.guard(path))
+                    self.expect(result, expected, GOOD, [expected])
+                    result, _ = self.run_node(path, kind)
+                    self.expect(result, 'direct', GOOD, ['direct'])
 
     def test_bad_session_status_refuses_before_any_callback(self):
         path, _ = self.write()

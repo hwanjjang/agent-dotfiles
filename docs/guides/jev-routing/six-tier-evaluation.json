@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "task": {
+    "candidates": [
+      {
+        "model": "antigravity/claude-fable-5-2",
+        "effort": "max",
+        "tier": 6,
+        "supported_efforts": [
+          "xhigh",
+          "max"
+        ],
+        "remainingPct": 25
+      }
+    ],
+    "checks": [
+      "The plan names each file to change.",
+      "The plan lists a test for each edge case."
+    ],
+    "kind": "plan",
+    "revision": "example-v1",
+    "scope": "task",
+    "strategy": "grouped-v1",
+    "summary": "Plan a bounded change to how a client retries an upload after a disconnect.",
+    "task_id": "example-evaluation",
+    "pool": "all-pairs-v2",
+    "evaluation_tier": 6,
+    "evaluation_model": "fable"
+  },
+  "sha256": "50e3c230577d5062d80f8c19cb2de5ad421d0cf8d9aa4940fecb01be3c4b325d",
+  "recommendation": {
+    "model": "antigravity/claude-fable-5-2",
+    "effort": "max"
+  },
+  "response": {
+    "answers": {
+      "depth": {
+        "confidence": 1,
+        "probabilities": {
+          "0": 0.0,
+          "1": 0.0,
+          "2": 1.0,
+          "3": 0.0,
+          "4": 0.0
+        },
+        "score": 2,
+        "type": "score"
+      },
+      "domain": {
+        "choice": "logic",
+        "confidence": 1,
+        "probabilities": {
+          "docs": 0.0,
+          "logic": 1.0,
+          "repair": 0.0,
+          "test": 0.0,
+          "visual": 0.0
+        },
+        "type": "choice"
+      },
+      "risk": {
+        "confidence": 1,
+        "probabilities": {
+          "0": 1.0,
+          "1": 0.0,
+          "2": 0.0
+        },
+        "score": 0,
+        "type": "score"
+      }
+    },
+    "model": "jev-1.14.0"
+  }
+}

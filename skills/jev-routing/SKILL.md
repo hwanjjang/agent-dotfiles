@@ -60,14 +60,29 @@ python3 -m skills.sdlc.scripts.route_assignment "$TASK" --catalog "$CONFIG" --ch
 
 The catalog enumerates configured families, resolving each launcher's latest
 release. Inspect every exclusion, including a placeholder for a missing family.
-Keep review-only entries out of non-review roles. The simulation flag shows
-their hypothetical availability and cannot produce a dispatch task.
+For ordinary routing, reserve review-only entries for code and design reviews.
+The simulation flag shows hypothetical review-only availability and cannot
+produce a dispatch task.
 Apply the [catalog mode and manual-only rules](../../docs/guides/model-effort-router/README.md#live-paseo-catalog).
 Unknown or exhausted quota and unrated releases or efforts are ineligible. The
 optional reserve is a percentage, zero by default.
 A newly introduced family needs explicit catalog review.
 
-The pilot fixes four provisional bands for each exact pair. Within the lowest
+Use [six-tier routing](../sdlc/references/assignment-routing.md#opt-in-to-six-tier-routing)
+only when the host explicitly selects `--six-tier`. For an unresolved attempt
+that failed acceptance and passed the retry gates, attest its executed tier
+with `--unresolved-tier`. For a build retry at tier 5 or 6, also declare
+`--builder-provider` after verifying the vendor of all retained authored
+changes or confirming a clean attempt. Hold when the declaration or capacity
+cannot be verified.
+
+For an isolated benchmark, use `--evaluation-tier` with an optional
+`--evaluation-model astra|fable` pin and dispatch the reserved recommendation.
+New upper-tier routes prefer eligible Astra pairs to eligible Fable pairs.
+Keep the modifier, controls and order local. Follow the contract's exact-tier,
+independence and replay rules.
+
+The default pilot fixes four provisional bands for each exact pair. Within the lowest
 qualifying band prefer efforts within budget (low, medium, high, high), then
 the standard text price for 1,000 uncached input and 200 output tokens, then
 lower effort and stable model ID. This synthetic workload is a tie-breaker for
@@ -75,7 +90,7 @@ a cold start. It misses differences in token volume, retries and task success.
 Inspect concentration and validate against held-out results. Never promote
 a policy using simulated selections alone.
 
-For measured comparisons attach a complete [comparable cohort](../../docs/guides/model-effort-router/README.md#prepare-one-comparable-group)
+For ordinary measured comparisons attach a complete [comparable cohort](../../docs/guides/model-effort-router/README.md#prepare-one-comparable-group)
 to every candidate. Keep the role, workload, test harness and retry budget fixed.
 For a historical fixed-pool experiment without `pool`, preserve the original
 candidate order, integer `tier` from 1 to 4, `remainingPct` and `supported_efforts`.

@@ -2,6 +2,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import io
 import json
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -9,7 +11,7 @@ import unittest
 
 import route_assignment as route
 import grouped_routing as grouped
-from test_route_assignment import ticket
+from test_route_assignment import saved_record, six_tier_task, ticket
 
 
 def task(kind='build'):
@@ -125,6 +127,142 @@ class GroupedTests(unittest.TestCase):
         for invalid in [None, {}, dict(t['handoff'], remaining=''), dict(t['handoff'], raw='x')]:
             with self.assertRaises(ValueError):
                 route.prepare(dict(t, handoff=invalid))
+
+    def test_six_tier_keeps_transition_local_and_uses_exact_target(self):
+        for prior, effort in [(4, 'xhigh'), (5, 'max')]:
+            t = six_tier_task(unresolved_tier=prior)
+            legacy = dict(t, pool='all-pairs-v1', candidates=task('plan')['candidates'])
+            del legacy['unresolved_tier']
+            self.assertEqual(route.prepare(t), route.prepare(legacy))
+            for depth in (0, 2, 4):
+                with self.subTest(prior=prior, depth=depth):
+                    saved = saved_record(route, t, response(depth))
+                    self.assertEqual(saved['version'], 1)
+                    self.assertEqual(route.replay(saved), dict(model='codex/gpt-6.3-astra', effort=effort))
+
+    def test_six_tier_refuses_invalid_transition_and_pair_at_binding(self):
+        t = six_tier_task(unresolved_tier=4)
+        row = t['candidates'][0]
+        bad_pairs = [
+            dict(row, tier=4), dict(row, tier=5.0), dict(row, effort='max', tier=6, supported_efforts=['max']),
+            dict(row, effort='ultra', tier=6, supported_efforts=['ultra']),
+            dict(row, model='codex/gpt-6.2-sol'), dict(row, model='codex/gpt-7-astra'),
+            dict(row, remainingPct=0), dict(row, supported_efforts=['max']),
+        ]
+        for bad in [dict(t, candidates=[r]) for r in bad_pairs] + [
+            dict(t, evaluation_tier=5), dict(t, unresolved_tier=None),
+            dict(t, unresolved_tier=4.0), dict(t, unresolved_tier=True), dict(t, unresolved_tier='4'),
+            dict(t, unresolved_tier=6), dict(t, simulation=True), dict(t, pool='all-pairs-v1'),
+            dict(task(), evaluation_tier=6), dict(ticket(), pool='all-pairs-v2'),
+            dict(ticket(), unresolved_tier=4), dict(six_tier_task(), candidates=[row]),
+        ]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                route.binding(bad)
+
+    def test_six_tier_live_preflight_stops_on_capacity_change(self):
+        from scripts import paseo_pair_catalog
+        t = six_tier_task(unresolved_tier=4)
+        row = dict(model='codex/gpt-6.3-astra', efforts=['xhigh'], remainingPct=12,
+                   modeCeiling='full-access', reviewOnly=True)
+        from skills.sdlc.scripts import route_assignment as module
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(paseo_pair_catalog, 'snapshot', return_value=[row]) as snapshot, \
+             patch.object(module.router, 'send', return_value=response(3)) as send:
+            catalog = Path(tmp) / 'catalog.json'
+            catalog.write_text('{}')
+            path = Path(tmp) / 'route.json'
+            written = module.route(t, path, catalog_path=catalog)
+            self.assertEqual(route.replay(written), dict(model=row['model'], effort='xhigh'))
+            send.reset_mock()
+            snapshot.return_value = [dict(row, efforts=['max'])]
+            with self.assertRaises(ValueError):
+                module.route(t, path.with_name('bad.json'), catalog_path=catalog)
+            send.assert_not_called()
+            self.assertFalse(path.with_name('bad.json').exists())
+
+    def test_historical_fable_first_build_keeps_binding_and_standalone_replay(self):
+        t = dict(six_tier_task('build', unresolved_tier=4), readiness=ticket()['readiness'])
+        t['candidates'].insert(0, dict(t['candidates'][0], model='claude/claude-fable-5-2'))
+        record = dict(version=1, task=t, response=response(3),
+                      recommendation=dict(model='claude/claude-fable-5-2', effort='xhigh'),
+                      sha256='4771edaca5c286b78a4b49e33829ac4f6ce7c4525f0b52332fb4394fe88116a1')
+        self.assertEqual(route.replay(record), record['recommendation'])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'route.json'
+            path.write_text(json.dumps(record))
+            result = subprocess.run([sys.executable, '-B', route.__file__, str(path), '--replay'],
+                                    check=True, capture_output=True, text=True)
+        self.assertEqual(json.loads(result.stdout), record['recommendation'])
+
+    def test_controls_are_local_bound_and_require_aligned_candidates(self):
+        for tier in (5, 6):
+            t = six_tier_task(evaluation_tier=tier)
+            astra = t['candidates'][0]
+            fable = dict(astra, model='antigravity/claude-fable-5-2')
+            for pin, row in [('astra', astra), ('fable', fable)]:
+                pinned = dict(t, candidates=[row], evaluation_model=pin)
+                self.assertEqual(route.prepare(pinned), route.prepare(t))
+                self.assertNotEqual(route.binding(pinned),
+                                    route.binding(dict(t, candidates=[row])))
+                record = saved_record(route, pinned, response(3))
+                self.assertEqual(route.replay(record), dict(model=row['model'], effort=row['effort']))
+                for invalid in (dict(pinned, evaluation_model=None), dict(pinned, candidates=[astra, fable]),
+                                dict(pinned, builder_provider='none'),
+                                dict(pinned, pool='all-pairs-v1'), dict(ticket(), evaluation_model=pin)):
+                    with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                        route.binding(invalid)
+            build = dict(six_tier_task('build', unresolved_tier=tier - 1),
+                         readiness=ticket()['readiness'], builder_provider='anthropic', candidates=[fable])
+            self.assertEqual(route.replay(saved_record(route, build, response(3)))['model'], fable['model'])
+            for invalid in (dict(build, candidates=[astra]), dict(build, builder_provider='google'),
+                            dict(build, builder_provider=None), dict(ticket(), builder_provider='none'),
+                            dict(build, kind='plan')):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    route.binding(invalid)
+
+    def test_upper_preflight_refuses_stale_order_capacity_and_measured_input(self):
+        from scripts import assignment_pool, paseo_pair_catalog
+        from skills.sdlc.scripts import route_assignment as module
+        astra = dict(model='codex/gpt-6.3-astra', efforts=['xhigh'], remainingPct=12,
+                     modeCeiling='full-access')
+        fable = dict(astra, model='antigravity/claude-fable-5-2')
+        rows = [fable, astra]
+
+        def prepared(kind, **controls):
+            audit = assignment_pool.audit(rows, kind, six_tier=True, **controls)
+            return dict(six_tier_task(kind, **controls), readiness=ticket()['readiness'],
+                        candidates=audit['candidates'])
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(paseo_pair_catalog, 'snapshot', return_value=rows) as snapshot, \
+             patch.object(module.router, 'send', return_value=response(3)) as send:
+            catalog = Path(tmp) / 'catalog.json'
+            path = Path(tmp) / 'route.json'
+            catalog.write_text('{}')
+            clean = prepared('build', unresolved_tier=4, builder_provider='none')
+            stale = dict(clean, candidates=list(reversed(clean['candidates'])))
+            missing = {key: val for key, val in clean.items() if key != 'builder_provider'}
+            measured = dict(clean, candidates=[dict(row, unit='credits', assigned=100, accepted=95,
+                            total=2 - i, cohort='synthetic', source='synthetic', revision='r1', scope='task')
+                            for i, row in enumerate(clean['candidates'])])
+            self.assertEqual(route.replay(saved_record(route, measured, response(3)))['model'],
+                             fable['model'])
+            for invalid in (stale, missing, measured):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    module.route(invalid, path, catalog_path=catalog)
+            send.assert_not_called()
+            self.assertFalse(path.exists())
+            self.assertEqual(module.route(clean, path, catalog_path=catalog)['recommendation']['model'],
+                             astra['model'])
+            send.reset_mock()
+            pinned = prepared('plan', evaluation_tier=5, evaluation_model='astra')
+            retained = prepared('build', unresolved_tier=4, builder_provider='openai')
+            snapshot.return_value = [fable, dict(astra, remainingPct=0)]
+            for task in (pinned, retained, clean):
+                with self.subTest(task=task), self.assertRaises(ValueError):
+                    module.route(task, path.with_name('stale.json'), catalog_path=catalog)
+            send.assert_not_called()
+            self.assertFalse(path.with_name('stale.json').exists())
 
     def test_simulated_or_unchecked_pool_cannot_be_sent(self):
         t = task()
