@@ -54,7 +54,32 @@ python3 -B -m skills.sdlc.scripts.route_assignment "$TASK" --catalog "$CONFIG" -
 ```
 
 Both commands refresh the host catalog. For ordinary work omit the modifier.
-For a separate benchmark use `--evaluation-tier 5` or `--evaluation-tier 6`.
+At the requested upper tier, the pool puts eligible Astra pairs first and
+keeps eligible Fable pairs at the same tier. A build retry also needs the
+verified provider of all retained authored changes. For example, keep an
+Anthropic build on Anthropic at tier 6:
+
+```sh
+python3 -B -m scripts.assignment_pool "$CONFIG" build --six-tier --unresolved-tier 5 --builder-provider anthropic --task "$BRIEF" > "$TASK"
+```
+
+Use `--builder-provider none` only for a verified clean retry. A mixed or
+unknown provider, or insufficient capacity from the declared provider,
+puts the build on hold.
+
+For an isolated benchmark, use `--evaluation-tier 5` or `--evaluation-tier 6`.
+Add `--evaluation-model astra` or `--evaluation-model fable` to require an
+eligible pair for that release. For example, pin Fable at `max`:
+
+```sh
+python3 -B -m scripts.assignment_pool "$CONFIG" plan --six-tier --evaluation-tier 6 --evaluation-model fable --task "$BRIEF" > "$TASK"
+```
+
+A task file requires a matching brief for its role. Inspect the audit without
+`--task` to see each excluded pair and its reason. Check a prepared task
+against fresh inventory before dispatch. Hold if the pin or retained
+provider has lost capacity.
+
 See the [six-tier contract](../../../skills/sdlc/references/assignment-routing.md#opt-in-to-six-tier-routing)
 for the eligible pairs and escalation stops. Omit `--six-tier` to use the
 default four-tier pool.
@@ -69,7 +94,17 @@ python3 -B -m skills.sdlc.scripts.route_assignment "$RECORD" --replay --coordina
 
 Both routes use effective floor `5` and recommend Astra 6.3 at `xhigh`.
 The tier-4 coordinator delegates. The tier-5 coordinator fills the plan
-directly. For an explicit evaluation, dispatch the reserved recommendation.
+directly. Replay the pinned synthetic evaluation with a coordinator that has
+the same pair:
+
+```sh
+RECORD=docs/guides/jev-routing/six-tier-evaluation.json
+python3 -B -m skills.sdlc.scripts.route_assignment "$RECORD" --replay --coordinator antigravity/claude-fable-5-2 max
+```
+
+This prints `"action": "delegate"` with floor `6` and the pinned Fable pair.
+The separate benchmark always delegates. Keep the producing revision with
+records that use either new control.
 
 ## Audit a synthetic cohort
 
@@ -89,6 +124,8 @@ private and compare only matched cohorts with complete cost coverage.
 ## Rebuild the walkthrough
 
 The captures show actual local commands and their synthetic results. The
-six-tier capture renders the commands and their stdout in a browser. Use the
+six-tier captures render CLI output in a browser. The upper-tier build example
+uses a local substitute for Paseo inventory, including a Codex Astra and an
+Antigravity Fable. Use the
 [screenshot manual tools](../../../skills/screenshot-manual/SKILL.md#build-and-verify)
 to rebuild from `manual.json` and inspect each rendered page after changes.

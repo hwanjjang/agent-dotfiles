@@ -98,19 +98,23 @@ class AssignmentPool(unittest.TestCase):
                         expected = {(family[1][0], effort, tier) for key, family in models.items()
                                     if key != 'google' and (not review or vendor == key)}
                         for options in (dict(unresolved_tier=tier - 1), dict(evaluation_tier=tier)):
+                            if role == 'build' and 'unresolved_tier' in options:
+                                options['builder_provider'] = 'none'
                             actual = pool.audit(*args, six_tier=True, **options)
                             self.assertEqual(upper(actual), expected)
                             self.assertEqual(len(actual['candidates']), len(expected))
 
     def test_upper_audit_does_not_relax_admission_or_skip_a_tier(self):
         astra = entry('codex/gpt-6.3-astra', ('xhigh', 'max'), reviewOnly=True)
-        options = dict(six_tier=True, unresolved_tier=4, reserve=5)
+        options = dict(six_tier=True, unresolved_tier=4, reserve=5, builder_provider='none')
         accepted = pool.audit([astra], 'build', **options)
         self.assertEqual([r['effort'] for r in accepted['candidates']], ['xhigh'])
         for change in (dict(modeCeiling='auto'), dict(remainingPct=4),
                        dict(explicitBuilderOnly=True), dict(efforts=['max'])):
             self.assertFalse(pool.audit([dict(astra, **change)], 'build', **options)['candidates'])
-        self.assertFalse(pool.audit([astra], 'review', 'openai', 'anthropic', **options)['candidates'])
+        review = pool.audit([astra], 'review', 'openai', 'anthropic',
+                            six_tier=True, unresolved_tier=4, reserve=5)
+        self.assertFalse(review['candidates'])
         with self.assertRaisesRegex(ValueError, 'reassess'):
             pool.audit([astra], 'build', six_tier=True, unresolved_tier=6)
         for bad in (dict(unresolved_tier=4), dict(six_tier=True, unresolved_tier=4.0),
@@ -119,6 +123,69 @@ class AssignmentPool(unittest.TestCase):
                     dict(six_tier=True, evaluation_tier=5, explore=True)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 pool.audit([astra], 'build', **bad)
+
+    def test_upper_preference_only_ranks_eligible_reserved_pairs(self):
+        astra = entry('codex/gpt-6.3-astra', ('xhigh', 'max'), reviewOnly=True)
+        fable = entry('claude/claude-fable-5-2', ('xhigh', 'max'), modeCeiling='bypassPermissions')
+        for tier, effort in ((5, 'xhigh'), (6, 'max')):
+            for modifier in (dict(unresolved_tier=tier - 1), dict(evaluation_tier=tier)):
+                def candidates(rows):
+                    return [(row['model'], row['effort']) for row in
+                            pool.audit(rows, 'plan', six_tier=True, reserve=5, **modifier)['candidates']]
+
+                expected = [(astra['model'], effort), (fable['model'], effort)]
+                self.assertEqual(candidates([fable, astra]), expected)
+                self.assertEqual(candidates([astra, fable]), expected)
+                for blocked in (dict(remainingPct=4), dict(modeCeiling='auto'),
+                                dict(explicitBuilderOnly=True), dict(efforts=[])):
+                    self.assertEqual(candidates([dict(astra, **blocked), fable]), expected[1:])
+                    self.assertEqual(candidates([dict(astra, **blocked)]), [])
+                self.assertEqual(candidates([astra]), expected[:1])
+
+    def test_upper_controls_filter_by_release_and_actual_provider(self):
+        astra = entry('codex/gpt-6.3-astra', ('xhigh', 'max'))
+        fable = entry('claude/claude-fable-5-2', ('xhigh', 'max'), modeCeiling='bypassPermissions')
+        alias = entry('antigravity/claude-fable-5-2', ('xhigh', 'max'), reviewOnly=True)
+        rows = [fable, astra, alias]
+        for tier, effort in ((5, 'xhigh'), (6, 'max')):
+            for release, expected in [('astra', [astra]), ('fable', [alias, fable])]:
+                audit = pool.audit(rows, 'investigation', six_tier=True,
+                                  evaluation_tier=tier, evaluation_model=release)
+                self.assertEqual([(r['model'], r['effort']) for r in audit['candidates']],
+                                 [(r['model'], effort) for r in expected])
+                self.assertIn('evaluation-model', {r['reason'] for r in audit['excluded']})
+            for vendor, expected in [('openai', [astra]), ('anthropic', [alias, fable]),
+                                     ('google', []), ('none', [astra, alias, fable])]:
+                audit = pool.audit(rows, 'build', six_tier=True,
+                                  unresolved_tier=tier - 1, builder_provider=vendor)
+                self.assertEqual([r['model'] for r in audit['candidates']], [r['model'] for r in expected])
+                if vendor != 'none':
+                    self.assertIn('builder-provider', {r['reason'] for r in audit['excluded']})
+            for role in ('review', 'design-review'):
+                audit = pool.audit(rows, role, 'anthropic', 'openai', six_tier=True,
+                                  evaluation_tier=tier, evaluation_model='fable')
+                self.assertEqual(audit['candidates'], [])
+                self.assertIn('author', {r['reason'] for r in audit['excluded']})
+
+    def test_upper_control_scope_and_types(self):
+        for kind, context in (
+            ('build', dict(unresolved_tier=4)),
+            ('build', dict(unresolved_tier=4, builder_provider=None)),
+            ('build', dict(unresolved_tier=4, builder_provider='mixed')),
+            ('build', dict(unresolved_tier=4, builder_provider=['openai'])),
+            ('build', dict(unresolved_tier=4, builder_provider='antigravity')),
+            ('build', dict(evaluation_tier=5, builder_provider='none')),
+            ('build', dict(builder_provider='none')),
+            ('plan', dict(unresolved_tier=4, builder_provider='none')),
+            ('plan', dict(unresolved_tier=4, evaluation_model='astra')),
+            ('plan', dict(evaluation_model='fable')),
+            ('plan', dict(evaluation_tier=6, evaluation_model=None)),
+            ('plan', dict(evaluation_tier=6, evaluation_model='opus')),
+            ('plan', dict(evaluation_tier=6, evaluation_model=['fable'])),
+            ('plan', dict(evaluation_tier=5, evaluation_model='fable', explore=True)),
+        ):
+            with self.subTest(kind=kind, context=context), self.assertRaises(ValueError):
+                pool.audit([], kind, six_tier=True, **context)
 
     def test_cli_prepares_versioned_task_and_refresh_checks_exact_pool(self):
         astra = entry('codex/gpt-6.3-astra', ('xhigh', 'max'), reviewOnly=True)
@@ -138,6 +205,12 @@ class AssignmentPool(unittest.TestCase):
             self.assertEqual((task['pool'], task['unresolved_tier']), ('all-pairs-v2', 4))
             self.assertEqual([r['effort'] for r in task['candidates']], ['xhigh'])
             pool.check({}, task)
+            flags = ['--six-tier', '--evaluation-tier', '5', '--evaluation-model']
+            pinned = run(flags + ['astra'])
+            self.assertEqual(pinned['evaluation_model'], 'astra')
+            pool.check({}, pinned)
+            with self.assertRaises(SystemExit):
+                run(flags + ['fable'])
             snapshot.return_value = [dict(astra, efforts=['max'])]
             with self.assertRaises(ValueError):
                 pool.check({}, task)
@@ -146,6 +219,8 @@ class AssignmentPool(unittest.TestCase):
                 (['--unresolved-tier', '4'], brief),
                 (['--six-tier', '--unresolved-tier', '4', '--evaluation-tier', '5'], brief),
                 (['--six-tier', '--evaluation-tier', '5'], dict(brief, unresolved_tier=4)),
+                (['--six-tier', '--evaluation-tier', '5'], dict(brief, evaluation_model=None)),
+                (['--six-tier', '--unresolved-tier', '4'], dict(brief, builder_provider='none')),
             ):
                 with self.subTest(flags=flags, payload=payload), self.assertRaises(SystemExit):
                     run(flags, payload)

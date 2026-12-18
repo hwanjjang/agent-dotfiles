@@ -1379,7 +1379,7 @@
       "behavior": [
         "Audit every configured pair by role, quota, host mode and reviewer independence. Keep the inventory local.",
         "Require a fresh, complete ordered pool for grouped preflight or send. Allow percentage drift within eligibility.",
-        "Opt in to six tiers for named automatic pairs, exact-tier escalation after an attested unresolved attempt and separate reserved evaluations.",
+        "Opt in to six tiers. Prefer eligible Astra at exact upper tiers, preserve the verified provider of retained build changes and allow a release pin in an isolated evaluation.",
         "Assess domain, depth and risk. Apply local group floors and compare costs at similar quality.",
         "Replay the recommendation and verify the actual assignment and outcome.",
         "Export attributed dedicated-session usage offline and report missing costs.",

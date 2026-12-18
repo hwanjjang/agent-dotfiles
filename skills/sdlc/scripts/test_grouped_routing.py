@@ -2,6 +2,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import io
 import json
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -177,6 +179,90 @@ class GroupedTests(unittest.TestCase):
                 module.route(t, path.with_name('bad.json'), catalog_path=catalog)
             send.assert_not_called()
             self.assertFalse(path.with_name('bad.json').exists())
+
+    def test_historical_fable_first_build_keeps_binding_and_standalone_replay(self):
+        t = dict(six_tier_task('build', unresolved_tier=4), readiness=ticket()['readiness'])
+        t['candidates'].insert(0, dict(t['candidates'][0], model='claude/claude-fable-5-2'))
+        record = dict(version=1, task=t, response=response(3),
+                      recommendation=dict(model='claude/claude-fable-5-2', effort='xhigh'),
+                      sha256='4771edaca5c286b78a4b49e33829ac4f6ce7c4525f0b52332fb4394fe88116a1')
+        self.assertEqual(route.replay(record), record['recommendation'])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'route.json'
+            path.write_text(json.dumps(record))
+            result = subprocess.run([sys.executable, '-B', route.__file__, str(path), '--replay'],
+                                    check=True, capture_output=True, text=True)
+        self.assertEqual(json.loads(result.stdout), record['recommendation'])
+
+    def test_controls_are_local_bound_and_require_aligned_candidates(self):
+        for tier in (5, 6):
+            t = six_tier_task(evaluation_tier=tier)
+            astra = t['candidates'][0]
+            fable = dict(astra, model='antigravity/claude-fable-5-2')
+            for pin, row in [('astra', astra), ('fable', fable)]:
+                pinned = dict(t, candidates=[row], evaluation_model=pin)
+                self.assertEqual(route.prepare(pinned), route.prepare(t))
+                self.assertNotEqual(route.binding(pinned),
+                                    route.binding(dict(t, candidates=[row])))
+                record = saved_record(route, pinned, response(3))
+                self.assertEqual(route.replay(record), dict(model=row['model'], effort=row['effort']))
+                for invalid in (dict(pinned, evaluation_model=None), dict(pinned, candidates=[astra, fable]),
+                                dict(pinned, builder_provider='none'),
+                                dict(pinned, pool='all-pairs-v1'), dict(ticket(), evaluation_model=pin)):
+                    with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                        route.binding(invalid)
+            build = dict(six_tier_task('build', unresolved_tier=tier - 1),
+                         readiness=ticket()['readiness'], builder_provider='anthropic', candidates=[fable])
+            self.assertEqual(route.replay(saved_record(route, build, response(3)))['model'], fable['model'])
+            for invalid in (dict(build, candidates=[astra]), dict(build, builder_provider='google'),
+                            dict(build, builder_provider=None), dict(ticket(), builder_provider='none'),
+                            dict(build, kind='plan')):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    route.binding(invalid)
+
+    def test_upper_preflight_refuses_stale_order_capacity_and_measured_input(self):
+        from scripts import assignment_pool, paseo_pair_catalog
+        from skills.sdlc.scripts import route_assignment as module
+        astra = dict(model='codex/gpt-6.3-astra', efforts=['xhigh'], remainingPct=12,
+                     modeCeiling='full-access')
+        fable = dict(astra, model='antigravity/claude-fable-5-2')
+        rows = [fable, astra]
+
+        def prepared(kind, **controls):
+            audit = assignment_pool.audit(rows, kind, six_tier=True, **controls)
+            return dict(six_tier_task(kind, **controls), readiness=ticket()['readiness'],
+                        candidates=audit['candidates'])
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(paseo_pair_catalog, 'snapshot', return_value=rows) as snapshot, \
+             patch.object(module.router, 'send', return_value=response(3)) as send:
+            catalog = Path(tmp) / 'catalog.json'
+            path = Path(tmp) / 'route.json'
+            catalog.write_text('{}')
+            clean = prepared('build', unresolved_tier=4, builder_provider='none')
+            stale = dict(clean, candidates=list(reversed(clean['candidates'])))
+            missing = {key: val for key, val in clean.items() if key != 'builder_provider'}
+            measured = dict(clean, candidates=[dict(row, unit='credits', assigned=100, accepted=95,
+                            total=2 - i, cohort='synthetic', source='synthetic', revision='r1', scope='task')
+                            for i, row in enumerate(clean['candidates'])])
+            self.assertEqual(route.replay(saved_record(route, measured, response(3)))['model'],
+                             fable['model'])
+            for invalid in (stale, missing, measured):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    module.route(invalid, path, catalog_path=catalog)
+            send.assert_not_called()
+            self.assertFalse(path.exists())
+            self.assertEqual(module.route(clean, path, catalog_path=catalog)['recommendation']['model'],
+                             astra['model'])
+            send.reset_mock()
+            pinned = prepared('plan', evaluation_tier=5, evaluation_model='astra')
+            retained = prepared('build', unresolved_tier=4, builder_provider='openai')
+            snapshot.return_value = [fable, dict(astra, remainingPct=0)]
+            for task in (pinned, retained, clean):
+                with self.subTest(task=task), self.assertRaises(ValueError):
+                    module.route(task, path.with_name('stale.json'), catalog_path=catalog)
+            send.assert_not_called()
+            self.assertFalse(path.with_name('stale.json').exists())
 
     def test_simulated_or_unchecked_pool_cannot_be_sent(self):
         t = task()

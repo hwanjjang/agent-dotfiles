@@ -964,11 +964,18 @@ class CoordinatorDecisionTests(unittest.TestCase):
 
     def test_explicit_evaluation_keeps_reserved_recommendation(self):
         for tier in (5, 6):
-            record = saved_record(self.route, six_tier_task(evaluation_tier=tier), typed_answer(3))
-            actual_pair = record['recommendation']
-            got = self.decide(record, (actual_pair['model'], actual_pair['effort']))
-            self.assertEqual(got, dict(action='delegate', floor=tier, coordinator_tier=tier,
-                                       recommendation=actual_pair))
+            for pin in (None, 'astra', 'fable'):
+                task = six_tier_task(evaluation_tier=tier)
+                if pin is not None:
+                    task['evaluation_model'] = pin
+                if pin == 'fable':
+                    task['candidates'][0]['model'] = 'antigravity/claude-fable-5-2'
+                with self.subTest(tier=tier, pin=pin):
+                    record = saved_record(self.route, task, typed_answer(3))
+                    actual = record['recommendation']
+                    got = self.decide(record, (actual['model'], actual['effort']))
+                    self.assertEqual(got, dict(action='delegate', floor=tier, coordinator_tier=tier,
+                                               recommendation=actual))
 
     # T9
     def test_invalid_model_or_effort_is_refused(self):

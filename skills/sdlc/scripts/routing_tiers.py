@@ -8,6 +8,8 @@ else:
 POOL = 'all-pairs-v1'
 SIX_TIER_POOL = 'all-pairs-v2'
 TRANSITION_KEYS = {'unresolved_tier', 'evaluation_tier'}
+LOCAL_KEYS = TRANSITION_KEYS | {'evaluation_model', 'builder_provider'}
+BUILDER_PROVIDERS = ('openai', 'anthropic', 'google', 'none')
 
 # Provisional low, medium and high bands. These are capability hypotheses.
 BANDS = {
@@ -21,7 +23,7 @@ BANDS = {
 EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
 
 STANDARD_FOUR = {'gpt-6.2-sol', 'claude-opus-5-5', 'gemini-4-neon'}
-RESERVED_RELEASES = {'gpt-6.3-astra', 'claude-fable-5-2'}
+EVALUATION_RELEASES = {'astra': 'gpt-6.3-astra', 'fable': 'claude-fable-5-2'}
 RESERVED_EFFORT = {5: 'xhigh', 6: 'max'}
 
 
@@ -35,9 +37,17 @@ def rate(model, effort, *, six_tier=False):
     return band[min(2, rank)]
 
 
-def target_tier(task):
-    """Resolve the host's explicit transition. None is the ordinary route."""
+def target_tier(task, *, fresh=False):
+    """Validate local controls and resolve the host's explicit transition."""
     keys = TRANSITION_KEYS & task.keys()
+    if 'evaluation_model' in task:
+        pin = task['evaluation_model']
+        require('evaluation_tier' in keys and isinstance(pin, str) and pin in EVALUATION_RELEASES,
+                'Use --evaluation-model astra or fable with --evaluation-tier')
+    build_retry = task.get('kind') == 'build' and 'unresolved_tier' in keys
+    if 'builder_provider' in task:
+        require(build_retry and task['builder_provider'] in BUILDER_PROVIDERS,
+                'Use a declared builder provider only on an unresolved build retry')
     if not keys:
         return None
     require(task.get('pool') == SIX_TIER_POOL and task.get('simulation', False) is False
@@ -46,15 +56,27 @@ def target_tier(task):
         prior = task['unresolved_tier']
         require(type(prior) is int and prior in (4, 5, 6), 'Invalid unresolved tier')
         require(prior < 6, 'Unresolved tier 6: stop and reassess the specification')
+        # Older records bind the candidate order without a provider declaration.
+        require(not fresh or not build_retry or 'builder_provider' in task,
+                'Declare --builder-provider for retained changes or none for a clean build retry')
         return prior + 1
     tier = task['evaluation_tier']
     require(type(tier) is int and tier in RESERVED_EFFORT, 'Invalid evaluation tier')
     return tier
 
 
+def matches_evaluation(task, model):
+    pin = task.get('evaluation_model')
+    return pin is None or model.split('/')[1] == EVALUATION_RELEASES[pin]
+
+
+def matches_builder(task, provider):
+    return task.get('builder_provider') in (None, 'none', provider)
+
+
 def assignable(model, effort, tier, target):
     """Apply the exhaustive upper-pair lists after rating the pair."""
     release = model.split('/')[1]
     if target is not None:
-        return tier == target and release in RESERVED_RELEASES and effort == RESERVED_EFFORT[target]
+        return tier == target and release in EVALUATION_RELEASES.values() and effort == RESERVED_EFFORT[target]
     return tier < 4 or (tier == 4 and release in STANDARD_FOUR and effort == 'high')

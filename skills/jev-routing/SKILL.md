@@ -70,11 +70,17 @@ A newly introduced family needs explicit catalog review.
 
 Use [six-tier routing](../sdlc/references/assignment-routing.md#opt-in-to-six-tier-routing)
 only when the host explicitly selects `--six-tier`. For an unresolved attempt
-that has passed the existing retry gates, attest its executed tier with
-`--unresolved-tier`. For a separate benchmark, use `--evaluation-tier` and
-dispatch the reserved recommendation.
-Keep the selected modifier local. Never combine the two modifiers.
-Follow the contract's exact-tier eligibility and stop rules.
+that failed acceptance and passed the retry gates, attest its executed tier
+with `--unresolved-tier`. For a build retry at tier 5 or 6, also declare
+`--builder-provider` after verifying the vendor of all retained authored
+changes or confirming a clean attempt. Hold when the declaration or capacity
+cannot be verified.
+
+For an isolated benchmark, use `--evaluation-tier` with an optional
+`--evaluation-model astra|fable` pin and dispatch the reserved recommendation.
+New upper-tier routes prefer eligible Astra pairs to eligible Fable pairs.
+Keep the modifier, controls and order local. Follow the contract's exact-tier,
+independence and replay rules.
 
 The default pilot fixes four provisional bands for each exact pair. Within the lowest
 qualifying band prefer efforts within budget (low, medium, high, high), then
@@ -84,7 +90,7 @@ a cold start. It misses differences in token volume, retries and task success.
 Inspect concentration and validate against held-out results. Never promote
 a policy using simulated selections alone.
 
-For measured comparisons attach a complete [comparable cohort](../../docs/guides/model-effort-router/README.md#prepare-one-comparable-group)
+For ordinary measured comparisons attach a complete [comparable cohort](../../docs/guides/model-effort-router/README.md#prepare-one-comparable-group)
 to every candidate. Keep the role, workload, test harness and retry budget fixed.
 For a historical fixed-pool experiment without `pool`, preserve the original
 candidate order, integer `tier` from 1 to 4, `remainingPct` and `supported_efforts`.

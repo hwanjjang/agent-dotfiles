@@ -1,6 +1,6 @@
 {
   "title": "Jev routing pilot",
-  "scenario": "From the repository root, use Python 3.11 or later to replay saved grouped decisions, decide who fills a planning stage and audit a synthetic cohort. All examples use synthetic inputs and run offline without credentials.",
+  "scenario": "From the repository root, use Python 3.11 or later to replay saved decisions and audit a synthetic cohort. The preparation examples show commands for a configured host. Those captures use a local substitute for the inventory and canned Jev answers.",
   "steps": [
     {
       "title": "Replay the saved decision and hold",
@@ -22,6 +22,20 @@
       "screenshot": "six-tier-cli.png",
       "caption": "Browser capture of the two local commands, their actual stdout and their exit statuses.",
       "expected": "Both exit 0 with floor 5 and recommend Astra 6.3 xhigh. The tier-4 coordinator delegates and the tier-5 coordinator fills the plan directly."
+    },
+    {
+      "title": "Prepare a pinned tier-6 evaluation",
+      "instruction": "With a synthetic plan brief, pin Fable using --evaluation-tier 6 --evaluation-model fable. Replay the saved six-tier-evaluation.json example with the same pair as the coordinator.",
+      "screenshot": "six-tier-evaluation.png",
+      "caption": "Local CLI output with a synthetic inventory. The pool output shows only model and effort.",
+      "expected": "The prepared task contains Fable at max. Replay delegates the evaluation even when the coordinator has the same pair. An unavailable pin leaves the task on hold."
+    },
+    {
+      "title": "Keep the provider of retained build changes",
+      "instruction": "For a build that failed acceptance at tier 4, pass --unresolved-tier 4 and --builder-provider with the verified vendor. Use none only for a verified clean attempt.",
+      "screenshot": "six-tier-builder.png",
+      "caption": "The three CLI commands ran on one synthetic inventory. The first two display the ordered pairs.",
+      "expected": "The clean attempt lists Astra first. Retained Anthropic changes admit Fable through Antigravity. Retained Google changes have no reserved pair and preparation stops."
     },
     {
       "title": "Audit whole-task cost coverage",
