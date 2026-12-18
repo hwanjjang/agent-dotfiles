@@ -130,7 +130,7 @@ cases before lowering the effort or changing defaults.
 
 ### Compare reviewed evidence in the grouped pilot
 
-For a full-pool pilot, attach an optional `evidence` object to the
+For an ordinary full-pool route (v1 or v2), attach an optional `evidence` object to the
 candidate-free brief. Keep the reviewed snapshot local. The binding covers
 it, while Jev receives only the work description and checks. Set an expiry
 at review time. Recheck on model, harness, pricing or quota changes.
@@ -217,6 +217,48 @@ the comparison. The router checks input structure and replays the decision.
    separately. Preserve the current policy if the evidence cannot support a
    change.
 
+## Opt in to six-tier routing
+
+Default full-pool preparation uses `all-pairs-v1`. Use `--six-tier` on
+`scripts.assignment_pool` to write an `all-pairs-v2` grouped task, or use
+`audit(..., six_tier=True)` in Python. Add a tier modifier only when the case
+below applies. Supply the modifier to the pool builder, leaving both tier keys
+out of the candidate-free brief.
+
+| Case | CLI modifier | Python and saved task field | Automatic selection |
+| --- | --- | --- | --- |
+| First assignment or ordinary retry | Omit | Omit both fields | Existing domain, depth and risk floor 1–4. Only Sol 6.2, Opus 5.5 or Neon 4 at `high` qualify for tier 4. |
+| Unresolved after executing tier 4 | `--unresolved-tier 4` | `unresolved_tier=4` | Exact tier 5, Astra 6.3 or Fable 5.2 at `xhigh`. |
+| Unresolved after executing tier 5 | `--unresolved-tier 5` | `unresolved_tier=5` | Exact tier 6, Astra 6.3 or Fable 5.2 at `max`. |
+| Unresolved after executing tier 6 | `--unresolved-tier 6` | `unresolved_tier=6` | Stop and reassess the specification with a human before routing. |
+| Separate benchmark | `--evaluation-tier 5` or `--evaluation-tier 6` | `evaluation_tier=5` or `evaluation_tier=6` | Exact reserved pairs for the specified tier. |
+
+The trusted host attests the previous **executed** tier for the same work only
+after the prior outcome remains unresolved and the existing
+[retry decision](#retry-decisions) and SDLC gates allow another attempt.
+Keep outages, quota shortages and ordinary retries on their existing paths.
+The next tier stays fixed for that route even if Jev judges the depth differently.
+Keep evaluations separate from task execution and use the reserved
+recommendation. Supply exactly one modifier as an integer, in v2 only.
+
+The [shared rating table](../scripts/routing_tiers.py) rates the supported
+releases of Sol, Opus, Neon, Astra, Fable and Carbon as tier 4 at `high`,
+tier 5 at `xhigh`, and tier 6 at `max`, `ultra` and `persistent`.
+Other bands retain their ratings. Admission applies the table above to all
+roles, including both reviews and evaluations. Keep the existing provider,
+author independence, manual-only, mode, quota reserve and supported-effort
+checks. During an exact upper-tier route, the two named pairs may use
+`reviewOnly` entries. Empty eligible capacity stops preparation or preflight.
+Simulation cannot carry an upper-tier modifier or produce a dispatch task.
+
+The modifier and candidate pool stay in the private task and record.
+Jev still receives the same grouped request and returns domain, depth and risk
+judgments. Optional prior evidence panels apply to ordinary pools only. All
+comparisons use eligible candidates, and the existing preference order applies
+when there is no applicable comparison. The replay record remains version 1.
+Replay checks the v2 model, effort and tier against the route's allowlist.
+Keep older records under their original pool policy.
+
 ## Check and execute
 
 From the SDLC skill directory, with private absolute paths in TASK and RECORD,
@@ -268,8 +310,8 @@ before a record is written. Never infer the call count from replay files.
 **Scope.** On a task whose coordinator routes assignments through the grouped
 pilot, obtain a route before a planner or researcher stage attempt starts: kind
 `investigation` for the investigation stage and kind `plan` for spec, design
-and plan. A retry of the same stage on unchanged inputs reuses its route;
-re-entry with changed inputs routes again. Intent (dialogue with the
+and plan. An ordinary retry of the same stage on unchanged inputs reuses its route.
+Route again after changed inputs or an attested six-tier transition. Intent (dialogue with the
 maintainer) and the coordinator's gate records (triage, correction, merge,
 completion) are not routed. Build, design review and code review keep the
 rules above and are never filled by the coordinator.
@@ -282,29 +324,29 @@ python3 -m skills.sdlc.scripts.route_assignment "$RECORD" --replay --coordinator
 ```
 
 The command replays the record, takes the required group (`floor`) that
-the record's typed response sets, and evaluates in this order:
+the typed response sets for an ordinary route or the exact host-attested
+target for a reserved route, and evaluates in this order:
 
 | Order | Condition | `action` | Exit |
 | --- | --- | --- | --- |
-| 1 | The coordinator's group is rated and at or above the required group, whatever the recommendation | `direct`: the coordinator fills the role | 0 |
+| 1 | The coordinator's actual group meets or exceeds the floor and this is ordinary work or an attested retry | `direct`: the coordinator fills the role | 0 |
 | 2 | Otherwise, the record has a recommendation | `delegate`: dispatch the recommended pair | 0 |
 | 3 | Otherwise (recommendation `null`) | `hold`: keep the work pending | 1 |
 
 The [routing guide](../../../docs/guides/jev-routing/README.md#decide-who-fills-a-planning-stage)
 runs this command on a synthetic plan record.
 
-- The coordinator's group is the pool's group for the model's release and the
-  effort (`BANDS` in `scripts/assignment_pool.py`). Efforts above `high` use the
-  high band. A release or effort outside those tables is unrated:
-  `coordinator_tier` is `null` and rule 1 cannot apply.
-- Never descend below the required group. Compare the coordinator's group with
-  the required group, even when the recommendation is higher. Delegate upward,
-  even by one group. Stay direct at the required group and up to three groups
-  above it. Only the live entry below delegates three groups down, and only
-  under a guard. Quota does not apply to the coordinator, which is already
-  running. This command trusts the stated model and effort, so it serves as an
-  offline audit. A live coordinator uses the entry below, which reads both from
-  the running session.
+- The coordinator's release and effort use the record's rating policy.
+  Legacy records use the high band for efforts above `high`. V2 uses the
+  six-tier ratings. An unrated release or effort has `coordinator_tier: null`.
+- Compare with the effective floor even when the recommended pair is higher.
+  A qualified coordinator may fill a planner or researcher role after an
+  attested retry. An explicit evaluation requires dispatch to the recorded
+  recommendation, even when the coordinator has the same pair.
+- Quota applies to candidate assignments. The offline command trusts the
+  supplied coordinator model and effort. The live entry reads the actual
+  pair from the running session and may use the source-fact guard below.
+
 - `MODEL` must pass the pilot's launcher and release check, such as
   `claude/claude-opus-5-5`; `codex/claude-opus-5-5` is refused. `EFFORT` is a
   nonempty word without surrounding whitespace.
@@ -358,15 +400,15 @@ result = run_node(route_path, stage, agent_id, direct, delegate, guard=None)
   raises `ValueError` (including `Abstain`). A route whose kind differs from the
   stage, or that does not replay, is refused.
 
-**Guarded handoff three groups down.** With group 4 over floor 1 (an
-investigation), the host may pass `guard=Guard(route_sha256, pairs)`. Freeze it
+**Guarded investigation handoff.** For an investigation at floor 1 with a
+coordinator at tier 4 or above, the host may pass `guard=Guard(route_sha256, pairs)`. Freeze it
 from the original request and sources before dispatch. The `route_sha256` is
 the lowercase SHA-256 of the exact route file bytes, which `run_node` reads
 once. The `pairs` value is a nonempty tuple of `(value, source_label)` tuples of
 nonblank strings, in order. Never invent a pair or take one from a worker. Pass
 `None` when the host cannot build a complete check, and the node stays direct.
-A guard of another type, shape or route digest is refused. At other gaps a
-valid guard changes nothing.
+A guard of another type, shape or route digest is refused. Only the stated
+investigation condition enables the guarded handoff.
 
 1. Delegate the replayed recommendation once. Without one, hold.
 2. Accept only text that parses as JSON to exactly the pairs, in order, as an

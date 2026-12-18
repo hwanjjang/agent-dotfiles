@@ -3,8 +3,10 @@ from datetime import date
 from fractions import Fraction
 
 if __package__:
+    from . import routing_tiers
     from .model_effort_router import number, require, text
 else:
+    import routing_tiers
     from model_effort_router import number, require, text
 
 
@@ -23,9 +25,11 @@ def fresh(task, today=None):
 def validate(task, domains, measured):
     if 'evidence' not in task:
         return
+    require(routing_tiers.target_tier(task) is None, 'Prior evidence panels are for ordinary routes')
     data = task['evidence']
     fields = {'version', 'role', 'domain', 'as_of', 'expires', 'external'}
-    require(task.get('pool') == 'all-pairs-v1' and not measured and isinstance(data, dict)
+    require(task.get('pool') in (routing_tiers.POOL, routing_tiers.SIX_TIER_POOL)
+            and not measured and isinstance(data, dict)
             and set(data) in (fields, fields | {'local'}) and type(data['version']) is int
             and data['version'] in (1, 2) and data['role'] == task['kind'] and data['domain'] in domains
             and date.fromisoformat(data['as_of']) <= date.fromisoformat(data['expires'])

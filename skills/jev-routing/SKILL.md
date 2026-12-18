@@ -60,14 +60,23 @@ python3 -m skills.sdlc.scripts.route_assignment "$TASK" --catalog "$CONFIG" --ch
 
 The catalog enumerates configured families, resolving each launcher's latest
 release. Inspect every exclusion, including a placeholder for a missing family.
-Keep review-only entries out of non-review roles. The simulation flag shows
-their hypothetical availability and cannot produce a dispatch task.
+For ordinary routing, reserve review-only entries for code and design reviews.
+The simulation flag shows hypothetical review-only availability and cannot
+produce a dispatch task.
 Apply the [catalog mode and manual-only rules](../../docs/guides/model-effort-router/README.md#live-paseo-catalog).
 Unknown or exhausted quota and unrated releases or efforts are ineligible. The
 optional reserve is a percentage, zero by default.
 A newly introduced family needs explicit catalog review.
 
-The pilot fixes four provisional bands for each exact pair. Within the lowest
+Use [six-tier routing](../sdlc/references/assignment-routing.md#opt-in-to-six-tier-routing)
+only when the host explicitly selects `--six-tier`. For an unresolved attempt
+that has passed the existing retry gates, attest its executed tier with
+`--unresolved-tier`. For a separate benchmark, use `--evaluation-tier` and
+dispatch the reserved recommendation.
+Keep the selected modifier local. Never combine the two modifiers.
+Follow the contract's exact-tier eligibility and stop rules.
+
+The default pilot fixes four provisional bands for each exact pair. Within the lowest
 qualifying band prefer efforts within budget (low, medium, high, high), then
 the standard text price for 1,000 uncached input and 200 output tokens, then
 lower effort and stable model ID. This synthetic workload is a tie-breaker for

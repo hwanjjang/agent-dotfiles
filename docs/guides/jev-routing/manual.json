@@ -1,6 +1,6 @@
 {
   "title": "Jev routing pilot",
-  "scenario": "From the repository root, use Python 3.11 or later to replay saved grouped decisions, decide who fills a planning stage and audit a synthetic cohort. The examples run offline without credentials.",
+  "scenario": "From the repository root, use Python 3.11 or later to replay saved grouped decisions, decide who fills a planning stage and audit a synthetic cohort. All examples use synthetic inputs and run offline without credentials.",
   "steps": [
     {
       "title": "Replay the saved decision and hold",
@@ -15,6 +15,13 @@
       "screenshot": "coordinator.png",
       "caption": "All three commands ran locally on the same plan record. The capture contains their stdout and exit statuses.",
       "expected": "Opus 5.5 high (group 4) prints action direct. Astra 6.3 low and Neon 4 low (group 2) print action delegate with the recommended pair. All three exit 0."
+    },
+    {
+      "title": "Replay an exact tier-5 retry",
+      "instruction": "Set RECORD and run both commands. The synthetic v2 plan records an unresolved tier-4 attempt. Compare the coordinator efforts high and xhigh.",
+      "screenshot": "six-tier-cli.png",
+      "caption": "Browser capture of the two local commands, their actual stdout and their exit statuses.",
+      "expected": "Both exit 0 with floor 5 and recommend Astra 6.3 xhigh. The tier-4 coordinator delegates and the tier-5 coordinator fills the plan directly."
     },
     {
       "title": "Audit whole-task cost coverage",

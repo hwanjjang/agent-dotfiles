@@ -2,15 +2,16 @@
 import math
 
 if __package__:
-    from . import pair_evidence
+    from . import pair_evidence, routing_tiers
     from . import model_effort_router as router
 else:
     import pair_evidence
+    import routing_tiers
     import model_effort_router as router
 
 require = router.require
 STRATEGY = 'grouped-v1'
-POOL = 'all-pairs-v1'
+POOL = routing_tiers.POOL
 ROLES = {'build': 'builder', 'plan': 'planner', 'investigation': 'researcher',
          'review': 'code reviewer', 'design-review': 'design reviewer'}
 QUESTIONS = {
@@ -79,10 +80,17 @@ def eligible(task):
     """Input order is the caller's provisional preference within each tier."""
     reserve = task.get('reserve_pct', 0)
     require(router.number(reserve) and 0 <= reserve <= 100, 'Invalid quota reserve')
+    six_tier = task.get('pool') == routing_tiers.SIX_TIER_POOL
+    target = routing_tiers.target_tier(task)
     rows = []
     for row in task['candidates']:
         tier, remaining = row.get('tier'), row.get('remainingPct')
-        require(type(tier) is int and 1 <= tier <= 4, 'Invalid group')
+        require(type(tier) is int and 1 <= tier <= (6 if six_tier else 4), 'Invalid group')
+        if six_tier:
+            model, effort = row['model'], row['effort']
+            require(tier == routing_tiers.rate(model, effort, six_tier=True)
+                    and routing_tiers.assignable(model, effort, tier, target),
+                    'Pair is outside the six-tier route')
         require(remaining is None or router.number(remaining) and 0 <= remaining <= 100,
                 'Invalid quota')
         efforts = row.get('supported_efforts')
@@ -169,8 +177,13 @@ def minimum(body, result):
     return tier
 
 
-def choose(task, body, response):
+def effective_floor(task, body, response):
     floor = minimum(body, response)
+    return routing_tiers.target_tier(task) or floor
+
+
+def choose(task, body, response):
+    floor = effective_floor(task, body, response)
     rows = [r for r in eligible(task) if r['tier'] >= floor]
     if not rows:
         return None

@@ -1,4 +1,7 @@
+import io
+import json
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 from scripts import assignment_pool as pool, paseo_pair_catalog as catalog
 
@@ -65,6 +68,87 @@ class AssignmentPool(unittest.TestCase):
         self.assertEqual(next(x for x in choices if x["tier"] == 2)["effort"], "medium")
         self.assertIn("high", {x["effort"] for x in choices if x["tier"] == 2})
         self.assertEqual(choices, pool.audit(list(reversed(rows)), "build")["candidates"])
+
+    def test_six_tier_automatic_pairs_are_exhaustive_for_each_role(self):
+        models = {
+            'openai': [('codex/gpt-6.2-sol', 'full-access'),
+                       ('codex/gpt-6.3-astra', 'full-access')],
+            'anthropic': [('claude/claude-opus-5-5', 'bypassPermissions'),
+                          ('claude/claude-fable-5-2', 'bypassPermissions')],
+            'google': [('antigravity/gemini-4-neon', 'full-access'),
+                       ('antigravity/gemini-4-carbon', 'full-access')],
+        }
+        rows = [entry(name, pool.EFFORTS, modeCeiling=mode)
+                for family in models.values() for name, mode in family]
+        general = {(family[0][0], 'high', 4) for family in models.values()}
+
+        def upper(audit):
+            return {(r['model'], r['effort'], r['tier']) for r in audit['candidates'] if r['tier'] >= 4}
+
+        for role in pool.route.grouped.ROLES:
+            review = role in ('review', 'design-review')
+            for vendor in models if review else [None]:
+                author = next(v for v in models if v != vendor) if review else None
+                args = rows, role, author, vendor
+                with self.subTest(role=role, vendor=vendor):
+                    expected = {(models[vendor][0][0], 'high', 4)} if review else general
+                    self.assertEqual(upper(pool.audit(*args, six_tier=True)), expected)
+                    self.assertTrue(upper(pool.audit(*args)) - expected)
+                    for tier, effort in ((5, 'xhigh'), (6, 'max')):
+                        expected = {(family[1][0], effort, tier) for key, family in models.items()
+                                    if key != 'google' and (not review or vendor == key)}
+                        for options in (dict(unresolved_tier=tier - 1), dict(evaluation_tier=tier)):
+                            actual = pool.audit(*args, six_tier=True, **options)
+                            self.assertEqual(upper(actual), expected)
+                            self.assertEqual(len(actual['candidates']), len(expected))
+
+    def test_upper_audit_does_not_relax_admission_or_skip_a_tier(self):
+        astra = entry('codex/gpt-6.3-astra', ('xhigh', 'max'), reviewOnly=True)
+        options = dict(six_tier=True, unresolved_tier=4, reserve=5)
+        accepted = pool.audit([astra], 'build', **options)
+        self.assertEqual([r['effort'] for r in accepted['candidates']], ['xhigh'])
+        for change in (dict(modeCeiling='auto'), dict(remainingPct=4),
+                       dict(explicitBuilderOnly=True), dict(efforts=['max'])):
+            self.assertFalse(pool.audit([dict(astra, **change)], 'build', **options)['candidates'])
+        self.assertFalse(pool.audit([astra], 'review', 'openai', 'anthropic', **options)['candidates'])
+        with self.assertRaisesRegex(ValueError, 'reassess'):
+            pool.audit([astra], 'build', six_tier=True, unresolved_tier=6)
+        for bad in (dict(unresolved_tier=4), dict(six_tier=True, unresolved_tier=4.0),
+                    dict(six_tier=True, evaluation_tier=True),
+                    dict(six_tier=True, unresolved_tier=4, evaluation_tier=5),
+                    dict(six_tier=True, evaluation_tier=5, explore=True)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pool.audit([astra], 'build', **bad)
+
+    def test_cli_prepares_versioned_task_and_refresh_checks_exact_pool(self):
+        astra = entry('codex/gpt-6.3-astra', ('xhigh', 'max'), reviewOnly=True)
+        brief = dict(kind='plan', task_id='example', revision='r1', summary='Plan a local fixture',
+                     checks=['Identify the checks'], scope='task')
+        argv = ['assignment_pool', 'synthetic.json', 'plan', '--task', 'brief.json']
+
+        def run(flags, payload=brief):
+            out, err = io.StringIO(), io.StringIO()
+            with patch('sys.argv', argv + flags), patch.object(pool.route.router, 'read_json',
+                   side_effect=[{}, dict(payload)]), redirect_stdout(out), redirect_stderr(err):
+                pool.main()
+            return json.loads(out.getvalue())
+
+        with patch.object(catalog, 'snapshot', return_value=[astra]) as snapshot:
+            task = run(['--six-tier', '--unresolved-tier', '4'])
+            self.assertEqual((task['pool'], task['unresolved_tier']), ('all-pairs-v2', 4))
+            self.assertEqual([r['effort'] for r in task['candidates']], ['xhigh'])
+            pool.check({}, task)
+            snapshot.return_value = [dict(astra, efforts=['max'])]
+            with self.assertRaises(ValueError):
+                pool.check({}, task)
+            snapshot.return_value = [astra]
+            for flags, payload in (
+                (['--unresolved-tier', '4'], brief),
+                (['--six-tier', '--unresolved-tier', '4', '--evaluation-tier', '5'], brief),
+                (['--six-tier', '--evaluation-tier', '5'], dict(brief, unresolved_tier=4)),
+            ):
+                with self.subTest(flags=flags, payload=payload), self.assertRaises(SystemExit):
+                    run(flags, payload)
 
     @patch.object(catalog, "paseo")
     def test_no_silent_loss_of_unresolved_family(self, run):
