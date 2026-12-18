@@ -3112,6 +3112,7 @@
       "usage": "Use execution policy for routing and continuity; the selected skills own their methods.",
       "behavior": [
         "Keep one task record, link existing artifacts and compare the resumed worktree with the recorded baseline.",
+        "For substantial work, confirm the goal and completion criteria, analyze the gap, pick the highest-impact work, review priority and parallelism, and state the verification before acting or replanning.",
         "Maintain one canonical shared instruction/skill source with thin client entry points and preserve unrelated settings during authorized changes."
       ],
       "outputs": [
