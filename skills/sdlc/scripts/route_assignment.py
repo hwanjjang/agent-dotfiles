@@ -26,6 +26,7 @@ STAGES = ('triage', 'intent', 'investigation', 'spec', 'design', 'plan', 'test-d
 RETRY_KIND = 'retry-decision'
 # The roles a coordinator may fill itself.
 COORDINATOR_KINDS = ('investigation', 'plan')
+MEASURED_FIELDS = {'assigned', 'accepted', 'total', 'unit', 'cohort', 'source', 'revision'}
 # The stages whose records list findings (the state helper's finding_list); a test compares them.
 REVIEWED_STAGES = ('plan', 'pr-review')
 RETRY_FACTS = {'version', 'task', 'stage', 'iteration', 'decision', 'receipt_sha256',
@@ -163,7 +164,7 @@ def prepare(task):
         require(task.get('simulation', False) is False
                 and pool in (grouped.POOL, routing_tiers.SIX_TIER_POOL), 'Invalid pool or simulation')
     else:
-        require(pool != routing_tiers.SIX_TIER_POOL and not routing_tiers.TRANSITION_KEYS & task.keys(),
+        require(pool != routing_tiers.SIX_TIER_POOL and not routing_tiers.LOCAL_KEYS & task.keys(),
                 'Six-tier metadata requires grouped routing')
     kinds = grouped.ROLES if axes else ('build', 'review', 'design-review')
     require(text(task.get('kind')) and task['kind'] in kinds
@@ -184,6 +185,8 @@ def prepare(task):
         require(text(task.get('author')) and text(task.get('provider'))
                 and task['author'] in FAMILIES and task['provider'] in FAMILIES
                 and task['author'] != task['provider'], 'Resolve an independent provider')
+    if axes:
+        routing_tiers.target_tier(task)
     rows = task.get('candidates')
     require(isinstance(rows, list) and rows, 'No eligible candidates')
     pairs = set()
@@ -195,10 +198,12 @@ def prepare(task):
                 'Missing capabilities or effort')
         vendor = provider(row.get('model'))
         require(not review or vendor == task['provider'], 'Candidate outside reviewer provider')
+        require(routing_tiers.matches_evaluation(task, row['model']), 'Candidate outside evaluation model')
+        require(routing_tiers.matches_builder(task, vendor), 'Candidate outside retained builder provider')
         pair = row['model'], row['effort']
         require(pair not in pairs, 'Duplicate model and effort')
         pairs.add(pair)
-        measured |= bool({'assigned', 'accepted', 'total', 'unit', 'cohort', 'source', 'revision'} & row.keys())
+        measured |= bool(MEASURED_FIELDS & row.keys())
         if not axes:
             options[f'c{i}'] = {k: row[k] for k in ('capabilities', 'effort')}
     gap = task.get('gap_pp', 0)
@@ -278,6 +283,9 @@ def preflight(task, catalog_path=None):
                 and task.get('pool') in (grouped.POOL, routing_tiers.SIX_TIER_POOL),
                 'Grouped routing requires the repository module, --catalog and a complete ordered pool')
         from scripts import assignment_pool
+        if routing_tiers.target_tier(task, fresh=True) is not None:
+            require(not any(MEASURED_FIELDS & row.keys() for row in task['candidates']),
+                    'Measured candidate rows are replay only for upper-tier routes')
         grouped.pair_evidence.fresh(task)
         assignment_pool.check(router.read_json(catalog_path), task)
     else:

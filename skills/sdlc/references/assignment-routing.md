@@ -222,8 +222,8 @@ the comparison. The router checks input structure and replays the decision.
 Default full-pool preparation uses `all-pairs-v1`. Use `--six-tier` on
 `scripts.assignment_pool` to write an `all-pairs-v2` grouped task, or use
 `audit(..., six_tier=True)` in Python. Add a tier modifier only when the case
-below applies. Supply the modifier to the pool builder, leaving both tier keys
-out of the candidate-free brief.
+below applies. Pass the modifier and any associated controls to the pool
+builder. Leave their fields out of the candidate-free brief.
 
 | Case | CLI modifier | Python and saved task field | Automatic selection |
 | --- | --- | --- | --- |
@@ -233,13 +233,15 @@ out of the candidate-free brief.
 | Unresolved after executing tier 6 | `--unresolved-tier 6` | `unresolved_tier=6` | Stop and reassess the specification with a human before routing. |
 | Separate benchmark | `--evaluation-tier 5` or `--evaluation-tier 6` | `evaluation_tier=5` or `evaluation_tier=6` | Exact reserved pairs for the specified tier. |
 
-The trusted host attests the previous **executed** tier for the same work only
-after the prior outcome remains unresolved and the existing
+Supply exactly one modifier as an integer in v2. Use `--unresolved-tier` only
+after the trusted host verifies that the prior execution of the same work
+failed acceptance at the attested **executed** tier and the existing
 [retry decision](#retry-decisions) and SDLC gates allow another attempt.
-Keep outages, quota shortages and ordinary retries on their existing paths.
-The next tier stays fixed for that route even if Jev judges the depth differently.
-Keep evaluations separate from task execution and use the reserved
-recommendation. Supply exactly one modifier as an integer, in v2 only.
+The exact next tier holds even if Jev judges the depth differently.
+Keep outages, capacity shortfalls and ordinary retries on their existing
+paths. After an interruption, recheck eligibility at the already approved
+tier and keep the route's controls. Reassess missing or changed requirements
+before approving further work. At unresolved tier 6 stop for reassessment.
 
 The [shared rating table](../scripts/routing_tiers.py) rates the supported
 releases of Sol, Opus, Neon, Astra, Fable and Carbon as tier 4 at `high`,
@@ -251,13 +253,40 @@ checks. During an exact upper-tier route, the two named pairs may use
 `reviewOnly` entries. Empty eligible capacity stops preparation or preflight.
 Simulation cannot carry an upper-tier modifier or produce a dispatch task.
 
-The modifier and candidate pool stay in the private task and record.
-Jev still receives the same grouped request and returns domain, depth and risk
-judgments. Optional prior evidence panels apply to ordinary pools only. All
-comparisons use eligible candidates, and the existing preference order applies
-when there is no applicable comparison. The replay record remains version 1.
-Replay checks the v2 model, effort and tier against the route's allowlist.
-Keep older records under their original pool policy.
+For new exact upper-tier routes, rank eligible Astra pairs ahead of eligible
+Fable pairs. Keep the existing order within each release. If Astra cannot
+qualify, Fable can fill the same tier when the role and controls admit it.
+A capacity shortfall can leave the route on hold. Both reviews keep their
+routed vendor and author independence.
+
+- **Build retry at tier 5 or 6.** Supply `--builder-provider openai|anthropic|google|none`
+  (`builder_provider`). The trusted host verifies the actual model vendor of
+  all retained authored changes, including changes made through a launcher alias
+  such as Antigravity hosting Claude. Use `none` only after verifying a clean
+  attempt with no retained changes. Hold for mixed or uncertain authorship, a
+  missing declaration or no capacity from the declared provider. Google has
+  no reserved pair at either tier. The router preserves retained work.
+- **Separate evaluation.** Optionally supply `--evaluation-model astra|fable`
+  (`evaluation_model`) with `--evaluation-tier`. A pin limits the pool to the
+  named release at the exact tier, subject to the same eligibility checks.
+  Hold if the pinned release has no eligible pair. Without a pin, use the
+  preferred eligible pair. The host isolates the benchmark from any active
+  candidate and dispatches the recorded pair even when the coordinator could
+  fill the role. Record actual launcher, model and effort for comparison.
+
+The controls and candidate pool stay in the private task and record. The same
+grouped Jev request returns domain, depth and risk judgments. Live preflight
+refreshes the complete ordered pool under those controls. Prior evidence panels
+are for ordinary routes. Upper-tier measured candidate rows are replay only.
+The replay record remains version 1 and uses the frozen candidate order,
+including older Fable-first decisions and older build retries without a
+provider declaration. Keep the producing revision with the evidence so new
+controls are validated when replaying a new record.
+
+For trial comparisons, distinguish quality failures from interruptions,
+capacity failures and incomplete requirements. Measure recovery rates and
+include elapsed time and cost across all attempts and reviews through
+independent acceptance. Follow [whole-task accounting](execution-records.md#audit-whole-tasks).
 
 ## Check and execute
 
