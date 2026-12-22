@@ -6,7 +6,7 @@ The provisional representatives for new coordinator sessions are:
 | --- | --- | --- |
 | OpenAI Codex | gpt-6.3-astra | low |
 | Google Antigravity | gemini-4-neon | low |
-| Anthropic Claude Code | claude-opus-5-5 | high |
+| Anthropic Claude Code | claude-opus-5-6 | high |
 
 Delegated assignments continue through dynamic routing. This report sets no
 installer defaults and no global priority, and offers no general recommendation for

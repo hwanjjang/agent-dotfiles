@@ -73,7 +73,7 @@ class AssignmentPool(unittest.TestCase):
         models = {
             'openai': [('codex/gpt-6.2-sol', 'full-access'),
                        ('codex/gpt-6.3-astra', 'full-access')],
-            'anthropic': [('claude/claude-opus-5-5', 'bypassPermissions'),
+            'anthropic': [('claude/claude-opus-5-6', 'bypassPermissions'),
                           ('claude/claude-fable-5-2', 'bypassPermissions')],
             'google': [('antigravity/gemini-4-neon', 'full-access'),
                        ('antigravity/gemini-4-carbon', 'full-access')],
@@ -230,3 +230,20 @@ class AssignmentPool(unittest.TestCase):
         run.return_value = []
         rows = catalog.snapshot({"workers": [{"model": "codex/gpt-6-luna"}]})
         self.assertEqual(pool.audit(rows, "build")["excluded"][0]["reason"], "unresolved")
+
+
+class ClaudeReleaseTests(unittest.TestCase):
+    def test_only_current_releases_are_admitted(self):
+        efforts = ['low', 'medium', 'high', 'xhigh', 'max']
+        for family, expected in [('opus', [2, 3, 4, 5, 6]), ('sonnet', [1, 2, 3, 3, 3])]:
+            old = f'claude/claude-{family}-5-5'
+            new = f'claude/claude-{family}-5-6'
+            for effort in efforts:
+                self.assertIsNone(pool.routing_tiers.rate(old, effort, six_tier=True))
+            self.assertEqual([pool.routing_tiers.rate(new, e, six_tier=True)
+                              for e in efforts], expected)
+            rows = [entry(name, efforts, modeCeiling='bypassPermissions') for name in (old, new)]
+            choices = pool.audit(rows, 'plan', six_tier=True)['candidates']
+            self.assertEqual({r['model'] for r in choices}, {new})
+            self.assertEqual({r['effort'] for r in choices},
+                             set(efforts[:3] if family == 'opus' else efforts))

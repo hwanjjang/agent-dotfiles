@@ -25,14 +25,14 @@ class BuilderQuotaTest(unittest.TestCase):
         self.assertIsNone(select(reports, order)["builder"])
 
     def test_claude_sonnet_window_names(self):
-        for window in ("weekly_sonnet", "weekly_model_sonnet_5_5",
+        for window in ("weekly_sonnet", "weekly_model_sonnet_5_6", "weekly_model_sonnet_5_5",
                        "weekly_model_claude-sonnet-5-5"):
             with self.subTest(window=window):
                 rows = [report("claude", five_hour=75, weekly=90, **{window: 40})]
                 self.assertEqual(select(rows)["remainingPct"]["sonnet"], 40)
 
     def test_opus_can_win_without_consuming_sonnet_or_fable_windows(self):
-        for window in ("weekly_opus", "weekly_model_opus", "weekly_model_opus_5_5",
+        for window in ("weekly_opus", "weekly_model_opus_5_6", "weekly_model_opus", "weekly_model_opus_5_5",
                        "weekly_model_claude-opus-5-5"):
             with self.subTest(window=window):
                 rows = [report("claude", five_hour=75, weekly=90, weekly_model_sonnet=0,

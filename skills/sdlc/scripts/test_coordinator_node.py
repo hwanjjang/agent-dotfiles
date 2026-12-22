@@ -21,7 +21,7 @@ PAIRS = (('42', 'brief.md line 3'), ('retry-v1', 'spec.md heading 2'))
 GOOD = json.dumps([list(p) for p in PAIRS])
 
 
-def session(model='claude/claude-opus-5-5', effort='high', **changes):
+def session(model='claude/claude-opus-5-6', effort='high', **changes):
     launcher, name = model.split('/')
     data = dict(Id=AGENT, Status='idle', Provider=launcher, Model=name, Thinking=effort, Mode='full-access')
     data.update(changes)
@@ -166,7 +166,7 @@ class RunNodeTests(unittest.TestCase):
                session(Id=AGENT[:8]), session(Id=AGENT.upper()), session(Id=...),
                session(Status='stopped'), session(Status='archived'), session(Status=...),
                session(Provider=''), session(Provider=...), session(Model=''), session(Model=...),
-               session(Model='claude/claude-opus-5-5'), session(Provider='codex'),
+               session(Model='claude/claude-opus-5-6'), session(Provider='codex'),
                session(Thinking='turbo'), session(Thinking=None), session(Thinking=...),
                session(Thinking=' high'), session('other/model-1')]
         for data in bad:
@@ -229,8 +229,8 @@ class RunNodeTests(unittest.TestCase):
     # AC1: shared offline policy, executed
     def test_direct_runs_once_and_returns_its_answer(self):
         path, _ = self.write(depth=0)                                # floor 1
-        for model, effort in (('claude/claude-haiku-5-5', 'low'), ('claude/claude-sonnet-5-5', 'medium'),
-                              ('claude/claude-sonnet-5-5', 'high'), ('claude/claude-opus-5-5', 'high')):
+        for model, effort in (('claude/claude-haiku-5-5', 'low'), ('claude/claude-sonnet-5-6', 'medium'),
+                              ('claude/claude-sonnet-5-6', 'high'), ('claude/claude-opus-5-6', 'high')):
             with self.subTest(effort=effort, model=model):
                 self.sessions = [session(model, effort)]
                 result, calls = self.run_node(path, calls=Calls(direct='Any answer'))
@@ -382,7 +382,7 @@ class RunNodeTests(unittest.TestCase):
 
     def test_offline_decision_ignores_any_guard(self):
         path, record = self.write(depth=0)
-        self.assertEqual(self.route.coordinator_decision(record, 'claude/claude-opus-5-5', 'high')['action'],
+        self.assertEqual(self.route.coordinator_decision(record, 'claude/claude-opus-5-6', 'high')['action'],
                          'direct')
         result, _ = self.run_node(path, guard=self.guard(path))
         self.assertEqual(result['action'], 'delegate')

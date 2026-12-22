@@ -25,7 +25,7 @@ for the fresh catalog requirement on grouped preflight and approved live sends.
 ## Decide who fills a planning stage
 
 ```sh
-python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator claude/claude-opus-5-5 high
+python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator claude/claude-opus-5-6 high
 python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator codex/gpt-6.3-astra low
 python3 -B -m skills.sdlc.scripts.route_assignment docs/guides/jev-routing/coordinator-plan.json --replay --coordinator antigravity/gemini-4-neon low
 ```

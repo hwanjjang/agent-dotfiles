@@ -14,15 +14,15 @@ BUILDER_PROVIDERS = ('openai', 'anthropic', 'google', 'none')
 # Provisional low, medium and high bands. These are capability hypotheses.
 BANDS = {
     'gpt-6-luna': (1, 1, 2), 'claude-haiku-5-5': (1, 1, 2),
-    'gpt-6.1-terra': (1, 2, 3), 'claude-sonnet-5-5': (1, 2, 3),
+    'gpt-6.1-terra': (1, 2, 3), 'claude-sonnet-5-6': (1, 2, 3),
     'gemini-4-hydrogen': (1, 2, 3),
     'gpt-6.2-sol': (2, 3, 4), 'gemini-4-neon': (2, 3, 4),
-    'claude-opus-5-5': (2, 3, 4), 'gpt-6.3-astra': (2, 3, 4),
+    'claude-opus-5-6': (2, 3, 4), 'gpt-6.3-astra': (2, 3, 4),
     'claude-fable-5-2': (2, 3, 4), 'gemini-4-carbon': (2, 3, 4),
 }
 EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
 
-STANDARD_FOUR = {'gpt-6.2-sol', 'claude-opus-5-5', 'gemini-4-neon'}
+STANDARD_FOUR = {'gpt-6.2-sol', 'claude-opus-5-6', 'gemini-4-neon'}
 EVALUATION_RELEASES = {'astra': 'gpt-6.3-astra', 'fable': 'claude-fable-5-2'}
 RESERVED_EFFORT = {5: 'xhigh', 6: 'max'}
 

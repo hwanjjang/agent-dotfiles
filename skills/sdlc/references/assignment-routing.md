@@ -149,7 +149,7 @@ The live command rejects expired data. Replay uses the original snapshot.
     "unit": "task",
     "results": [
       {"model":"codex/gpt-6.1-terra","effort":"medium","score":80,"usd":0.08,"fallback":"off"},
-      {"model":"claude/claude-sonnet-5-5","effort":"medium","score":82,"usd":0.12,"fallback":"off"}
+      {"model":"claude/claude-sonnet-5-6","effort":"medium","score":82,"usd":0.12,"fallback":"off"}
     ]
   }]
 }
@@ -227,7 +227,7 @@ builder. Leave their fields out of the candidate-free brief.
 
 | Case | CLI modifier | Python and saved task field | Automatic selection |
 | --- | --- | --- | --- |
-| First assignment or ordinary retry | Omit | Omit both fields | Existing domain, depth and risk floor 1–4. Only Sol 6.2, Opus 5.5 or Neon 4 at `high` qualify for tier 4. |
+| First assignment or ordinary retry | Omit | Omit both fields | Existing domain, depth and risk floor 1–4. Only Sol 6.2, Opus 5.6 or Neon 4 at `high` qualify for tier 4. |
 | Unresolved after executing tier 4 | `--unresolved-tier 4` | `unresolved_tier=4` | Exact tier 5, Astra 6.3 or Fable 5.2 at `xhigh`. |
 | Unresolved after executing tier 5 | `--unresolved-tier 5` | `unresolved_tier=5` | Exact tier 6, Astra 6.3 or Fable 5.2 at `max`. |
 | Unresolved after executing tier 6 | `--unresolved-tier 6` | `unresolved_tier=6` | Stop and reassess the specification with a human before routing. |
@@ -377,7 +377,7 @@ runs this command on a synthetic plan record.
   pair from the running session and may use the source-fact guard below.
 
 - `MODEL` must pass the pilot's launcher and release check, such as
-  `claude/claude-opus-5-5`; `codex/claude-opus-5-5` is refused. `EFFORT` is a
+  `claude/claude-opus-5-6`; `codex/claude-opus-5-6` is refused. `EFFORT` is a
   nonempty word without surrounding whitespace.
 
 **Output.** One JSON object on stdout with exactly `action`, `floor` (integer),
