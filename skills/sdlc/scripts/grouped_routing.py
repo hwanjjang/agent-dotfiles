@@ -88,9 +88,19 @@ def eligible(task):
         require(type(tier) is int and 1 <= tier <= (6 if six_tier else 4), 'Invalid group')
         if six_tier:
             model, effort = row['model'], row['effort']
-            require(tier == routing_tiers.rate(model, effort, six_tier=True)
-                    and routing_tiers.assignable(model, effort, tier, target),
-                    'Pair is outside the six-tier route')
+            # Preserve the original constraints for saved 5.5 pools. Live
+            # preflight rebuilds the catalog from active releases only.
+            release = model.split('/')[1]
+            if release == 'claude-opus-5-5':
+                valid = target is None and (effort, tier) in (
+                    ('low', 2), ('medium', 3), ('high', 4))
+            elif release == 'claude-sonnet-5-5':
+                valid = (target is None and effort in routing_tiers.EFFORTS
+                         and tier == {'low': 1, 'medium': 2}.get(effort, 3))
+            else:
+                valid = (tier == routing_tiers.rate(model, effort, six_tier=True)
+                         and routing_tiers.assignable(model, effort, tier, target))
+            require(valid, 'Pair is outside the six-tier route')
         require(remaining is None or router.number(remaining) and 0 <= remaining <= 100,
                 'Invalid quota')
         efforts = row.get('supported_efforts')

@@ -718,7 +718,7 @@ class BaseRecordTests(unittest.TestCase):
 
 
 COORDINATOR_MODULE = 'skills.sdlc.scripts.route_assignment'
-OPUS_HIGH = ('claude/claude-opus-5-5', 'high')          # group 4
+OPUS_HIGH = ('claude/claude-opus-5-6', 'high')          # group 4
 ASTRA_LOW = ('codex/gpt-6.3-astra', 'low')              # group 2
 NEON_LOW = ('antigravity/gemini-4-neon', 'low')         # group 2
 
@@ -806,6 +806,17 @@ class CoordinatorDecisionTests(unittest.TestCase):
         return code, json.loads(out), err
 
     # T1
+    def test_retired_candidates_replay_without_rating_old_coordinators(self):
+        for family, effort, tier in [('opus', 'high', 4), ('sonnet', 'high', 3)]:
+            old = f'claude/claude-{family}-5-5'
+            task = six_tier_task()
+            task['candidates'] = [dict(model=old, effort=effort, tier=tier, remainingPct=15,
+                                       supported_efforts=[effort])]
+            record = saved_record(self.route, task, typed_answer(2))
+            self.assertEqual(self.route.replay(record)['model'], old)
+            decision = self.route.coordinator_decision(record, old, effort)
+            self.assertIsNone(decision['coordinator_tier'])
+
     def test_direct_when_the_coordinator_group_exceeds_the_floor(self):
         record = self.record(depth=2)
         self.assertEqual(self.decide(record), dict(
@@ -828,8 +839,8 @@ class CoordinatorDecisionTests(unittest.TestCase):
 
     # T2b
     def test_direct_at_or_above_the_floor_for_both_kinds_with_and_without_a_recommendation(self):
-        pairs = {1: ('claude/claude-sonnet-5-5', 'low'), 2: ('claude/claude-sonnet-5-5', 'medium'),
-                 3: ('claude/claude-sonnet-5-5', 'high'), 4: OPUS_HIGH}
+        pairs = {1: ('claude/claude-sonnet-5-6', 'low'), 2: ('claude/claude-sonnet-5-6', 'medium'),
+                 3: ('claude/claude-sonnet-5-6', 'high'), 4: OPUS_HIGH}
         # depth gives the floor: plan 2, 2, 3, 4 and investigation 1, 2, 3, 4; count 1 leaves no recommendation
         # from floor 2 up, and the investigation floor 1 always has its own group in the pool.
         for kind, floors in (('plan', (2, 2, 3, 4)), ('investigation', (1, 2, 3, 4))):
@@ -849,7 +860,7 @@ class CoordinatorDecisionTests(unittest.TestCase):
                             self.assertEqual(self.coordinator(record, pair), (0 if want != 'hold' else 1, result, ''))
 
     def test_a_recommended_group_above_the_floor_does_not_move_the_comparison(self):
-        sonnet = lambda effort: ('claude/claude-sonnet-5-5', effort)
+        sonnet = lambda effort: ('claude/claude-sonnet-5-6', effort)
         for kind, floor, expected in (('investigation', 1, ((sonnet('low'), 'direct'), (sonnet('medium'), 'direct'),
                                                             (sonnet('high'), 'direct'), (OPUS_HIGH, 'direct'))),
                                       ('plan', 2, ((sonnet('low'), 'delegate'), (sonnet('medium'), 'direct'),
@@ -894,19 +905,19 @@ class CoordinatorDecisionTests(unittest.TestCase):
         record = self.record(depth=2)                          # required group 3
         for effort in ('high', 'xhigh', 'max', 'ultra', 'persistent'):
             with self.subTest(effort=effort):
-                result = self.decide(record, ('claude/claude-sonnet-5-5', effort))
+                result = self.decide(record, ('claude/claude-sonnet-5-6', effort))
                 self.assertEqual((result['action'], result['coordinator_tier']), ('direct', 3))
         for effort, tier in (('medium', 2), ('low', 1)):
             with self.subTest(effort=effort):
-                result = self.decide(record, ('claude/claude-sonnet-5-5', effort))
+                result = self.decide(record, ('claude/claude-sonnet-5-6', effort))
                 self.assertEqual((result['action'], result['coordinator_tier']), ('delegate', tier))
 
     # T7
     def test_unrated_release_or_effort_has_no_group_and_never_goes_direct(self):
         easy = self.record(kind='investigation', depth=0)      # required group 1
-        self.assertEqual(self.decide(easy, ('claude/claude-opus-5-5', 'low'))['action'], 'direct')
+        self.assertEqual(self.decide(easy, ('claude/claude-opus-5-6', 'low'))['action'], 'direct')
         null = self.record(depth=3, count=2)
-        for pair in (('claude/claude-opus-9-9', 'high'), ('claude/claude-opus-5-5', 'turbo')):
+        for pair in (('claude/claude-opus-9-9', 'high'), ('claude/claude-opus-5-6', 'turbo')):
             with self.subTest(pair=pair):
                 result = self.decide(easy, pair)
                 self.assertEqual((result['action'], result['coordinator_tier'], result['floor']), ('delegate', None, 1))
@@ -958,7 +969,7 @@ class CoordinatorDecisionTests(unittest.TestCase):
             record = saved_record(self.route, six_tier_task(unresolved_tier=prior), typed_answer(0))
             self.assertEqual(self.decide(record)['floor'], target)
             self.assertEqual(self.decide(record)['action'], 'delegate')
-            self.assertEqual(self.decide(record, ('claude/claude-opus-5-5', 'max'))['action'], 'direct')
+            self.assertEqual(self.decide(record, ('claude/claude-opus-5-6', 'max'))['action'], 'direct')
         record = saved_record(self.route, six_tier_task(), typed_answer(2))
         self.assertIsNone(self.decide(record, ('codex/gpt-7-sol', 'high'))['coordinator_tier'])
 
@@ -980,17 +991,17 @@ class CoordinatorDecisionTests(unittest.TestCase):
     # T9
     def test_invalid_model_or_effort_is_refused(self):
         record = self.record(depth=2)
-        for model in ('opus', 'claude/', '/claude-opus-5-5', 'Claude/claude-opus-5-5', 'claude/Claude-opus-5-5',
-                      'codex/claude-opus-5-5', 'claude/gpt-6.3-astra', 'other/model-1', '', None, 5, ['claude/claude-opus-5-5']):
+        for model in ('opus', 'claude/', '/claude-opus-5-6', 'Claude/claude-opus-5-6', 'claude/Claude-opus-5-6',
+                      'codex/claude-opus-5-6', 'claude/gpt-6.3-astra', 'other/model-1', '', None, 5, ['claude/claude-opus-5-6']):
             with self.subTest(model=model):
                 self.refused(record, (model, 'high'))
         for effort in ('', ' ', '\n', ' high', 'high ', None, 5, ['high']):
             with self.subTest(effort=effort):
-                self.refused(record, ('claude/claude-opus-5-5', effort))
-        code, out, err = self.cli(record, '--replay', '--coordinator', 'codex/claude-opus-5-5', 'high')
+                self.refused(record, ('claude/claude-opus-5-6', effort))
+        code, out, err = self.cli(record, '--replay', '--coordinator', 'codex/claude-opus-5-6', 'high')
         self.assertEqual((code, out), (1, 'null\n'))
         self.assertTrue(err.strip())
-        code, out, err = self.cli(record, '--replay', '--coordinator', 'claude/claude-opus-5-5', ' ')
+        code, out, err = self.cli(record, '--replay', '--coordinator', 'claude/claude-opus-5-6', ' ')
         self.assertEqual((code, out), (1, 'null\n'))
         self.assertTrue(err.strip())
 
@@ -1090,7 +1101,7 @@ class CoordinatorDecisionTests(unittest.TestCase):
 
     def test_coordinator_needs_exactly_two_values(self):
         record = self.record(depth=2)
-        for flags in (('--coordinator',), ('--coordinator', 'claude/claude-opus-5-5')):
+        for flags in (('--coordinator',), ('--coordinator', 'claude/claude-opus-5-6')):
             code, out, err = self.cli(record, '--replay', *flags)
             self.assertEqual((code, out), (2, ''))
             self.assertIn('--coordinator: expected 2 arguments', err)
