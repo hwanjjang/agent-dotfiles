@@ -7,6 +7,8 @@ and its [editable source](manual.json).
 
 For the separate coordinator study, see [coordinator selection](coordinator-selection.md).
 
+See the [Claude 5.6 node evaluation](../../evidence/claude-5-6-node-evaluation-2026-12-23.md) for the measured evidence and rating decision.
+
 ## Replay a decision
 
 ```sh
