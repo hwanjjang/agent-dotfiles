@@ -33,3 +33,20 @@ harmless rule observable in a fresh read-only prompt. Check what changes when
 the import is absent under the same settings. Pair a slash invocation with a
 fresh natural request to check the invocation control and verify that the
 linked reference affects the result.
+
+## Check installed directory aliases
+
+In a December 24, 2026 synthetic probe, Claude Code 2.1.354 returned the decoy
+result in all five runs without a layout hint, including slash and natural
+requests. A `Read` trace confirmed access to the decoy at the lexically
+resolved path.
+
+In a disposable project, link `.claude/skills/inventory` to
+`bundle/skills/inventory`. Add a `../../policies/inventory.md` link to the
+skill and give `bundle/policies/inventory.md` and
+`.claude/policies/inventory.md` different rules with observable results.
+Try `/inventory` and a natural inventory request in separate fresh read-only
+sessions. Leave both the layout and the expected result out of the prompts.
+Check the actual `Read` paths and the result. A read from the `.claude` policy
+identifies the decoy. If that happens, resolve the installed `SKILL.md` to its
+physical path before following the relative link and repeat the check.

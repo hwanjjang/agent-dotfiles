@@ -23,11 +23,14 @@ without naming the skill. Starting with CLI 0.176.0, the model's initial list
 shows names and locations by default. Use a name that identifies the work and
 keep the package description precise for clients that expose it. In
 `agents/openai.yaml`, `policy.allow_implicit_invocation: false` restricts
-invocation to explicit selection.
+native invocation to explicit selection. File tools can still read an
+accessible `SKILL.md`.
 [OpenAI skills guide](https://developers.openai.com/codex/skills/)
 
 In a disposable project, give the root and nested instruction files distinct
 harmless rules. Compare fresh runs with and without a nested override. Select
 the intended skill, then check the actual path and the output of the linked
 resource's rule. For an explicit-only fixture, record the explicit result and
-check that a relevant natural request leaves the skill unused.
+check the trace of a fresh natural request for native implicit activation.
+Record ordinary file reads separately. If the trace cannot distinguish the
+two, mark native activation unverified.
