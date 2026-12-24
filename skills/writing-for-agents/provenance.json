@@ -10,12 +10,17 @@
     "SKILL.md": "551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a"
   },
   "adaptations": [
-    "Condensed authoring reference; no new runtime or mandatory lifecycle.",
-    "Removed universal claims about client invocation; verify actual client behavior.",
-    "Omitted upstream SKILL-MECHANICS.md and UI metadata because their behavior is client-specific."
+    "Condensed authoring guidance and kept shared steps in the entry point.",
+    "Added locally authored Codex, Claude Code and Antigravity CLI references for discovery, invocation and verification.",
+    "The original adoption omitted upstream SKILL-MECHANICS.md and UI metadata. Client semantics now come from the official sources linked in each reference."
   ],
+  "additional_source_review": {
+    "date": "2026-12-24",
+    "upstream_example": "https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/productivity/writing-for-agents/SKILL.md",
+    "scope": "Reviewed how the upstream example separates shared steps from conditional resources. The client references are local additions based on the official client guides."
+  },
   "skill_dependencies": [],
   "policy_dependencies": [],
   "runtime_requirements": [],
-  "validation": "Strict skill metadata passed; Codex CLI 0.159.2 discovered this source package in a temporary project. Dependency/link and map checks performed. The separate SDLC test suite checks evidence records, not execution of this skill. No model-adherence, live MCP authentication or multi-provider lifecycle claim."
+  "validation": "Codex CLI 0.159.2 discovered the initial adoption in a temporary project. Verify the current package with metadata, link and map checks, then check source discovery and behavior separately in each intended client."
 }

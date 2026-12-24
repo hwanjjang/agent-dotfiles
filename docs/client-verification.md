@@ -4,6 +4,54 @@ Source packaging, client discovery and successful task execution are different
 checks. The account installer delivers configuration only when explicitly applied;
 MCP selections are opt-in and live connections require separate checks.
 
+## Verify instruction and skill references
+
+Start with [writing-for-agents](../skills/writing-for-agents/SKILL.md) and open
+the guidance for the client under test. Use a disposable workspace with
+synthetic rules and fresh, read-only sessions. Record the client version,
+starting directory and package source. Use the
+[account guide](../account/README.md#diagnose-and-exercise-the-installation)
+for installer and doctor coverage.
+
+| Check | Example | Evidence |
+| --- | --- | --- |
+| Instruction chain | Give a shared inventory rule a distinctive output. Omit its pointer in one workspace and add a competing instruction in another. | Which instruction files are active and which rule reaches the result. Check suspected omissions against the effective source and configuration. |
+| Package and discovery | Inspect the installed `SKILL.md` and its companion files. List skills in the client and compare competing copies of the same name. | Package path, visible name and actual source selected. Record same-name ambiguity when the source stays hidden. |
+| Reference access | Put the exception for held inventory only in the linked policy. Read via the source and the installed alias from two working directories. | File identity and the rule the agent used. |
+| Observed behavior | Use a synthetic inventory task whose correct output depends on the exception. Compare explicit invocation, a fresh natural request and an unrelated request. | Correct treatment of held rows, which invocation paths were available, and whether the unrelated task skipped the reference. |
+
+For an alias check, create a disposable `bundle/skills/inventory/SKILL.md`
+that links to `../../policies/inventory.md`. Link `install/skills/inventory`
+to the whole package directory. Give `bundle/policies/inventory.md` and
+`install/policies/inventory.md` different contents. Resolve the installed
+`SKILL.md` with `Path.resolve(strict=True)` and then resolve the link from
+its containing directory. Expect the bundle policy. Applying
+`os.path.normpath` to the unresolved alias path and link first reaches
+the decoy. This comparison tests file resolution. Check the client
+separately to see which file it reads and whether the exception appears in
+the task result.
+
+Check visibility and automatic selection independently. Repeat each
+prompt in a fresh session to avoid carrying a rule into its comparison
+case. If the client provides no trace of a read or automatic selection,
+record the observation limit alongside the task outcome.
+
+The [October 2026 Linux record](verification/grok-antigravity.md) applies to
+agy 1.4.4 under the setup described there. For a current installation,
+check the active version, home configuration, workspace and skill path.
+
+The references use official client documentation reviewed on December 24,
+2026. Public reports help choose useful probes and apply to the setups
+described in their threads. A December 12 report describes missed implicit
+selection with Codex CLI 0.177.3 and a small default catalog.
+[Codex report](https://github.com/openai/codex/issues/67374)
+An August 2026 macOS CLI 2.1.233 probe found full descriptions within Claude
+Code's listing budget and omitted descriptions when it exceeded that budget.
+[Claude Code report](https://github.com/anthropics/claude-code/issues/81081#issuecomment-5308956011)
+A November 27 report describes workspace skill symlink misses in the Antigravity
+2.0 macOS App. Use agy's own discovery and behavior checks for CLI results.
+[Antigravity report](https://discuss.ai.google.dev/t/workspace-skills-under-agents-skills-are-not-discovered-when-using-directory-symlinks-antigravity-2-0-macos/206205)
+
 ## Installed account after merging #103 and #104 — 2026-10-30
 
 The installer applied main `e103a2f` (57 paths, no conflicts). Status shows no drift, and
@@ -70,11 +118,10 @@ Python 3.11 with no failures.
 
 ## Grok and Antigravity with an installed account — 2026-10-22
 
-Neither client is an installer target. Grok reads `~/.claude/skills`, `~/.claude/CLAUDE.md`
-and the Claude hook file, so the skills and account instructions work there, but its
-observe-only `SessionStart` drops the planning hook's context. Antigravity reads only its
-own `.agents/` and `~/.gemini/config/` locations, so it sees none of the installed skills,
-instructions or hooks until a `skills.json` entry and an `AGENTS.md` connect them. See the
+The Linux probe predates the [opt-in agy installer](../account/README.md#antigravity-cli-agy).
+Grok 1.0.62 found Claude's skills and account instructions. Its observe-only
+`SessionStart` dropped the planning hook's context. agy 1.4.4 required
+workspace wiring to reach the shared bundle in that setup. See the
 [Grok and Antigravity record](verification/grok-antigravity.md).
 
 ## Account takeover from earlier managers — 2026-10-21
