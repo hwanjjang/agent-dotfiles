@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "origin": "Original local method informed by public information architecture research.",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "adaptations": [
+    "Use proportionate full, local, diagnostic and review scopes. Preserve user paths, permissions and legacy links. Separate structural checks from interface testing."
+  ],
+  "references": [
+    {
+      "url": "https://www.nngroup.com/articles/ia-vs-navigation/",
+      "observed": "Information organization and navigation have distinct roles.",
+      "accessed": "2026-12-24"
+    },
+    {
+      "url": "https://design-system.service.gov.uk/patterns/navigate-a-service/",
+      "observed": "Navigation needs depend on service tasks and journey.",
+      "accessed": "2026-12-24"
+    },
+    {
+      "url": "https://github.com/vadimcomanescu/codex-skills/tree/0fd6da0fccf25027004793c6211869dfd170e07a/skills/.curated/design/information-architect",
+      "observed": "Reference for migration and validation concerns. No source copied.",
+      "license": "MIT",
+      "revision": "0fd6da0fccf25027004793c6211869dfd170e07a"
+    }
+  ],
+  "skill_dependencies": [],
+  "runtime_requirements": [],
+  "validation": "Source review only. Client discovery, user research and skill behavior require separate evidence. Independent comparative feedback on specific IA skills is limited, so selection is provisional."
+}

@@ -79,6 +79,12 @@
           "skills": [
             "diagnosing-bugs"
           ]
+        },
+        {
+          "label": "When findability needs decisions",
+          "skills": [
+            "information-architecture"
+          ]
         }
       ]
     },
@@ -95,6 +101,12 @@
           "skills": [
             "to-spec"
           ]
+        },
+        {
+          "label": "When findability needs decisions",
+          "skills": [
+            "information-architecture"
+          ]
         }
       ]
     },
@@ -110,6 +122,12 @@
           "label": "Lead the design",
           "skills": [
             "architect"
+          ]
+        },
+        {
+          "label": "When findability needs decisions",
+          "skills": [
+            "information-architecture"
           ]
         },
         {
@@ -308,7 +326,8 @@
         "grilling",
         "domain-modeling",
         "how",
-        "diagnosing-bugs"
+        "diagnosing-bugs",
+        "information-architecture"
       ]
     },
     {
@@ -439,7 +458,8 @@
     "frontend-design": "You build or restyle a UI in code and its look should be chosen for the subject, not a template; diagrams and explainer pages stay with archify.",
     "watchos-design": "You design, restyle or review an Apple Watch screen; watchOS engineering such as Watch Connectivity stays outside it.",
     "typesafe-ai": "You build or change code that asks TypeSafe's Jev model for judgments, including this repository's router questions; live test requests need approval.",
-    "jev-routing": "An approved role-specific pilot needs a grouped recommendation or offline replay."
+    "jev-routing": "An approved role-specific pilot needs a grouped recommendation or offline replay.",
+    "information-architecture": "User-facing destinations, labels or paths need design, diagnosis or review."
   },
   "category_titles": {
     "triage": [
@@ -451,10 +471,12 @@
     ],
     "investigation": [
       "1. Understand existing code",
-      "2. Diagnose uncertain failures"
+      "2. Diagnose uncertain failures",
+      "3. Investigate findability"
     ],
     "spec": [
-      "Synthesize the agreed scope"
+      "Synthesize the agreed scope",
+      "Map user destinations"
     ],
     "design": [
       "Design \u2192 compare \u2192 explain"
@@ -552,6 +574,7 @@
     "frontend-design": "design UI built in code",
     "watchos-design": "design Apple Watch screens",
     "typesafe-ai": "write requests to Jev",
-    "jev-routing": "select an eligible pair for a pilot"
+    "jev-routing": "select an eligible pair for a pilot",
+    "information-architecture": "map tasks to destinations"
   }
 }

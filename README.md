@@ -45,7 +45,7 @@ links, and implementation status. Open the HTML from a local checkout; GitHub's
 file view shows source. See the [map guide](docs/map/README.md) for upkeep and
 the [screenshot walkthrough](docs/manual/catalog.pdf) for a usage example.
 
-**Status:** Initial content collection: 31 skill packages, ten portable policies,
+**Status:** Initial content collection: 32 skill packages, ten portable policies,
 three opt-in Claude Code MCP templates, and an external tool registry. Diagram
 production and screenshot-based PDF manuals are included. Source adoption and
 focused checks are documented. Codex 0.159.2 previously discovered the initial 18 packages in a
@@ -58,8 +58,9 @@ and browse [skills](skills/README.md), [policies](policies/README.md),
 [Account source](account/README.md) adds a portable instruction entry point and
 selected planning hook runtime/templates. Communication and execution rules have
 one owner in `policies/`; system/Paseo skills and personal settings remain under
-their existing managers. Shared instruction/skill maintenance keeps one canonical
-source and verifies discovery and applicable behavior in each intended client.
+their existing managers. Use [writing-for-agents](skills/writing-for-agents/SKILL.md)
+and its [client verification examples](docs/client-verification.md#verify-instruction-and-skill-references)
+to check shared instructions and skill references in each intended client.
 Use the [account guide](account/README.md) for preview,
 install, update, uninstall and guarded rollback on macOS/Linux/WSL, and for
 [taking over an account managed by earlier tools](account/README.md#take-over-an-account-managed-by-earlier-tools). Codex and Claude
@@ -112,6 +113,8 @@ extends existing spec/ticket and architecture methods with source extraction and
 bounded feasibility experiments. The [CLI example](docs/guides/grounded-citations.md)
 explains citation checks and their limits. Source inclusion does not update
 already installed account snapshots.
+
+The [information architecture skill](skills/information-architecture/SKILL.md) supports product and documentation findability decisions and diagnosis. Its decisions can feed existing SDLC stages. The [walkthrough](docs/guides/information-architecture/README.md) shows how to find it in both maps.
 
 The [architecture policy](policies/architecture.md) keeps three minimum principles:
 findable code, clear boundaries and responsibilities, and verifiable changes.

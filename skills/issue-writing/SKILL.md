@@ -6,12 +6,11 @@ user-invocable: true
 
 # Issue writing
 
-Write issues that contain only what an implementer needs. A first-time reader must
-understand what to do and why without asking follow-up questions.
+Write for the person who will implement the issue.
 
-For creation, body updates, comments, handoff or closure, follow the shared
-[issue workflow policy](../../policies/issue-workflow.md). It owns lifecycle,
-publication authority and conflict handling; this skill owns body composition.
+Use this skill for body composition. Follow the shared
+[issue workflow policy](../../policies/issue-workflow.md) for creation, updates,
+comments, handoff, closure, publication authority and conflict handling.
 Keep the linked policy resources available when distributing this skill.
 
 ## Structure
@@ -35,7 +34,14 @@ decision).
 
 ## Writing rules
 
-- State the problem/goal, the required changes, and the completion criteria explicitly.
+- Name the affected behavior and intended outcome in the title.
+- State the problem/goal, required changes and completion criteria explicitly.
+- Ground each required change in the request or current agreement. Describe
+  the required behavior and include implementation details only when agreed.
+- If an unresolved decision affects scope or acceptance, ask the owner or label
+  it as open in a separate note. Keep it open in later drafts until resolved.
+- When needed to reproduce a bug, include the trigger, observed behavior and
+  expected behavior.
 - Include background or side information only when implementation directly depends on it.
 - Avoid both extremes: sentences so compressed that meaning is lost, and explanations so
   long that the core point is hard to find.
@@ -44,7 +50,8 @@ decision).
 
 ## Checklist rules
 
-- Include only items required to judge whether the work is done.
+- Include only checks needed to establish the agreed outcomes. Suggest optional
+  checks separately when useful.
 - Prefer items an agent can verify directly (a command passes, a file or setting exists,
   an API returns a given response, a link resolves).
 - Exclude subjective items or items that need human judgment (e.g. "code is clean",
@@ -69,11 +76,13 @@ blocked, not compensated for with unrelated verification.
 
 ## Final review
 
-Before creating or updating the issue, reread the whole issue and confirm:
+Before creating or updating an issue, reread the body from the implementer's
+perspective. Check that they can answer these questions from the body or its
+link to the designated specification.
 
-1. A person reading it for the first time understands it quickly.
-2. An implementer can start without extra explanation.
-3. Every checklist item passes the checklist rules above.
+1. What outcome is agreed and why does it matter?
+2. What should change and which limits or exceptions apply?
+3. Which observable results are required to establish the agreed outcome?
 
-Revise until all three hold. Publish or return the finished draft according to
-the shared policy's authority and publication rules.
+Revise unclear answers. Return the draft or publish according to the shared
+policy's authority and publication rules.

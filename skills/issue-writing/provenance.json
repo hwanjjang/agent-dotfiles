@@ -2,15 +2,23 @@
   "schema_version": 1,
   "origin": "AK-authored source, supplied with permission for public reuse.",
   "license": "MIT",
+  "references": [
+    {
+      "url": "https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/quickstart",
+      "reviewed": "2026-12-24",
+      "use": "Reference for descriptive issue titles and reproduction details."
+    }
+  ],
   "adaptations": [
     "Removed private source links and project-specific attribution.",
     "Made external publication authority task-specific.",
     "Retained historical source language as author-provided reference; current English amendments govern.",
-    "Use policies/issue-workflow.md as the shared authority for issue lifecycle and publication rules; keep skill-specific body or stage rules here."
+    "Use policies/issue-workflow.md for lifecycle and publication authority.",
+    "Review the issue body for an implementer's ability to find the current outcome, exceptions and observable completion criteria."
   ],
   "skill_dependencies": [],
   "runtime_requirements": [],
-  "validation": "Issue-policy integration: links, dependency closure, common frontmatter and tabletop scenarios reviewed. Strict Codex validation rejects the retained Claude user-invocable field. Authenticated tracker execution and installed-client loading remain unverified.",
+  "validation": "Prior issue-policy integration checks covered links, dependency closure, frontmatter and tabletop scenarios. Strict Codex validation rejects the retained Claude user-invocable field. Current reader behavior, authenticated tracker execution and installed-client loading require separate verification.",
   "policy_dependencies": [
     "policies/issue-workflow.md",
     "policies/security.md"
