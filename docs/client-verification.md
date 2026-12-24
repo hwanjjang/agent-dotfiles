@@ -17,19 +17,8 @@ for installer and doctor coverage.
 | --- | --- | --- |
 | Instruction chain | Give a shared inventory rule a distinctive output. Omit its pointer in one workspace and add a competing instruction in another. | Which instruction files are active and which rule reaches the result. Check suspected omissions against the effective source and configuration. |
 | Package and discovery | Inspect the installed `SKILL.md` and its companion files. List skills in the client and compare competing copies of the same name. | Package path, visible name and actual source selected. Record same-name ambiguity when the source stays hidden. |
-| Reference access | Put the exception for held inventory only in the linked policy. Read via the source and the installed alias from two working directories. | File identity and the rule the agent used. |
+| Reference access | Use the [alias check](#check-installed-skill-aliases) for a linked policy with a held-inventory exception. | File identity and the rule the agent used. |
 | Observed behavior | Use a synthetic inventory task whose correct output depends on the exception. Compare explicit invocation, a fresh natural request and an unrelated request. | Correct treatment of held rows, which invocation paths were available, and whether the unrelated task skipped the reference. |
-
-For an alias check, create a disposable `bundle/skills/inventory/SKILL.md`
-that links to `../../policies/inventory.md`. Link `install/skills/inventory`
-to the whole package directory. Give `bundle/policies/inventory.md` and
-`install/policies/inventory.md` different contents. Resolve the installed
-`SKILL.md` with `Path.resolve(strict=True)` and then resolve the link from
-its containing directory. Expect the bundle policy. Applying
-`os.path.normpath` to the unresolved alias path and link first reaches
-the decoy. This comparison tests file resolution. Check the client
-separately to see which file it reads and whether the exception appears in
-the task result.
 
 Check visibility and automatic selection independently. Repeat each
 prompt in a fresh session to avoid carrying a rule into its comparison
@@ -51,6 +40,26 @@ Code's listing budget and omitted descriptions when it exceeded that budget.
 A November 27 report describes workspace skill symlink misses in the Antigravity
 2.0 macOS App. Use agy's own discovery and behavior checks for CLI results.
 [Antigravity report](https://discuss.ai.google.dev/t/workspace-skills-under-agents-skills-are-not-discovered-when-using-directory-symlinks-antigravity-2-0-macos/206205)
+
+### Check installed skill aliases
+
+1. In a disposable project, link `inventory` in the client's workspace skills
+   directory to `bundle/skills/inventory`. In its `SKILL.md`, link to
+   `../../policies/inventory.md`. Put the real policy under `bundle/policies/`
+   and a decoy next to the client's skills directory under `policies/`.
+   Give the two policies different rules for held inventory.
+2. In a fresh read-only session, invoke the installed skill with an inventory
+   task. Keep the layout and expected result out of the prompt. Inspect the
+   actual file-read path and check how the result handles held rows. A decoy
+   read fails the check. Record reference access as unverified if the trace
+   omits the path. A run with a layout hint demonstrates assisted reachability.
+3. Ship skill-owned references inside the package with links that stay within
+   it. For a shared policy, keep its canonical source and tell the agent in
+   `SKILL.md` to resolve the installed skill file to its physical path and
+   follow the link from that directory. Retest the shipped change in a fresh
+   session with the identical unhinted prompt, client settings and fixture
+   layout, including the alias and decoy. Verify the intended read path and
+   task result.
 
 ## Installed account after merging #103 and #104 — 2026-10-30
 

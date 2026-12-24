@@ -34,3 +34,7 @@ resource's rule. For an explicit-only fixture, record the explicit result and
 check the trace of a fresh natural request for native implicit activation.
 Record ordinary file reads separately. If the trace cannot distinguish the
 two, mark native activation unverified.
+
+For a skill installed through a directory alias, use the
+[shared alias check](../../../docs/client-verification.md#check-installed-skill-aliases)
+with a workspace `.agents/skills/` root.

@@ -152,10 +152,10 @@
       "local_skill_sha256": "4635bbc31617182c553cf6a3133ec09f35839b3fd975ba067f7ebae6d108616c",
       "supporting_sources": {
         "skills/writing-for-agents/provenance.json": "a96fad23bb1c7e5cdc1c01aa5a075339b48082d103e151e31e91def45303f545",
-        "skills/writing-for-agents/references/antigravity-cli.md": "445a5ec5b2c917f3570aee8794beff78f78807556bb5ac4e45df508d7461c460",
-        "skills/writing-for-agents/references/claude-code.md": "949183dc010ef07d189361a941d1993f6689a3e42e5054019cbc01c4f719ffae",
-        "skills/writing-for-agents/references/codex.md": "70e54e5166cd769a5f98bb84bb14e686978029ea8c29730e724b2458fdb37f71",
-        "docs/client-verification.md": "817925d8e7e76ef1f578f51a57d9ffef095c71c2517b7e4bd751d55ec74e5f65"
+        "skills/writing-for-agents/references/antigravity-cli.md": "fed32a28e7c182dcf9764194a4a30273139268b0664ea130dc4b6f47c06f1b1e",
+        "skills/writing-for-agents/references/claude-code.md": "6f3213d1e1cbe853de3b66a0fc32e2c89f9101f4e00f251fa907a4fe3d644622",
+        "skills/writing-for-agents/references/codex.md": "8c79a4dda0d0d99a83c93d5b15711c46035fdc55c52f3bbd54e03bd4b05f7204",
+        "docs/client-verification.md": "6d46e57141db241aec424b295babce6705ffbd35609e45fd71eb2ae5b47d2ab5"
       }
     },
     {

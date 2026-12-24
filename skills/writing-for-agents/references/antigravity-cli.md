@@ -39,3 +39,10 @@ to confirm the winning source. With the slash command disabled, use a fresh
 natural request to check automatic selection and whether the relevant
 reference affected the output. A single implicit miss leaves automatic
 selection unverified.
+
+On December 24, 2026, a synthetic slash-command pair on agy 1.6.4 with
+`gemini-4-carbon-low` used the same workspace layout. The unhinted run read
+the decoy at the lexically resolved path and missed the exception. The run
+with a layout hint read the intended policy and applied the exception. Use the
+[shared alias check](../../../docs/client-verification.md#check-installed-skill-aliases)
+with `.agents/skills/` to inspect file reads and retest the shipped skill.
