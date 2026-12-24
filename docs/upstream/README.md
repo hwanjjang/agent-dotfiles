@@ -360,6 +360,10 @@ verification), the authors' X posts for this period (the X search agent was over
 usage limit) and X replies. Step 3 of the update procedure was therefore not performed
 for this check.
 
+## Locally authored method
+
+The locally authored [information architecture method](../decisions/information-architecture.md) records its public references and provisional community evidence.
+
 ## Source-package limitations
 
 - Archify's bundled `package.json` retains upstream monorepo commands that refer to
@@ -372,5 +376,3 @@ for this check.
   It is an AK workflow building block, not a fully generalized principal/host adapter.
   Apply the destination project's actual instructions and layout. No historical
   source sentence creates publication authority for a new user or repository.
-
-The locally authored [information architecture method](../decisions/information-architecture.md) records its public references and provisional community evidence.

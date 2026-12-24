@@ -125,6 +125,12 @@
           ]
         },
         {
+          "label": "When findability needs decisions",
+          "skills": [
+            "information-architecture"
+          ]
+        },
+        {
           "label": "For competing designs: compare providers; return to architect",
           "skills": [
             "arena"
@@ -134,12 +140,6 @@
           "label": "When a diagram clarifies the design",
           "skills": [
             "archify"
-          ]
-        },
-        {
-          "label": "When findability needs decisions",
-          "skills": [
-            "information-architecture"
           ]
         }
       ]

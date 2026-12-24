@@ -1536,7 +1536,8 @@
           "make-pr-easy-to-review",
           "to-spec",
           "create-formal-verification-skill",
-          "maintain-formal-verification-skill"
+          "maintain-formal-verification-skill",
+          "information-architecture"
         ],
         "sources": [
           {
