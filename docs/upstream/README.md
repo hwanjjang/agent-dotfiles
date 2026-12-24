@@ -372,3 +372,5 @@ for this check.
   It is an AK workflow building block, not a fully generalized principal/host adapter.
   Apply the destination project's actual instructions and layout. No historical
   source sentence creates publication authority for a new user or repository.
+
+The locally authored [information architecture method](../decisions/information-architecture.md) records its public references and provisional community evidence.

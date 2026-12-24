@@ -14,7 +14,7 @@ Do not copy this repository's root AGENTS.md as a shared policy.
 | --- | --- |
 | Intent and language | grill-me, grilling, grill-with-docs, domain-modeling |
 | Specification | to-spec |
-| Investigation and design | how, architect, arena, diagnosing-bugs |
+| Investigation and design | how, architect, arena, diagnosing-bugs, information-architecture |
 | Planning and execution | planning-and-task-breakdown, planning-with-files, swarm, sdlc, jev-routing |
 | Verification construction and maintenance | create-verification-skill, maintain-verification-skill, create-formal-verification-skill, maintain-formal-verification-skill, statechart |
 | Verification, review and issues | tdd, code-review-and-quality, make-pr-easy-to-review, issue-writing, to-tickets |

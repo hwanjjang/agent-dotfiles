@@ -1,0 +1,20 @@
+{
+  "title": "Find the information architecture skill",
+  "scenario": "Open the generated maps in a local checkout. Use this walkthrough to find guidance for product and documentation paths.",
+  "steps": [
+    {
+      "title": "Find the catalog entry",
+      "instruction": "In the agent map, search for Information architecture and select the result. Read the detail panel for the use cases and method.",
+      "screenshot": "catalog.png",
+      "caption": "The catalog entry describes when to use the skill and how to start.",
+      "expected": "The information architecture entry and its detail panel are visible."
+    },
+    {
+      "title": "Explore the SDLC handoff",
+      "instruction": "In the AK SDLC skill map, search for information-architecture and select its card in Specification. Open the example or sources for more detail.",
+      "screenshot": "workflow.png",
+      "caption": "The skill dialog shows its method and example. Investigation is its displayed family label.",
+      "expected": "The dialog describes the skill. The routing source connects it to applicable investigation, specification and design work."
+    }
+  ]
+}

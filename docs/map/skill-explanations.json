@@ -221,7 +221,7 @@
       "source_basis": "local-original",
       "local_skill_sha256": "a724592790f09fe05c7f45e9baedd71973046964bdd2c87bf7cd0051d3a17c4a",
       "supporting_sources": {
-        "skills/sdlc/references/skill-routing.md": "1d3208ca73e3ea71ecc04b5d6c7ac8bb365c6209ac9eda56bf69fb23eea28927",
+        "skills/sdlc/references/skill-routing.md": "4166b7b3cc350cce28415327b6971ef7149431ede322d26054e88e03d4bf6572",
         "skills/sdlc/references/verification.md": "f56de52eb1bb05697bd42f1c213e3a6315525597d4a87cd8468edbab8d834c51",
         "skills/sdlc/references/optional-reviewers.md": "397f27f7c85dad5372e0248ed79c9dd0233de59cab1780aeb059abd225eacf44",
         "skills/sdlc/references/host-adapters.md": "d793152428ea244abb49461fc56f9c25b201a1768bc41992da2d255816fb9cf1",
@@ -296,6 +296,11 @@
       "adopted_revision": "302eea662c54bca6730873fe245bec1d69ebc23d",
       "adopted_path": "skills/typesafe-ai",
       "reviewed": "2026-12-13"
+    },
+    {
+      "id": "information-architecture",
+      "source_basis": "local-original",
+      "local_skill_sha256": "aa07a1b1a0b3394c983fa4b00967220d63b279a22dbe2e051909f74eee3ca9c8"
     }
   ]
 }
