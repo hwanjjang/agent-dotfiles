@@ -39,6 +39,5 @@ linked reference affects the result.
 In a December 24, 2026 synthetic probe, Claude Code 2.1.354 returned the decoy
 result in all five runs without a layout hint, including slash and natural
 requests. A `Read` trace confirmed access to the decoy at the lexically
-resolved path. Use the
-[shared alias check](../../../docs/client-verification.md#check-installed-skill-aliases)
-with `.claude/skills/` and inspect the `Read` path.
+resolved path. Use the [shared alias check](alias-check.md) with
+`.claude/skills/` and inspect the `Read` path.

@@ -2125,8 +2125,8 @@
         "Find the owner before adding a rule and link to that source.",
         "Name the intended task, trigger and expected result.",
         "Keep shared steps in the entry point and link supporting details where they apply.",
-        "Follow installed directory aliases before resolving parent segments in file links.",
-        "Check the instruction chain, installed files, native discovery, reference access and task behavior separately."
+        "Keep skill-owned references in the package. Reach shared policies through a known canonical location or a verified resolver.",
+        "For wording-only edits, check the text and affected links. Check instructions, installation, discovery, reference access and task behavior separately when they change."
       ],
       "outputs": [
         "Concise, usable agent instructions with scoped behavior and validated references."
@@ -2146,7 +2146,7 @@
           "whatHappens": [
             "Locate the authority for the inventory rule and its exception.",
             "Follow the Claude Code reference to check the active instructions and source package.",
-            "Exercise an inventory case that depends on the linked exception."
+            "Test the installed alias without path hints. Check which file the client read and whether it applied the inventory exception."
           ],
           "youGet": "Evidence of which source informed the inventory result."
         },
@@ -2161,7 +2161,7 @@
         ],
         "adaptation_notes": [
           "Discovery and invocation controls depend on the client and version.",
-          "Routine skill use and typo fixes can skip the authoring references. Account changes require separate authority."
+          "Routine skill use and wording-only edits can skip the authoring references. Account changes require separate authority."
         ],
         "calls": [],
         "sources": [
@@ -2184,6 +2184,10 @@
           {
             "label": "Antigravity CLI (agy)",
             "source": "skills/writing-for-agents/references/antigravity-cli.md"
+          },
+          {
+            "label": "Installed alias check",
+            "source": "skills/writing-for-agents/references/alias-check.md"
           },
           {
             "label": "Client verification examples",

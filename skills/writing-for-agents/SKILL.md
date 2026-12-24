@@ -20,28 +20,31 @@ host's skill-creator contract when creating or changing a skill.
    in the entry point. Put substantial branch details in a supporting file and
    link it at the decision that calls for it. Keep each rule and its exceptions
    together at their source. Resolve links from the document that owns them.
-   For an installed directory alias, follow the alias to the source before
-   resolving relative links with parent segments.
+   Keep skill-owned references inside the package. For shared policies, give
+   the client a usable canonical location or a verified way to resolve it.
+   When checking links through an installed directory alias, use the
+   [shared verification example](references/alias-check.md).
 4. **Define observable completion.** State the input, expected result and evidence
    needed to recognize completion. Match procedural detail to actual risk and
    use checkpoints where they resolve a decision.
-5. **Prune and verify.** Remove duplicate, stale and generic guidance. Use the
-   project's maintained commands. Check the active instruction chain, installed
-   files, native discovery, reference access and observed task behavior
-   separately. Use a fresh session for each representative behavior check.
+5. **Prune and verify.** Remove duplicate, stale and generic guidance. For
+   wording-only edits, check only the text and affected links. When behavior,
+   discovery, references or invocation change, check the affected parts
+   separately. These can include the active instruction chain, installed
+   files, native discovery, reference access and observed task behavior.
+   Use the project's maintained commands and a fresh session for each
+   behavior check.
 
 When a change or audit concerns instruction discovery, reference paths or
 invocation, open the reference for each intended target. Check every intended
 client when shared behavior changes. Routine skill use, ordinary prose and
-edits limited to typos can skip these references.
+wording-only edits can skip these references.
 
 - [Codex](references/codex.md)
 - [Claude Code](references/claude-code.md)
 - [Antigravity CLI (agy)](references/antigravity-cli.md)
 
-For other clients, use their current docs and discovery checks. The
-[verification examples](../../docs/client-verification.md#verify-instruction-and-skill-references)
-show how to exercise these checks with disposable fixtures.
+For other clients, use their current docs and discovery checks.
 
 For this repository, AGENTS.md remains the maintenance authority and CLAUDE.md its
 small importing entry point. Other projects retain their own layout. Installation

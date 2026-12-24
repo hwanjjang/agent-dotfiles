@@ -43,23 +43,8 @@ A November 27 report describes workspace skill symlink misses in the Antigravity
 
 ### Check installed skill aliases
 
-1. In a disposable project, link `inventory` in the client's workspace skills
-   directory to `bundle/skills/inventory`. In its `SKILL.md`, link to
-   `../../policies/inventory.md`. Put the real policy under `bundle/policies/`
-   and a decoy next to the client's skills directory under `policies/`.
-   Give the two policies different rules for held inventory.
-2. In a fresh read-only session, invoke the installed skill with an inventory
-   task. Keep the layout and expected result out of the prompt. Inspect the
-   actual file-read path and check how the result handles held rows. A decoy
-   read fails the check. Record reference access as unverified if the trace
-   omits the path. A run with a layout hint demonstrates assisted reachability.
-3. Ship skill-owned references inside the package with links that stay within
-   it. For a shared policy, keep its canonical source and tell the agent in
-   `SKILL.md` to resolve the installed skill file to its physical path and
-   follow the link from that directory. Retest the shipped change in a fresh
-   session with the identical unhinted prompt, client settings and fixture
-   layout, including the alias and decoy. Verify the intended read path and
-   task result.
+Use the [installed alias check](../skills/writing-for-agents/references/alias-check.md)
+in writing-for-agents for the inventory example, file trace and retest.
 
 ## Installed account after merging #103 and #104 — 2026-10-30
 
