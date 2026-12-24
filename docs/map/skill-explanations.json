@@ -171,9 +171,10 @@
     {
       "id": "issue-writing",
       "source_basis": "local-original",
-      "local_skill_sha256": "73663f670b8a95c7924e0bcd20c638a34475b0836b316fcdf825e5d993e43263",
+      "local_skill_sha256": "2221688e239edc8425ac3fa6463db928f03cf848e05e636cb463d3acbae7616a",
       "supporting_sources": {
-        "policies/issue-workflow.md": "77870b85dc7798f949c8069a08cdd780ba51b67fb9834c742e8ee0f52ee6e5e1"
+        "policies/issue-workflow.md": "97280180b5dca3dc0befc7904e62362f72d2576a5b486c7c3f70f69b867bac42",
+        "skills/issue-writing/provenance.json": "2538bd159e59ddb25abffc494ca89cec6bbe7b1f2042ccba332c2b38dcb21af0"
       }
     },
     {
