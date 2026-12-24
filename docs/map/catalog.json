@@ -2120,36 +2120,40 @@
       "group": "content",
       "status": "available",
       "source": "skills/writing-for-agents/SKILL.md",
-      "summary": "Write focused agent instructions with clear triggers, one owner for each rule, reachable references and observable completion.",
+      "summary": "Write focused agent instructions and verify references in Codex, Claude Code and Antigravity CLI (agy).",
       "when": [
-        "You are creating or maintaining a skill, policy or instruction entry point.",
+        "You are authoring or auditing a skill, policy or instruction entry point.",
         "An always-loaded instruction file has accumulated duplicate or branch-specific material."
       ],
-      "usage": "Load skills/writing-for-agents/SKILL.md through the host\u2019s available skill mechanism, or read the source directly. Use writing-for-agents to clarify this instruction file while preserving its authority and links.",
+      "usage": "Open writing-for-agents and consult the applicable client reference when checking instruction discovery, reference paths or invocation.",
       "behavior": [
-        "Find the existing authority before adding a rule; link to it rather than duplicating it.",
-        "State the intended task and discriminating trigger, including cases where the instruction does not apply.",
-        "Keep the main path readable and put substantial branch-specific details in linked references.",
-        "Define inputs, expected outputs and evidence of completion, with procedural detail proportionate to actual risk.",
-        "Remove stale or generic material and check links, dependencies and real client discovery when relevant."
+        "Find the owner before adding a rule and link to that source.",
+        "Name the intended task, trigger and expected result.",
+        "Keep shared steps in the entry point and link supporting details where they apply.",
+        "Keep skill-owned references in the package. Reach shared policies through a known canonical location or a verified resolver.",
+        "For wording-only edits, check the text and affected links. Check instructions, installation, discovery, reference access and task behavior separately when they change."
       ],
       "outputs": [
         "Concise, usable agent instructions with scoped behavior and validated references."
       ],
       "tags": [
         "writing-for-agents",
-        "workflow"
+        "workflow",
+        "codex",
+        "claude-code",
+        "antigravity",
+        "agy"
       ],
       "explanation": {
         "example": {
-          "situation": "A repository instruction file repeats rules already owned by policies and skill references.",
-          "youType": "Use writing-for-agents to clarify this instruction file while preserving its authority and links.",
+          "situation": "A visible inventory skill may load a different source or skip a linked exception.",
+          "youType": "Use writing-for-agents to audit this inventory skill for Claude Code.",
           "whatHappens": [
-            "Locate the owner of each rule.",
-            "Keep the entry point focused and link branch details.",
-            "Check references and observable completion criteria."
+            "Locate the authority for the inventory rule and its exception.",
+            "Follow the Claude Code reference to check the active instructions and source package.",
+            "Test the installed alias without path hints. Check which file the client read and whether it applied the inventory exception."
           ],
-          "youGet": "A smaller instruction surface without silently dropping requirements."
+          "youGet": "Evidence of which source informed the inventory result."
         },
         "flows": [
           [
@@ -2161,8 +2165,8 @@
           ]
         ],
         "adaptation_notes": [
-          "AK makes no universal promise of automatic skill loading: invocation metadata and discovery depend on the host.",
-          "It does not add a lifecycle to ordinary work or authorize changes to installed account instructions."
+          "Discovery and invocation controls depend on the client and version.",
+          "Routine skill use and wording-only edits can skip the authoring references. Account changes require separate authority."
         ],
         "calls": [],
         "sources": [
@@ -2173,6 +2177,26 @@
           {
             "label": "Local adoption and differences",
             "source": "skills/writing-for-agents/provenance.json"
+          },
+          {
+            "label": "Codex",
+            "source": "skills/writing-for-agents/references/codex.md"
+          },
+          {
+            "label": "Claude Code",
+            "source": "skills/writing-for-agents/references/claude-code.md"
+          },
+          {
+            "label": "Antigravity CLI (agy)",
+            "source": "skills/writing-for-agents/references/antigravity-cli.md"
+          },
+          {
+            "label": "Installed alias check",
+            "source": "skills/writing-for-agents/references/alias-check.md"
+          },
+          {
+            "label": "Client verification examples",
+            "source": "docs/client-verification.md"
           }
         ]
       }
@@ -2208,13 +2232,13 @@
       "group": "start",
       "status": "available",
       "source": "docs/client-verification.md",
-      "summary": "Observed Codex discovery and explicit remaining execution/MCP limits.",
+      "summary": "Observed client results and reproducible checks for instruction chains, skill discovery, references and behavior.",
       "when": [
-        "Adopting packages in a target client."
+        "Adopting or auditing instructions and skills in a target client."
       ],
-      "usage": "Read the observed checks and perform only the scoped adoption checks needed.",
+      "usage": "Read the relevant client record and use the disposable verification examples for the behavior under test.",
       "behavior": [
-        "Distinguishes source checks, discovery and runtime behavior."
+        "Records source checks, discovery, reference access and runtime behavior separately."
       ],
       "outputs": [
         "A truthful verification boundary for each client."
@@ -3910,6 +3934,11 @@
       "from": "maintenance",
       "to": "writing-for-agents",
       "label": "Authoring guidance"
+    },
+    {
+      "from": "writing-for-agents",
+      "to": "client-verification",
+      "label": "Reference verification examples"
     },
     {
       "from": "diagnosing-bugs",
