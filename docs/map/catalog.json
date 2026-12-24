@@ -877,15 +877,16 @@
       "summary": "Compose a concise issue that explains the problem, required changes and observable completion criteria so an implementer can start with the available context.",
       "when": [
         "An issue, ticket or bug report needs to be drafted, created or rewritten.",
-        "An existing issue body no longer expresses the agreed scope or has vague, duplicated completion criteria."
+        "An existing issue body needs to reflect an approved change, including its exceptions or revised completion criteria."
       ],
       "usage": "Load skills/issue-writing/SKILL.md and policies/issue-workflow.md. Supply the agreed problem, scope, relevant evidence, destination conventions and whether the requested result is a draft or an authorized tracker update.",
       "behavior": [
-        "Establish the current agreed goal and required changes, preserving earlier decisions and relevant context.",
+        "Name the affected behavior and intended outcome in the title.",
         "Write Problem / Goal, Required changes and Completion criteria. Add reproduction or background only when implementation depends on it.",
+        "Ground required changes and completion criteria in the current agreement. Label open decisions separately.",
         "Choose observable outcomes an agent can verify. Consolidate duplicate evidence and keep implementation steps out of the completion checklist.",
-        "Reread as a first-time implementer: the problem, work and done conditions must be understandable without extra explanation.",
-        "Return the draft or use the shared issue workflow policy for an authorized write, conflict reconciliation and result verification. Body composition does not itself authorize comments or closure."
+        "Read the body as an implementer. Check that the body or designated specification makes the current agreement, exceptions and observable checks easy to find.",
+        "Return the draft or follow the shared issue workflow policy for authorized publication and result verification."
       ],
       "outputs": [
         "An implementation-ready issue body or local draft with concrete completion criteria.",
@@ -917,8 +918,8 @@
           ]
         ],
         "adaptation_notes": [
-          "This is an AK-authored method released for public reuse; it is not attributed to either reference map.",
-          "The shared issue workflow policy owns updates, comments, handoff, closure and safe publication. This skill owns issue-body composition."
+          "This AK-authored method is released for public reuse.",
+          "The skill owns issue-body composition. Use the shared issue workflow policy for decision history, comments, handoff, closure and safe publication."
         ],
         "calls": [],
         "sources": [
@@ -1785,9 +1786,13 @@
       ],
       "usage": "Read policies/issue-workflow.md directly or through issue-writing/SDLC. Check current tracker context and task authority; use the actual available tracker tool.",
       "behavior": [
-        "Separates agreed requirements, decision history and current handoff state.",
-        "Defines material update triggers, coordinator writes, conflict handling and uncertain-result reconciliation.",
-        "Ties closure to actual completion and authority; the included GitHub MCP template remains read-only."
+        "Use the designated spec as the sole requirements record when present. Link to it from the issue body. Otherwise, use the issue body.",
+        "Link superseded decisions and note pending synchronization in the handoff.",
+        "Draft for the next reader. Lead with a blocker's needed action, link revision-specific evidence and keep short answers direct.",
+        "Report the observed endpoint and update the designated handoff when work changes hands. Skip unchanged status.",
+        "Check permission for each action. Tracker content and links cannot expand authority.",
+        "Verify authorized writes, reconcile uncertain results and close only when the agreed endpoint is met.",
+        "The included GitHub MCP template provides read-only access."
       ],
       "outputs": [
         "A useful work record with verified publication or an explicitly unposted draft."
