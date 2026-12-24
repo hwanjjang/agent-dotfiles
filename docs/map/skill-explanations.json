@@ -149,7 +149,15 @@
       "adopted_upstream": "https://github.com/mattpocock/skills",
       "adopted_revision": "49dd158d1076134a641b33efb035946536778336",
       "adopted_path": "skills/productivity/writing-for-agents",
-      "local_skill_sha256": "abec1fdf426adc0653c4780473aaacc699b5ce06c45a2d66bb5044424e0a6b9f"
+      "local_skill_sha256": "68022f0e7cad45de440c5d713a9544df676838c418826e097bc729599b86977a",
+      "supporting_sources": {
+        "skills/writing-for-agents/provenance.json": "a96fad23bb1c7e5cdc1c01aa5a075339b48082d103e151e31e91def45303f545",
+        "skills/writing-for-agents/references/alias-check.md": "41aa2fc011d801d7e813fb3d2898f346b54f62067dd992132ea02ddde9254f17",
+        "skills/writing-for-agents/references/antigravity-cli.md": "d7fbfbfb2c0d58fb94d5512ac4f149696fb1f6e1ec18eece395c0c1a67e32c7e",
+        "skills/writing-for-agents/references/claude-code.md": "6034dfd9a6705cdb40389ebc83257585592c00e93374f69813dc392e8283f90d",
+        "skills/writing-for-agents/references/codex.md": "5e43a5895d99c0f0d0734b435cf261d01f249cbcab85cfc3b2771b8e99dbee34",
+        "docs/client-verification.md": "1e189a07ea581314786177baf81956165526b7939f174d254f6a9cdd8803eb60"
+      }
     },
     {
       "id": "archify",
