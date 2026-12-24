@@ -1,9 +1,10 @@
 # Grok and Antigravity with an installed account — 2026-10-22
 
-Codex, Claude Code and an opted-in Hermes are the installer's clients. This record
-checks what two other installed CLIs pick up from an account set up by
-`scripts/setup-account.sh` at `4130e05`, without changing the installer. It is a
-bounded observation on one Linux host, not support for either client.
+At `4130e05`, the installer targeted Codex, Claude Code and opt-in Hermes.
+This record describes what Grok 1.0.62 and agy 1.4.4 picked up on one Linux
+host. See the current [opt-in agy installer](../../account/README.md#antigravity-cli-agy)
+and [client reference checks](../client-verification.md#verify-instruction-and-skill-references)
+for later setups.
 
 ## Method
 
@@ -46,7 +47,7 @@ hook, so it is harmless.
 
 | Surface | Result |
 |---|---|
-| Skills | Only the two built-in skills are visible. Antigravity does not read `~/.agents/skills`, `~/.claude/skills` or `~/.gemini/skills`. |
+| Skills | The two built-in skills were the only visible entries in this agy 1.4.4 setup. The probe found no entries from `~/.agents/skills`, `~/.claude/skills` or `~/.gemini/skills`. |
 | Account instructions | None. Antigravity does not read `~/.claude/CLAUDE.md` or `~/.agents/AGENTS.md`. |
 | Hooks | None. Antigravity reads its own `hooks.json`, not Claude or Codex hook files. |
 
@@ -67,7 +68,7 @@ Antigravity hooks use their own schema. A `SessionStart` handler must print
 `injectSteps` with a `systemMessage`. The installed planning hook prints the Claude and
 Codex shape, so automatic planning recovery would need a separate output adapter.
 
-## Not covered and next steps
+## Probe limits and follow-up at the time
 
 - The global equivalents (`~/.gemini/config/skills.json` and a global rules file) were
   not exercised. The bundled guide does not name the global rules file, so that needs a
