@@ -2446,6 +2446,7 @@
       "usage": "Select a feature recipe and use the repository verifier for shared setup and execution.",
       "behavior": [
         "Recipes own user paths and expected results.",
+        "The SDLC intake recipe covers pinned offline replay, independent controls and blinded native review.",
         "Runtime evidence stays separate from the maintained map."
       ],
       "outputs": [
