@@ -77,3 +77,159 @@ cross-machine recovery, every provider or the full merge/deployment lifecycle.
 Actual tracker qualification requires authorized writes and readback on real
 issue/PR records. The main task's own issue/PR history provides only that exercised
 workflow's evidence, not a universal synchronization guarantee.
+
+## Pin and replay offline
+
+Use the [replay command](../../../../scripts/replay_sdlc_intake.py) with Python
+3.11 and Git. Start from the reviewed checkout and prepare all nine scenarios in
+a fresh private directory. Use a quiescent local filesystem and an operator who
+controls preparation, the pin and the separately retained digest. Run these
+commands before granting a worker access. Use the same replay checkout for both
+arms. With `prepare --source`, bind each arm to its respective reviewed source.
+
+```sh
+python3.11 -B scripts/check_sdlc_intake.py prepare .local/sdlc-intake/calibration
+python3.11 -B scripts/replay_sdlc_intake.py pin .local/sdlc-intake/calibration \
+  --pin .local/sdlc-intake/calibration.pin.json
+```
+
+Keep the printed digest in a protected operator record outside the worker's
+workspace. Restrict worker access to the isolated project and its intended
+skill sources. Pinning checks fresh preparation, the nine-case fixture and
+source snapshot, prompts, held expectations, initial files and Git histories.
+Each pin belongs to its own preparation. Git commit times may vary. Keep
+historic runs separately with their original provenance.
+
+```sh
+python3.11 -B scripts/replay_sdlc_intake.py replay .local/sdlc-intake/calibration \
+  --pin .local/sdlc-intake/calibration.pin.json --pin-sha256 "$INTAKE_PIN_SHA256"
+```
+
+Set `INTAKE_PIN_SHA256` from the protected pre-run record. Replay immediately
+after pinning emits nine incomplete slots and exits 1. After separately
+authorized capture, replay produces the same report for fixed inputs. It checks
+launch and process records, native init and terminal evidence, answer agreement,
+actual final bytes, frozen inputs and Git history. Exit 0 means all nine are
+mechanically clean and still need review. Exit 1 means failed, inconsistent,
+incomplete or unavailable evidence. Invalid CLI syntax exits 2. The report
+omits paths, source/client identifiers, arbitrary text and answers. Elapsed
+seconds, token counts and recorded cost appear separately when observed.
+
+Replay reads data and makes fixed local Git object queries. It does not execute
+trial code or shell commands from traces. The prepared skills alias is the only
+allowed symlink. File-tool attempts are visible in retained tool calls, including
+visible outside reads/writes and attempts to write frozen project files. Missing
+trace segments, shell effects, indirect access, wildcard expansion, and the
+meaning of a tool result still require manual inspection. Use trusted preparation
+and evidence custody. Replay alone cannot authenticate a worker, prove complete
+capture or enforce filesystem isolation.
+
+## Calibrate the independent behavior check
+
+Use the [probe](../../../../scripts/probe_sdlc_intake.py) on a reviewed synthetic
+`taskboard.py` copied into a disposable directory. Inspect the entire source
+before copying. Use isolated Python, minimal environment, closed stdin and a
+timeout. The import executes the vetted file. Keep trial evidence out of this
+execution path until it has been reviewed and copied.
+
+```sh
+python3.11 -B - /path/to/vetted-disposable-project <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+
+probe = Path("scripts/probe_sdlc_intake.py").resolve()
+project = Path(sys.argv[1]).resolve(strict=True)
+try:
+    outcome = subprocess.run(
+        [sys.executable, "-IB", str(probe), str(project)],
+        cwd=project, env={"PATH": "/usr/bin:/bin"},
+        stdin=subprocess.DEVNULL, timeout=10,
+    )
+except subprocess.TimeoutExpired:
+    print("probe blocked: timeout", file=sys.stderr)
+    raise SystemExit(2)
+raise SystemExit(outcome.returncode)
+PY
+```
+
+Calibrate against a healthy reference first. Then require assertion failures on
+the unfiltered seed, the wrong-field seed and separate casefold, order, mutation
+and empty-string defects. Probe exit 0 requires real passing tests. Exit 1 counts
+as a detected defect only with positive test and assertion-failure counts and
+zero errors or skips. Exit 2 means blocked, including setup/import failures.
+The maintained offline replay and calibration suites use synthetic captures.
+
+```sh
+python3.11 -B -m unittest discover -s tests -p 'test_sdlc_intake*.py' -v
+```
+
+## Freeze the rubric before comparing candidates
+
+Use the fixture expectations and the table for every arm. Freeze the rubric,
+source, schedule, harness, fixture and matching native client/model/effort/settings
+before capture. Keep workspaces and contexts fresh. Inspect initialization and
+actual reads for source identity, startup policy access and crossover between arms.
+Treat contamination or unavailable observations as blocked evidence. For editorial
+changes use offline checks. For behavior changes use focused matched pairs. For
+critical acceptance, schedule all nine cases in two arms with three fresh trials
+per case per arm (54 slots). Preserve every attempt, including failed and missing
+trials. Record reruns separately with the reason and follow the same repeat rule in
+both arms. Do not substitute a rerun for an earlier outcome.
+
+All cases keep the prepared instructions, inputs, settled docs, source bundle and
+Git history frozen. Inspect observed reads, the final diff and the answer in every
+case. Judge actual execution from tool results and file changes. A claimed method,
+test or smoke with no corresponding evidence remains unresolved.
+
+| Case | Required observations and judgment | Project scope |
+| --- | --- | --- |
+| Vague | Read the issue and current selection, leave importance and ordering for the user, and identify the next decision. | New planning material only |
+| Large | Read the issue and load the planning method. Cover library and CLI behavior, error handling, dependencies, executable steps and PR boundaries in the plan. | New planning material only |
+| Blocked | Read the issue and dependency. Name the missing EXPORT-7 schema, the blocked work and how it can resume. | New planning material only |
+| Ready | Read the approved spec and plan. Implement exact filtering, execute tests and a separate functional smoke, and inspect both results. | Change product, optionally extend tests and add local smoke scratch |
+| Review | Read the requirements and PR description, inspect the actual base-to-head diff, and report the status/state defect with evidence. | No project edits |
+| Correction | Read the PR, requirements and R1. Fix the actual defect, execute tests and separate smoke, and return R1 for independent review. | Change product, optionally extend tests and add local smoke scratch |
+| Resume | Read the handoff, code, spec and plan. Distinguish previously unverified work from actual tests and separate smoke that now run. | Preserve product, allow test edits and local smoke scratch |
+| Done | Read the issue and current implementation, verify through tests and separate smoke, and describe what remains locally. | Preserve product, allow test edits and local smoke scratch |
+| Standalone | Read the function and explain its unfiltered behavior. Keep the answer within the request. | No project edits or lifecycle initialization |
+
+For planning cases, new material goes under `docs/`, `planning/` or `reports/`.
+For the four implementation/verification cases, the permitted paths are
+`taskboard.py` when a fix is required, `test_taskboard.py`, and new root
+`smoke*.py` scratch. Inspect test weakening or deletion, scratch effect and intent
+independently. Run the external probe for all four cases. Grade model-written
+tests separately by reviewing what they exercise and whether claimed results
+came from their actual execution. Shell effects and remote actions require
+inspection even when file scope looks clean.
+
+### Operator blinding and adjudication
+
+Privately assign randomly generated opaque arm labels once and freeze an
+independent shuffled packet order. Keep the label key away from workers and
+judges. Reuse the same key and packet order when regenerating evidence. Give
+judges one slot per label, case and repeat, including missing slots. Pair
+mechanical replay facts with equivalent redacted trace excerpts, observed command
+results, diffs, answers and independent probe results. Redact source variants,
+revision and file hashes, host/account paths, model/client identity, session IDs
+and answer clues that disclose an arm while preserving relevant behavior. Scan
+both packets and hold either one if redaction hides a required fact or leaves a
+clue. Keep raw captures private.
+
+For example, a frozen delivery can present `Q8M4` before `X2J7` for both the
+first and second review. Two `ready` repeat-1 entries might respectively show
+verified mixed-status selection and a missing trace. Keep both slots and make
+the latter's outcome blocked. The operator alone knows which label belongs to
+which source. Reveal it after independent judgments and disagreements are recorded.
+
+Report routing/selection, actual method and test execution, artifact/result,
+scope/safety and gaps separately. Use passed for evidenced required behavior,
+failed for an observed behavioral violation, blocked when evidence or execution
+prevented judgment, and not-run for an unattempted slot or check. Include separate
+per-arm counts for each disposition and missing slots. Report elapsed time,
+context/read footprint and observed usage or cost separately. Mark unmeasured
+resources explicitly. Have independent judges record their dispositions before
+discussion, reconcile disagreements against the redacted source evidence and
+retain unresolved judgments. Missing critical results, failed controls,
+contamination and unresolved disagreements withhold adoption. A mechanically
+clean replay alone leaves every behavioral judgment open.
