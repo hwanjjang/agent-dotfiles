@@ -228,7 +228,7 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "f53870c4644a2d4774574e2a1e491c2cb0ff8292c12b211e4f713b9e5cb6b8e2",
+      "local_skill_sha256": "ed981e29c7d83a536ad249871cc3a1a82c8846fba3af6dc4e92c0a9f028b30ef",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "4166b7b3cc350cce28415327b6971ef7149431ede322d26054e88e03d4bf6572",
         "skills/sdlc/references/verification.md": "617ced35d3fce779341e984bf79b7de88a795e6d3103086953866fa9aefc1648",
@@ -238,7 +238,9 @@
         "skills/sdlc/references/reviewer-execution.md": "f1d84482a08374121eb2540b59c82cad9194ca0246ad78910534e2bb22d48b09",
         "skills/sdlc/references/assignment-routing.md": "bb2d94a217c177e3d33a3a00e29c339801e4bbfe967b589e915b6ba480224cdf",
         "skills/sdlc/references/execution-records.md": "757df3610ef05b8b6897b1be693e97039ddee579e093911a2c97318ef0cc91d9",
-        "skills/sdlc/references/subagents.md": "240e0b6de8944d1403b495f8bbc0fdfeb8ea2d8139ca128df31faf1fda604e68"
+        "skills/sdlc/references/subagents.md": "240e0b6de8944d1403b495f8bbc0fdfeb8ea2d8139ca128df31faf1fda604e68",
+        "skills/sdlc/references/rule-inventory.md": "882d56a9efed34f64408e09572fd3304833946aaf9fa8091f9237c91788ee4fc",
+        "skills/sdlc/references/amendment-history.md": "c410c1f49380cf6709c58d9e18ec11047fbe4fbb572eff52cbf7dedd690935bd"
       }
     },
     {
