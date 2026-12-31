@@ -164,6 +164,8 @@ Use the existing completion stage to produce a `merge-ready` output with a recei
 
 For an independently authorized main endpoint, validate all applicable current artifacts and exact candidate/base, self-verification, eligible PR-review PASS, resolved Must Fix findings, required CI and repository protections. Confirm main integration is delegated. Refresh integration evidence if base changes, follow merge queue/method, bind direct merge to expected head, and never bypass protections or force-push around gates.
 
+For both endpoints, collect the [pinned CI expectation and exact-attempt observation](state-contract.md#ci-evidence-gate-2026-12-31) before claiming readiness or integrating. Stop if the target policy, current proposed merge, actual checkout or required job results cannot be confirmed.
+
 Before integrating into `main`, apply two Go/No-Go stop rules without adding an extra stage or redundant review round:
 
 1. **Base commit drift (`base_sha`):** Compare the freshly observed remote target base commit SHA (`gate.base_sha`) against the reviewed base commit SHA (`review.base_sha`), not branch names alone. If the target base moved after `pr-review`, do not merge on stale checks—reconcile/rebase onto the current base and renew affected verification and review within scope, or stop with `NEEDS_HUMAN`.

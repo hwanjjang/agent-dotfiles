@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 import sdlc_state as s
+from test_merge_stop_rules import HEAD_SHA, SHA_A, add_passing_ci
 from test_paired_review import legacy_state
 
 OMIT = object()
@@ -333,7 +334,8 @@ class DesignReviewGateTests(unittest.TestCase):
         state = s.load(self.root, 'task')
         state['stages']['pr-review']['history'] = [dict(receipt=dict(candidate='candidate', review=dict(
             author_provider='openai', provider='anthropic', author_account='builder', account='reviewer',
-            head='h', base='b', candidate='candidate', record_url='https://example.test/pr', record_id='1',
+            head=HEAD_SHA, base='b', base_sha=SHA_A, candidate='candidate',
+            record_url='https://example.test/pr', record_id='1',
             verdict='PASS', findings=[], author_changes_remaining=[])))]
         authority = json.loads((Path(s.__file__).parent.parent / 'assets/pre-merge-authority.json').read_text())
         authority.update(task_id='task', repository='fixture/repo', source='Test',
@@ -342,11 +344,12 @@ class DesignReviewGateTests(unittest.TestCase):
         for k in ('merge_ready', 'push_verified', 'pr_verified', 'mergeable', 'required_ci_passed',
                   'protections_satisfied', 'human_requests_resolved', 'remote_state_verified'):
             gate[k] = True
-        gate.update(head='h', base='b', candidate='candidate', repository='fixture/repo',
+        gate.update(head=HEAD_SHA, base='b', base_sha=SHA_A, candidate='candidate', repository='fixture/repo',
                     pr_url='https://example.test/pr/1', authority_source='Fixture', checked_at='2026-12-09',
                     remote_record='obs', production_trigger='none',
                     authority=self.ref('auth.json', authority, 'pre-merge-authority'),
                     evidence=[self.ref('obs.txt', b'obs', 'observation')])
+        add_passing_ci(self.ref, gate)
         s.validate_premerge_readiness(self.root, state, gate)
 
     def test_missing_or_unknown_gate_rejects_plan_and_blocks_downstream(self):
@@ -1128,7 +1131,8 @@ class DesignReviewGateTests(unittest.TestCase):
             requested_effort='high', effort='high', effort_verified=True, requested_mode=None, mode=None, mode_verified=False,
             read_only_required=False, read_only_verified=True, read_only_evidence='isolated',
             reviewer_slot=1, unavailable_reviewers=[],
-            head='head', base='base', candidate='candidate', record_url='https://example.test/pr/1', record_id='pr-1',
+            head=HEAD_SHA, base='base', base_sha=SHA_A, candidate='candidate',
+            record_url='https://example.test/pr/1', record_id='pr-1',
             verdict='PASS', findings=[], author_changes_remaining=[],
         )
         finish_cli('pr-review', make_receipt('pr-review', review=pr_rev))
@@ -1144,7 +1148,7 @@ class DesignReviewGateTests(unittest.TestCase):
                   'protections_satisfied', 'human_requests_resolved', 'remote_state_verified'):
             gate[k] = True
         gate.update(
-            head='head', base='base', candidate='candidate', repository='fixture/repo',
+            head=HEAD_SHA, base='base', base_sha=SHA_A, candidate='candidate', repository='fixture/repo',
             pr_url='https://example.test/pr/1', authority_source='Fixture', checked_at='2026-12-09',
             remote_record='obs', production_trigger='none',
             authority=self.ref('authority.json', authority, 'pre-merge-authority'),
@@ -1164,6 +1168,7 @@ class DesignReviewGateTests(unittest.TestCase):
         # Adding matching design-reviewer provider PASSES pre-merge & completion!
         authority['accounts'][-1] = dict(id='design-reviewer', provider='anthropic')
         gate['authority'] = self.ref('authority.json', authority, 'pre-merge-authority')
+        add_passing_ci(self.ref, gate)
         gate_ref = self.ref('ready.json', gate, 'merge-ready')
         self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(self.root / 'ready.json'))
 

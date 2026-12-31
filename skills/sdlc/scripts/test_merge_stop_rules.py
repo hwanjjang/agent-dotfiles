@@ -1,6 +1,7 @@
 """TDD regression tests for SDLC merge Go/No-Go stop rules (2026-12-12)."""
 import copy
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +17,31 @@ SHA_A = 'a' * 40
 SHA_B = 'b' * 40
 HEAD_SHA = '1' * 40
 MAIN_SHA = '2' * 40
+
+
+def ci_pair(*, head=HEAD_SHA, base='main', base_sha=SHA_A, attempt=1):
+    pins = dict(repository='fixture/repo', pr_number=1, event='pull_request', base=base,
+                head=head, base_sha=base_sha, tested_merge_sha='3' * 40,
+                workflow='.github/workflows/ci.yml', run_id=10, run_attempt=attempt)
+    names = ['Repository checks', 'Packaging']
+    return (dict(pins, required_checks=names),
+            dict(pins, status='completed', conclusion='success', checks=[
+                dict(name=name, run_id=pins['run_id'], run_attempt=pins['run_attempt'],
+                     status='completed', conclusion='success') for name in names
+            ]))
+
+
+def ci_evidence(ref, expected, observed):
+    return [
+        ref('ci-expectation.json', expected, 'ci-expectation'),
+        ref('ci-observation.json', observed, 'ci-observation'),
+    ]
+
+
+def add_passing_ci(ref, gate):
+    gate.update(repository='fixture/repo', pr_url='https://example.test/fixture/repo/pull/1')
+    gate['evidence'].extend(ci_evidence(ref, *ci_pair(
+        head=gate['head'], base=gate['base'], base_sha=gate['base_sha'])))
 
 
 def reviewer(slot=1, provider='anthropic', base_sha=SHA_A):
@@ -50,14 +76,14 @@ class MergeStopRulesTests(unittest.TestCase):
 
     def cli(self, command, *args, task='task', success=True):
         result = subprocess.run(
-            [sys.executable, str(Path(s.__file__)), command,
+            [sys.executable, "-B", str(Path(s.__file__)), command,
              '--root', str(self.root), '--task', task, *args],
             text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0 if success else 2, result.stdout + result.stderr)
         return json.loads(result.stdout if success else result.stderr)
 
-    def build_merge_gate(self, **overrides):
+    def build_merge_gate(self, *, include_ci=True, **overrides):
         gate = json.loads((Path(s.__file__).parent.parent / 'assets/merge-gate.json').read_text())
         gate.update(
             head=HEAD_SHA,
@@ -78,6 +104,8 @@ class MergeStopRulesTests(unittest.TestCase):
             evidence=[self.ref('merge-obs.txt', b'Fresh remote observation', 'observation')],
         )
         gate.update(overrides)
+        if include_ci:
+            add_passing_ci(self.ref, gate)
         return gate
 
     def advance_task_to_pr_review(self, task='task', endpoint='main', base_sha=SHA_A, strip_gate=False):
@@ -307,6 +335,7 @@ class MergeStopRulesTests(unittest.TestCase):
             s.validate_premerge_readiness(self.root, state, gate)
         auth['accounts'].append(dict(id='google', provider='google'))
         gate['authority'] = self.ref('auth.json', auth, 'pre-merge-authority')
+        add_passing_ci(self.ref, gate)
         s.validate_premerge_readiness(self.root, state, gate)
 
     def test_premerge_readiness_enforces_optional_base_sha_and_residual_risk(self):
@@ -357,7 +386,7 @@ class MergeStopRulesTests(unittest.TestCase):
             task='legacy', endpoint='main', base_sha=None, strip_gate=True
         )
         finish('pr-review', receipt('pr-review', review=review))
-        gate = self.build_merge_gate()
+        gate = self.build_merge_gate(include_ci=False)
         gate.pop('base_sha')
         gate.pop('residual_risk_status')
         gate.pop('residual_risk_summary')
@@ -443,6 +472,8 @@ class MergeStopRulesTests(unittest.TestCase):
         for overrides in (
             {'base_sha': SHA_B},
             {'base_sha': ''},
+            {'base': 'another-branch'},
+            {'main_commit': 'not-a-commit'},
             {'residual_risk_status': 'needs-human'},
             {'residual_risk_status': 'unknown'},
         ):
@@ -455,6 +486,183 @@ class MergeStopRulesTests(unittest.TestCase):
         self.cli('begin', '--stage', 'completion', '--objective', 'Complete main integration', task='mainflow')
         finish('completion', receipt('completion', documentation_final_checked=True, author_changes_remaining=[]))
         self.cli('validate', '--checkpoint', 'completion', task='mainflow')
+        self.ref('ci-observation.json', dict(ci_pair()[1], conclusion='failure'))
+        failure = self.cli('validate', '--checkpoint', 'completion', task='mainflow', success=False)
+        self.assertIn('Stale ci-observation', failure['error'])
+
+    def ci_gate(self, endpoint, task):
+        gate = self.build_merge_gate(include_ci=False, repository='fixture/repo',
+                                     pr_url='https://example.test/fixture/repo/pull/1')
+        if endpoint == 'pre-merge':
+            assets = Path(s.__file__).parent.parent / 'assets'
+            authority = json.loads((assets / 'pre-merge-authority.json').read_text())
+            authority.update(task_id=task, repository='fixture/repo', source='Fixture',
+                             accounts=[dict(id=provider, provider=provider) for provider in ('anthropic', 'google')]
+                             + [dict(id='builder', provider='openai')])
+            gate.update(merge_ready=True, push_verified=True, pr_verified=True, mergeable=True,
+                        merge_authorized=False, auto_merge_enabled=False, merge_queue_enqueued=False,
+                        authority=self.ref('ci-authority.json', authority, 'pre-merge-authority'))
+        return gate
+
+    def test_ci_checkpoint_blocks_contradictions(self):
+        for endpoint in ('main', 'pre-merge'):
+            self.root = Path(self.tmp.name) / endpoint
+            self.root.mkdir()
+            receipt, finish, review = self.advance_task_to_pr_review(task=endpoint, endpoint=endpoint)
+            finish('pr-review', receipt('pr-review', review=review))
+            gate = self.ci_gate(endpoint, endpoint)
+            path = str(self.root / 'ci-gate.json')
+            for field, value in (
+                ('head', '4' * 40), ('base_sha', SHA_B), ('conclusion', 'failure'),
+                ('checks', [dict(name='Unrelated', run_id=10, run_attempt=1,
+                                 status='completed', conclusion='success')]),
+            ):
+                with self.subTest(endpoint=endpoint, field=field):
+                    expected, observed = ci_pair()
+                    observed[field] = value
+                    self.ref('ci-gate.json', dict(gate, evidence=ci_evidence(self.ref, expected, observed)))
+                    self.cli('validate', '--checkpoint', 'pre-merge', '--gate', path,
+                             task=endpoint, success=False)
+            for attempt in (1, 2):
+                with self.subTest(endpoint=endpoint, attempt=attempt):
+                    self.ref('ci-gate.json', dict(gate, evidence=ci_evidence(self.ref, *ci_pair(attempt=attempt))))
+                    self.cli('validate', '--checkpoint', 'pre-merge', '--gate', path, task=endpoint)
+
+    def test_ci_checkpoint_requires_complete_bound_evidence(self):
+        for endpoint in ('main', 'pre-merge'):
+            self.root = Path(self.tmp.name) / endpoint
+            self.root.mkdir()
+            receipt, finish, review = self.advance_task_to_pr_review(endpoint=endpoint)
+            finish('pr-review', receipt('pr-review', review=review))
+            gate = self.ci_gate(endpoint, 'task')
+
+            def reject(**overrides):
+                self.ref('ci-gate.json', dict(gate, **overrides))
+                return self.cli('validate', '--checkpoint', 'pre-merge', '--gate',
+                                str(self.root / 'ci-gate.json'), success=False)
+
+            for field, value in (
+                ('repository', 'other/repo'), ('pr_number', 2), ('workflow', 'Different workflow'),
+                ('event', 'push'), ('base', 'other'), ('tested_merge_sha', '4' * 40), ('run_id', 11),
+                ('run_attempt', 2), ('run_attempt', True), ('pr_number', True), ('run_id', 0),
+                ('status', 'in_progress'), ('conclusion', 'cancelled'), ('conclusion', 'skipped'),
+                ('checks', None), ('head', 'A' * 40),
+            ):
+                with self.subTest(endpoint=endpoint, field=field, value=value):
+                    expected, observed = ci_pair()
+                    reject(evidence=ci_evidence(self.ref, expected, dict(observed, **{field: value})))
+
+            for field, value in (
+                ('run_attempt', 2), ('run_id', 11), ('run_id', True), ('status', 'queued'),
+                ('conclusion', 'skipped'), ('conclusion', 'cancelled'), ('conclusion', 'failure'),
+            ):
+                with self.subTest(endpoint=endpoint, job_field=field, value=value):
+                    expected, observed = ci_pair()
+                    observed['checks'][0][field] = value
+                    reject(evidence=ci_evidence(self.ref, expected, observed))
+
+            expected, observed = ci_pair()
+            refs = ci_evidence(self.ref, expected, observed)
+            for label, bad_refs in (
+                ('no structured refs', gate['evidence']), ('no observation', refs[:1]),
+                ('duplicate ref', [*refs, refs[0]]),
+                ('missing source', [refs[0], dict(refs[1], path='missing.json')]),
+                ('stale digest', [refs[0], dict(refs[1], sha256='0' * 64)]),
+            ):
+                with self.subTest(endpoint=endpoint, evidence=label):
+                    reject(evidence=bad_refs)
+            reject(evidence=refs, pr_url='https://example.test/fixture/repo/pull/2')
+            reject(evidence=refs, repository='other/repo')
+            for patch in ({'event': 'pull_request_target'}, {'head': '4' * 40}, {'base_sha': SHA_B},
+                          {'base': 'other'}, {'run_id': True}):
+                with self.subTest(endpoint=endpoint, matching_bad_pins=patch):
+                    reject(evidence=ci_evidence(self.ref, dict(expected, **patch), dict(observed, **patch)))
+            for names in ([], ['  '], ['Packaging', 'Packaging']):
+                reject(evidence=ci_evidence(self.ref, dict(expected, required_checks=names), observed))
+            reject(evidence=ci_evidence(self.ref, expected, dict(observed, checks=observed['checks'] * 2)))
+            reject(evidence=ci_evidence(self.ref, expected, b'not JSON'))
+            duplicate = b'{"status":"pending",' + json.dumps(observed).encode()[1:]
+            failure = reject(evidence=ci_evidence(self.ref, expected, duplicate))
+            self.assertIn('Duplicate JSON key', failure['error'])
+            combined = self.ref('combined.json', dict(expected, **observed), 'ci-expectation')
+            os.link(self.root / 'combined.json', self.root / 'same-file.json')
+            reject(evidence=[combined, dict(combined, path='same-file.json', kind='ci-observation')])
+            os.mkfifo(self.root / 'ci-pipe')
+            reject(evidence=[refs[0], dict(refs[1], path='ci-pipe')])
+
+    def test_ci_marker_route_and_legacy_replay(self):
+        marker = 'ci_evidence_gate'
+        for endpoint in ('local', 'pr', 'pre-merge', 'main'):
+            state = s.initialize(self.root, endpoint, 'implementation', 'behavior', endpoint, ['AC1'])
+            path = s.state_path(self.root, endpoint)
+            self.assertEqual(s.load(self.root, endpoint), state)
+            if endpoint in ('local', 'pr'):
+                self.assertNotIn(marker, state)
+                self.assertNotIn(marker, state['events'][0])
+                state[marker] = state['events'][0][marker] = '2026-12-31'
+                s.atomic_json(path, state)
+                with self.assertRaises(s.GateError):
+                    s.load(self.root, endpoint)
+                continue
+            self.assertEqual(state[marker], '2026-12-31')
+            self.assertEqual(state['events'][0][marker], state[marker])
+            for invalid in ('left missing', 'right missing', 'null', 'unknown'):
+                with self.subTest(endpoint=endpoint, marker=invalid):
+                    bad = copy.deepcopy(state)
+                    if invalid == 'left missing':
+                        bad.pop(marker)
+                    elif invalid == 'right missing':
+                        bad['events'][0].pop(marker)
+                    else:
+                        bad[marker] = bad['events'][0][marker] = None if invalid == 'null' else 'old'
+                    s.atomic_json(path, bad)
+                    with self.assertRaises(s.GateError):
+                        s.load(self.root, endpoint)
+            state.pop(marker)
+            state['events'][0].pop(marker)
+            s.atomic_json(path, state)
+            self.assertEqual(s.load(self.root, endpoint), state)
+
+    def test_ci_readiness_finish_and_completion_replay(self):
+        receipt, finish, review = self.advance_task_to_pr_review(endpoint='pre-merge')
+        finish('pr-review', receipt('pr-review', review=review))
+        self.cli('begin', '--stage', 'merge', '--objective', 'Try to integrate', success=False)
+        self.cli('begin', '--stage', 'completion', '--objective', 'Record readiness')
+        gate = self.ci_gate('pre-merge', 'task')
+
+        def completion(value):
+            ready = self.ref('ci-ready.json', value, 'merge-ready')
+            return receipt('completion', [ready], documentation_final_checked=True, author_changes_remaining=[])
+
+        finish('completion', completion(gate), success=False)
+        expected, observed = ci_pair(attempt=2)
+        gate['evidence'] = ci_evidence(self.ref, expected, dict(observed, run_attempt=1))
+        finish('completion', completion(gate), success=False)
+        gate['evidence'] = ci_evidence(self.ref, expected, observed)
+        finish('completion', completion(gate))
+        self.cli('validate', '--checkpoint', 'completion')
+        self.ref('ci-observation.json', dict(observed, conclusion='failure'))
+        failure = self.cli('validate', '--checkpoint', 'completion', success=False)
+        self.assertIn('Stale ci-observation', failure['error'])
+
+    def test_legacy_checkpoint_validates_explicit_ci(self):
+        receipt, finish, review = self.advance_task_to_pr_review()
+        finish('pr-review', receipt('pr-review', review=review))
+        state = s.load(self.root, 'task')
+        state.pop('ci_evidence_gate')
+        state['events'][0].pop('ci_evidence_gate')
+        s.atomic_json(s.state_path(self.root, 'task'), state)
+        gate = self.ci_gate('main', 'task')
+        path = str(self.root / 'legacy-ci-gate.json')
+        self.ref('legacy-ci-gate.json', gate)
+        self.cli('validate', '--checkpoint', 'pre-merge', '--gate', path)
+        expected, observed = ci_pair()
+        gate['evidence'] = ci_evidence(self.ref, expected, observed)
+        self.ref('legacy-ci-gate.json', gate)
+        self.cli('validate', '--checkpoint', 'pre-merge', '--gate', path)
+        gate['evidence'] = ci_evidence(self.ref, expected, dict(observed, base_sha=SHA_B))
+        self.ref('legacy-ci-gate.json', gate)
+        self.cli('validate', '--checkpoint', 'pre-merge', '--gate', path, success=False)
 
     def test_templates_include_expected_fields(self):
         assets = Path(s.__file__).parent.parent / 'assets'

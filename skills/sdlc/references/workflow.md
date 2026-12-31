@@ -94,7 +94,7 @@ The [stage templates](../assets/stage-deliverables.md) define minimum content. R
 | merge | Pre-merge gate and durable post-merge receipt: expected head/base, exact `base_sha` match, `residual_risk_status: "clear"` with summary (for `merge_stop_gate: "2026-12-12"`), CI/review IDs, authority, actual merge/main result and required checks → completion. |
 | completion | Authorized durable PR/task record, or `R/completion.md` locally: AC outcomes, artifact index, changes/tests/review, endpoint result, post-merge cleanup outcomes, risks and deployment handoff → AK. Pre-merge also requires the `merge-ready` output and receipt with `merge_authorized: false`. |
 
-The CLI is stage-aware; future reports are not prerequisites for an earlier gate. Pre-commit requires applicable design/build/self-verification evidence, not a nonexistent PR review. Pre-merge requires current self-verification and PR review. Completion at main requires actual merge evidence. Completion at pre-merge requires current merge-ready evidence but no merge execution or post-merge artifact.
+The CLI is stage-aware; future reports are not prerequisites for an earlier gate. Pre-commit requires applicable design/build/self-verification evidence, not a nonexistent PR review. Pre-merge requires current self-verification and PR review. For both readiness and integration, see the [CI evidence contract](state-contract.md#ci-evidence-gate-2026-12-31) for current run binding and completion replay. Completion at main requires actual merge evidence. Completion at pre-merge requires current merge-ready evidence but no merge execution or post-merge artifact.
 
 ## Planning and diagram dependencies
 
