@@ -96,7 +96,8 @@ python3.11 -B scripts/replay_sdlc_intake.py pin .local/sdlc-intake/calibration \
 Keep the printed digest in a protected operator record outside the worker's
 workspace. Restrict worker access to the isolated project and its intended
 skill sources. Pinning checks fresh preparation, the nine-case fixture and
-source snapshot, prompts, held expectations, initial files and Git histories.
+source snapshot, prompts, held expectations, the exact initial fixture files and
+their contents, and Git histories.
 Each pin belongs to its own preparation. Git commit times may vary. Keep
 historic runs separately with their original provenance.
 
@@ -109,7 +110,10 @@ Set `INTAKE_PIN_SHA256` from the protected pre-run record. Replay immediately
 after pinning emits nine incomplete slots and exits 1. After separately
 authorized capture, replay produces the same report for fixed inputs. It checks
 launch and process records, native init and terminal evidence, answer agreement,
-actual final bytes, frozen inputs and Git history. Exit 0 means all nine are
+actual final bytes, frozen inputs and Git history. It checks that observed trial
+identities agree across slots on model, effort and client version. Mixed
+identities block a clean replay while retaining known failures and missing slots.
+Exit 0 means all nine are
 mechanically clean and still need review. Exit 1 means failed, inconsistent,
 incomplete or unavailable evidence. Invalid CLI syntax exits 2. The report
 omits paths, source/client identifiers, arbitrary text and answers. Elapsed

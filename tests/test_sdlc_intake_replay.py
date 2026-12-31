@@ -89,6 +89,49 @@ class IntakeReplayTests(unittest.TestCase):
         for secret in (str(self.root), 'private answer', 'sensitive-model', 'sensitive-client', self.pin_sha256):
             self.assertNotIn(secret, first.stdout)
 
+    def test_mixed_models_or_client_versions_block_replay_without_leaking_ids(self):
+        self.create_pin()
+        for case in CASES:
+            self.capture(case)
+        folder = self.run_root / 'vague'
+        execution = folder / 'execution.json'
+        launch = folder / 'launch.json'
+        trace = folder / 'native.jsonl'
+
+        with self.subTest(identity='client-version'):
+            original = execution.read_bytes()
+            self.change_json(execution, client_version='different-client')
+            result = self.cli('replay')
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(json.loads(result.stdout)['mechanically_clean'])
+            self.assertIn('mixed-trial-identity', result.stdout)
+            self.assertNotIn('different-client', result.stdout)
+            execution.write_bytes(original)
+
+        with self.subTest(identity='model'):
+            command = json.loads(launch.read_text())['command']
+            command[command.index('--model') + 1] = 'different-model'
+            self.change_json(launch, requested_model='different-model', command=command)
+            self.change_json(execution, requested_model='different-model')
+            trace.write_text(trace.read_text().replace('"sensitive-model"', '"different-model"'))
+            result = self.cli('replay')
+            self.assertEqual(result.returncode, 1)
+            cases = json.loads(result.stdout)['cases']
+            self.assertTrue(all(case['status'] == 'incomplete' for case in cases))
+            self.assertTrue(all(case['observations'] == ['mixed-trial-identity'] for case in cases))
+            self.assertNotIn('different-model', result.stdout)
+            self.assertNotIn('sensitive-model', result.stdout)
+            self.assertNotIn('sensitive-client', result.stdout)
+
+        self.change_json(self.run_root / 'ready/execution.json', exit_code=1)
+        (self.run_root / 'review/native.jsonl').unlink()
+        result = self.cli('replay')
+        report = {case['id']: case for case in json.loads(result.stdout)['cases']}
+        self.assertEqual(report['ready']['status'], 'failed')
+        self.assertIn('nonzero-exit', report['ready']['observations'])
+        self.assertEqual(report['review']['status'], 'incomplete')
+        self.assertEqual(report['review']['observations'], ['partial-trial'])
+
     def test_missing_failed_and_malformed_remain_distinct(self):
         self.create_pin()
         self.capture('ready', exit_code=1)
@@ -161,6 +204,47 @@ class IntakeReplayTests(unittest.TestCase):
                     path.unlink()
                 else:
                     path.write_bytes(original)
+
+    def test_pin_rejects_self_consistent_changes_to_initial_fixture(self):
+        for case, filename, replacement, commit in (
+            ('vague', 'extra.md', 'unexpected content', True),
+            ('standalone', 'pr.md', 'unexpected PR', False),
+            ('blocked', 'CLAUDE.md', 'changed instructions', True),
+            ('large', '.gitignore', 'changed ignore rules', True),
+            ('ready', 'issue.md', 'changed settled issue', True),
+            ('review', 'pr.md', 'changed review body', False),
+            ('correction', 'pr.md', 'changed R1 finding', False),
+        ):
+            with self.subTest(case=case, filename=filename):
+                folder = self.run_root / case
+                project = folder / 'project'
+                path = project / filename
+                original = path.read_bytes() if path.exists() else None
+                before = folder / 'before.json'
+                original_before = before.read_bytes()
+                head = runner.git(project, 'rev-parse', 'HEAD')
+                if filename == 'pr.md' and path.exists():
+                    # Leave the actual head/base lines intact while changing the task.
+                    replacement = path.read_text().rsplit('\n', 2)[0] + '\n' + replacement + '\n'
+                path.write_text(replacement)
+                if commit:
+                    runner.git(project, 'add', '--', filename)
+                    runner.git(project, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                               '-c', 'core.hooksPath=/dev/null', 'commit', '--amend', '--no-edit', '-q')
+                before.write_text(json.dumps(runner.hashes(project)))
+                result = self.cli('pin')
+                pin_created = self.pin.exists()
+                self.pin.unlink(missing_ok=True)
+                if commit:
+                    runner.git(project, 'reset', '--mixed', head)
+                if original is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(original)
+                before.write_bytes(original_before)
+                self.assertEqual(result.returncode, 1)
+                self.assertFalse(pin_created)
+                self.assertIn('prepared-project-mismatch', result.stderr)
 
     def test_missing_slot_does_not_hide_successful_observations(self):
         self.create_pin()
