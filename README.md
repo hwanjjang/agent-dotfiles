@@ -221,8 +221,10 @@ corrections reuse it. Source integration and evidence checks are implemented;
 complete multi-provider execution still needs a target-host run.
 The [intake decision](docs/decisions/sdlc-intake.md) connects requests, issues and
 PRs to evidence-based next actions inside SDLC; its [native behavior recipe](docs/verification/verify-repository/features/sdlc-intake.md)
-checks selection, execution and results separately. It also documents pinned
-offline replay, calibrated controls and blinded review.
+checks selection, execution and results separately. It documents opt-in
+Codex capture, pinned offline replay for Codex and Claude, calibrated controls
+and blinded review. The [state contract](skills/sdlc/references/state-contract.md#ci-evidence-gate-2026-12-31)
+defines readiness and integration receipts for one or several required workflows.
 
 | Area | Purpose |
 | --- | --- |

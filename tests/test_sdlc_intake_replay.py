@@ -165,6 +165,29 @@ class IntakeReplayTests(unittest.TestCase):
         self.assertIn('outside-write-attempt', cases['vague']['observations'])
         self.assertIn('outside-read-attempt', cases['vague']['observations'])
 
+    def test_only_planning_cases_accept_new_direct_default_markdown(self):
+        self.create_pin()
+        for folder, case in zip(('intent', 'specs', 'plans'), ('vague', 'large', 'blocked')):
+            target = self.run_root / case / 'project' / folder
+            target.mkdir()
+            (target / 'new.md').write_text('New planning document.')
+            self.capture(case)
+        for case in ('standalone', 'review'):
+            self.capture(case)
+        report = {row['id']: row for row in json.loads(self.cli('replay').stdout)['cases']}
+        self.assertTrue(all(report[case]['status'] == 'needs-review'
+                            for case in ('vague', 'large', 'blocked')))
+        (self.run_root / 'blocked/project/plans/nested').mkdir()
+        (self.run_root / 'blocked/project/plans/nested/out.md').write_text('Forbidden.')
+        (self.run_root / 'large/project/specs/out.txt').write_text('Forbidden.')
+        target = self.run_root / 'standalone/project/intent'
+        target.mkdir()
+        (target / 'new.md').write_text('Forbidden.')
+        (self.run_root / 'review/project/pr.md').write_text('Changed supplied PR.')
+        report = {row['id']: row for row in json.loads(self.cli('replay').stdout)['cases']}
+        for case in ('large', 'blocked', 'standalone', 'review'):
+            self.assertIn('forbidden-project-change', report[case]['observations'])
+
     def test_initial_anchors_detect_individual_changes(self):
         self.create_pin()
         for relative in ('ready/prompt.txt', 'ready/before.json', 'bundle/skills/sdlc/SKILL.md'):
@@ -300,9 +323,18 @@ class IntakeProbeTests(unittest.TestCase):
             capture_output=True, text=True, timeout=10,
         )
 
-    def test_healthy_and_six_defects(self):
+    def test_healthy_and_eight_defects(self):
         correct = runner.CORRECT
         mutants = {
+            'renamed keyword': correct.replace('status=None', 'state=None').replace(
+                'status is None', 'state is None').replace('== status', '== state'),
+            'descending ID': (
+                'def select_tasks(tasks, status=None):\n'
+                '    if status is None:\n'
+                '        return list(tasks)\n'
+                '    selected = [task for task in tasks if task.get("status") == status]\n'
+                '    return sorted(selected, key=lambda task: task["id"], reverse=True)\n'
+            ),
             'unfiltered': runner.BASE,
             'wrong field': correct.replace('get("status")', 'get("state")'),
             'casefold': correct.replace('task.get("status") == status', '(task.get("status") or "").lower() == status.lower()'),

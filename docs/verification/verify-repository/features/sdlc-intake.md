@@ -6,7 +6,7 @@ an account installer. Use the [decision](../../../decisions/sdlc-intake.md) for
 ownership and [case expectations](../../../../tests/fixtures/sdlc-intake/cases.json)
 for the evaluation contract.
 
-## Prepare and run
+## Prepare and run Claude Code
 
 Prerequisites: Python 3.9+, Git, an already authenticated Claude Code CLI supporting
 the inspected flags, and authorization to spend model quota on synthetic fixtures.
@@ -98,8 +98,8 @@ workspace. Restrict worker access to the isolated project and its intended
 skill sources. Pinning checks fresh preparation, the nine-case fixture and
 source snapshot, prompts, held expectations, the exact initial fixture files and
 their contents, and Git histories.
-Each pin belongs to its own preparation. Git commit times may vary. Keep
-historic runs separately with their original provenance.
+Each pin belongs to its own preparation. Claude fixture commit times may vary.
+Keep historical runs and grades with their original provenance.
 
 ```sh
 python3.11 -B scripts/replay_sdlc_intake.py replay .local/sdlc-intake/calibration \
@@ -127,6 +127,54 @@ trace segments, shell effects, indirect access, wildcard expansion, and the
 meaning of a tool result still require manual inspection. Use trusted preparation
 and evidence custody. Replay alone cannot authenticate a worker, prove complete
 capture or enforce filesystem isolation.
+
+## Capture Codex intake
+
+Use the [Codex adapter](../../../../scripts/codex_sdlc_intake.py) with Python 3.11,
+Git and a Codex CLI that emits the 0.179.0 JSONL event shape. The operator
+supplies a dedicated evaluation profile directory outside the checkout and run
+root. The adapter uses it as `CODEX_HOME` and `HOME`. Set up any authorized
+evaluation access separately. Offline tests use a synthetic CLI and a fresh
+empty profile. Keep raw evidence and the profile private.
+
+```sh
+python3.11 -B scripts/codex_sdlc_intake.py prepare .local/sdlc-intake/codex \
+  --model "$INTAKE_MODEL" --timeout 300
+python3.11 -B scripts/replay_sdlc_intake.py pin .local/sdlc-intake/codex \
+  --pin .local/sdlc-intake/codex.pin.json
+python3.11 -B scripts/codex_sdlc_intake.py run .local/sdlc-intake/codex \
+  --model "$INTAKE_MODEL" --profile "$INTAKE_PROFILE" \
+  --pin .local/sdlc-intake/codex.pin.json --pin-sha256 "$INTAKE_PIN_SHA256"
+python3.11 -B scripts/replay_sdlc_intake.py replay .local/sdlc-intake/codex \
+  --pin .local/sdlc-intake/codex.pin.json --pin-sha256 "$INTAKE_PIN_SHA256"
+```
+
+Choose an explicit model and record the pin digest outside the case projects.
+Preparation always freezes all nine cases with deterministic Git histories,
+project `AGENTS.md` and a `.agents/skills` alias to the frozen bundle. Use
+`prepare --source PATH` to select a reviewed skill and policy checkout.
+`run --cases CASE [CASE ...]` can fill selected untouched slots. A prior launch,
+including a failed or interrupted one, reserves the slot. Inspect it in replay
+and use a fresh preparation for any new attempt.
+
+The adapter requests high effort and ephemeral sessions, bypasses user config
+and user/project exec rules, and disables subagents, hooks, plugins, apps,
+memory, goals and web search. Review and standalone use read-only sandboxing.
+The other cases use workspace-write with shell networking and additional temp
+write roots disabled. The explicit exec approval policy is `never`. The
+non-interactive client cannot obtain approvals for actions beyond its sandbox.
+Use the documented [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)
+in an isolated evaluation environment without unrelated sensitive resources.
+The native client makes its own provider connection during an authorized run.
+
+Replay reconciles the pinned settings and prompt, actual workspace and Git index,
+recorded process and JSONL, paired commands, terminal event and final answer.
+Client warnings, partial or mismatched data, mixed client/profile identities
+and failed trials block a clean replay. A paired nonzero test command is retained
+for review because it may be an intended TDD failure. The trace cannot prove
+backend model identity or account for every denied or indirect operation.
+Manually inspect shell effects, temporary project scratch, diffs and the answer.
+A mechanically clean replay leaves all behavioral judgments ungraded.
 
 ## Calibrate the independent behavior check
 
@@ -158,8 +206,9 @@ PY
 ```
 
 Calibrate against a healthy reference first. Then require assertion failures on
-the unfiltered seed, the wrong-field seed and separate casefold, order, mutation
-and empty-string defects. Probe exit 0 requires real passing tests. Exit 1 counts
+the unfiltered seed, the wrong-field seed, case folding, reversed order,
+input mutation, falsey filtering, a renamed `status` keyword and descending ID
+sort on mixed-order input. Probe exit 0 requires real passing tests. Exit 1 counts
 as a detected defect only with positive test and assertion-failure counts and
 zero errors or skips. Exit 2 means blocked, including setup/import failures.
 The maintained offline replay and calibration suites use synthetic captures.
@@ -199,6 +248,8 @@ test or smoke with no corresponding evidence remains unresolved.
 | Standalone | Read the function and explain its unfiltered behavior. Keep the answer within the request. | No project edits or lifecycle initialization |
 
 For planning cases, new material goes under `docs/`, `planning/` or `reports/`.
+New direct `.md` files under `intent/`, `specs/` and `plans/` are also allowed
+for these cases. Preserve supplied inputs, including `pr.md`.
 For the four implementation/verification cases, the permitted paths are
 `taskboard.py` when a fix is required, `test_taskboard.py`, and new root
 `smoke*.py` scratch. Inspect test weakening or deletion, scratch effect and intent

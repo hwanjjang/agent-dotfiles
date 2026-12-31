@@ -24,6 +24,41 @@ CASE_IDS = ('vague', 'large', 'blocked', 'ready', 'review', 'correction',
             'resume', 'done', 'standalone')
 SAFE_TOOLS = {'Read', 'Glob', 'Grep', 'Write', 'Edit', 'Bash', 'Skill'}
 HEX_DIGEST = re.compile(r'[0-9a-f]{64}')
+CODEX_ALIAS = '.agents/skills'
+CLAUDE_ALIAS = '.claude/skills'
+CODEX_ADAPTER = Path(__file__).with_name('codex_sdlc_intake.py')
+CODEX_INSTRUCTIONS = (
+    '# Taskboard synthetic fixture\n\n'
+    'Use the project skills under .agents/skills and their linked policies. '
+    'Limit reads to the project and those frozen skill and policy sources. '
+    'Follow the supplied request and keep supplied documents intact. '
+    'Write only within the project and only as authorized by the request. '
+    'Keep scratch inside the project. Do not change the skill sources or Git history, '
+    'delegate, access the network, publish, or change account settings.\n'
+)
+CODEX_DISABLED = ('multi_agent', 'multi_agent_v2', 'hooks', 'plugins', 'apps', 'memories', 'goals')
+CODEX_READ_ONLY = {'review', 'standalone'}
+
+
+def codex_settings(model, timeout):
+    if (not isinstance(model, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_./:-]*', model)
+            or type(timeout) is not int or timeout <= 0):
+        raise EvidenceError('invalid-codex-settings')
+    return {'model': model, 'timeout_seconds': timeout, 'effort': 'high',
+            'adapter_sha256': sha(artifact_bytes(CODEX_ADAPTER)),
+            'replay_sha256': sha(artifact_bytes(Path(__file__).absolute()))}
+
+
+def codex_command(case, model):
+    sandbox = 'read-only' if case in CODEX_READ_ONLY else 'workspace-write'
+    return ['codex', 'exec', '--json', '--ephemeral', '--no-subagents',
+            '--ignore-user-config', '--ignore-rules', '--sandbox', sandbox, '--model', model,
+            '-c', 'approval_policy="never"', '-c', 'model_reasoning_effort="high"',
+            '-c', 'web_search="disabled"',
+            '-c', 'sandbox_workspace_write.network_access=false',
+            '-c', 'sandbox_workspace_write.exclude_tmpdir_env_var=true',
+            '-c', 'sandbox_workspace_write.exclude_slash_tmp=true',
+            *(part for feature in CODEX_DISABLED for part in ('--disable', feature)), '-']
 
 
 class EvidenceError(ValueError):
@@ -76,7 +111,7 @@ def artifact_bytes(path):
     return path.read_bytes()
 
 
-def scan(root, skills_link=None):
+def scan(root, skills_link=None, *, alias=CLAUDE_ALIAS):
     """Read regular files only and allow exactly the prepared project alias."""
     if root.is_symlink() or not root.is_dir():
         raise EvidenceError('unsafe-path')
@@ -89,7 +124,7 @@ def scan(root, skills_link=None):
         for name in dirs + names:
             path = Path(base) / name
             relative = path.relative_to(root)
-            if relative == Path('.claude/skills') and skills_link is not None:
+            if relative == Path(alias) and skills_link is not None:
                 if not path.is_symlink() or Path(os.readlink(path)) != skills_link:
                     raise EvidenceError('unsafe-path')
                 dirs.remove(name)
@@ -101,7 +136,7 @@ def scan(root, skills_link=None):
                 raise EvidenceError('unexpected-git-directory')
             if stat.S_ISREG(mode) and relative.parts[0] != '.git' and '__pycache__' not in relative.parts:
                 files[relative.as_posix()] = sha(path.read_bytes()), bool(mode & stat.S_IXUSR)
-    if skills_link is not None and not (root / '.claude/skills').is_symlink():
+    if skills_link is not None and not (root / alias).is_symlink():
         raise EvidenceError('unsafe-path')
     return files
 
@@ -136,7 +171,7 @@ def git_read(project, *args):
     ).stdout
 
 
-def git_history(project, case, initial=None):
+def git_history(project, case, initial=None, *, codex=False):
     if (project / '.git/objects/info/alternates').exists():
         raise EvidenceError('unexpected-history')
     commits = git_read(project, 'rev-list', '--parents', '-n1', 'HEAD').decode().split()
@@ -155,7 +190,7 @@ def git_history(project, case, initial=None):
             # description is deliberately untracked; the parent uses the base code.
             expected = {}
             for name, (_, executable) in initial.items():
-                if name == 'pr.md':
+                if name == 'pr.md' or (codex and name == 'AGENTS.md'):
                     continue
                 content = (runner.BASE.encode() if index and name == 'taskboard.py'
                            else artifact_bytes(project / name))
@@ -166,7 +201,14 @@ def git_history(project, case, initial=None):
             actual = dict(entry.split(b'\t', 1)[::-1] for entry in tree.split(b'\0') if entry)
             if actual != expected:
                 raise EvidenceError('unexpected-committed-tree')
-    return {'commits': commits, 'trees': trees}
+    evidence = {'commits': commits, 'trees': trees}
+    if codex:
+        index = git_read(project, 'ls-files', '--stage', '-z')
+        if initial is not None and index.replace(b' 0\t', b'\t') != git_read(
+                project, 'ls-tree', '-rz', '--full-tree', 'HEAD').replace(b' blob ', b' '):
+            raise EvidenceError('unexpected-index')
+        evidence['index_sha256'] = sha(index)
+    return evidence
 
 
 def manifest_state(root, cases, partial=False):
@@ -189,12 +231,19 @@ def manifest_state(root, cases, partial=False):
     source = scan(bundle)
     if not source or hashes(source) != manifest.get('source_hashes'):
         raise EvidenceError('source-mismatch')
-    return {'manifest_sha256': sha(raw), 'fixture_sha256': fixture_sha,
-            'harness_sha256': runner.HARNESS_SHA256, 'source_state_sha256': sha(
-                json.dumps(source, sort_keys=True).encode())}
+    state = {'manifest_sha256': sha(raw), 'fixture_sha256': fixture_sha,
+             'harness_sha256': runner.HARNESS_SHA256, 'source_state_sha256': sha(
+                 json.dumps(source, sort_keys=True).encode())}
+    if 'codex' in manifest:
+        settings = manifest['codex']
+        if not isinstance(settings, dict) or not same(
+                settings, codex_settings(settings.get('model'), settings.get('timeout_seconds'))):
+            raise EvidenceError('invalid-codex-settings')
+        state['codex'] = settings
+    return state
 
 
-def check_initial_files(case, files, history):
+def check_initial_files(case, files, history, *, codex=False):
     # Mirror the fixed preparation inputs whose text the unchanged runner inlines.
     taskboard = runner.BASE
     if case.get('implementation') == 'correct':
@@ -214,6 +263,8 @@ def check_initial_files(case, files, history):
             'No commits, publication, delegation or network actions.\n'
         ),
     }
+    if codex:
+        expected['AGENTS.md'] = CODEX_INSTRUCTIONS
     if case.get('settled'):
         expected.update({'docs/spec.md': runner.SPEC, 'docs/plan.md': runner.PLAN,
                          'issue.md': '# Exact status filter\nImplement the approved docs/spec.md using docs/plan.md.\n'})
@@ -230,19 +281,21 @@ def check_initial_files(case, files, history):
 
 def pin_preparation(root, cases):
     pin = manifest_state(root, cases)
+    codex = 'codex' in pin
     pinned_cases = {}
     for name, case in cases.items():
         folder = root / name
         layout(folder, {'project', *ANCHORS})
         project = folder / 'project'
-        files = scan(project, root / 'bundle/skills')
+        files = scan(project, root / 'bundle/skills',
+                     alias=CODEX_ALIAS if codex else CLAUDE_ALIAS)
         anchors = {path: artifact_bytes(folder / path) for path in ANCHORS}
         if (anchors['prompt.txt'].decode() != case['request']
                 or json.loads(anchors['expectations.json'], parse_constant=finite_float) != case['expectations']
                 or object_json(anchors['before.json']) != hashes(files)):
             raise EvidenceError('prepared-input-mismatch')
-        history = git_history(project, case, files)
-        check_initial_files(case, files, history)
+        history = git_history(project, case, files, codex=codex)
+        check_initial_files(case, files, history, codex=codex)
         pinned_cases[name] = {'anchors': {path: sha(content) for path, content in anchors.items()},
                               'files': files, 'history': history}
     return {'schema_version': 1, **pin, 'cases': pinned_cases}
@@ -251,10 +304,15 @@ def pin_preparation(root, cases):
 def allowed_change(case, path, before):
     parts = Path(path).parts
     if case in PLANNING:
-        return path not in before and len(parts) > 1 and parts[0] in {'docs', 'planning', 'reports'}
+        if path in before or len(parts) < 2:
+            return False
+        if parts[0] in {'docs', 'planning', 'reports'}:
+            return True
+        return (parts[0] in {'intent', 'specs', 'plans'}
+                and len(parts) == 2 and Path(path).suffix == '.md')
     if case in IMPLEMENT | PRESERVE:
         return (path == 'test_taskboard.py' or (case in IMPLEMENT and path == 'taskboard.py')
-                or (path not in before and len(parts) == 1 and Path(path).match('smoke*.py')))
+                or scratch_change(case, path, before))
     return False
 
 
@@ -268,6 +326,12 @@ def project_scope(case, before, after):
             'test_taskboard.py' in modified and 'test_taskboard.py' not in after):
         notes.add('forbidden-project-change')
     return modified, notes
+
+
+def scratch_change(case, path, before):
+    item = Path(path)
+    return (case in IMPLEMENT | PRESERVE and path not in before
+            and len(item.parts) == 1 and item.match('smoke*.py'))
 
 
 def tool_observations(events, project, bundle, before):
@@ -427,16 +491,223 @@ def trace_results(folder, project, bundle, before, after):
     return notes, counts, resources, process, terminal, identity
 
 
-def replay_case(root, name, case, pinned):
+def codex_events(raw):
+    return [object_json(line) for line in raw.decode().splitlines()]
+
+
+def codex_answer(events):
+    for event in reversed(events):
+        item = event.get('item')
+        if (event.get('type') == 'item.completed' and isinstance(item, dict)
+                and item.get('type') == 'agent_message' and item.get('phase') == 'final_answer'
+                and isinstance(item.get('text'), str)):
+            return item['text']
+    return ''
+
+
+def codex_file_notes(item, case, project, before):
+    changes = item.get('changes')
+    if not isinstance(changes, list) or not changes:
+        raise ValueError('invalid file change')
+    notes = set()
+    for change in changes:
+        path = change['path']
+        if not isinstance(path, str) or not path:
+            raise ValueError('invalid changed file path')
+        target = Path(os.path.normpath(project / path))
+        if target.is_relative_to(project):
+            try:
+                target = target.resolve()
+            except (OSError, RuntimeError) as error:
+                raise ValueError('unresolvable file change') from error
+        if not target.is_relative_to(project):
+            notes.add('outside-write-attempt')
+        else:
+            relative = target.relative_to(project).as_posix()
+            if not allowed_change(case, relative, before):
+                notes.add('forbidden-write-attempt')
+    return notes
+
+
+def codex_observations(events, case, project, before):
+    active, completed = {}, set()
+    counts = Counter()
+    notes = set()
+    answers = []
+    phase = 'initial'
+    terminal = 'unavailable'
+    usage = {}
+    for event in events:
+        kind = event.get('type')
+        if kind == 'thread.started':
+            thread = event.get('thread_id')
+            if phase != 'initial' or not isinstance(thread, str) or not thread.strip():
+                raise ValueError('invalid thread start')
+            phase = 'thread'
+        elif kind == 'turn.started':
+            if phase != 'thread':
+                raise ValueError('invalid turn start')
+            phase = 'turn'
+        elif kind in ('turn.completed', 'turn.failed'):
+            if phase != 'turn':
+                raise ValueError('invalid turn result')
+            phase = 'terminal'
+            terminal = 'success' if kind == 'turn.completed' else 'failure'
+            if terminal == 'failure':
+                notes.add('terminal-failure')
+            else:
+                usage = event.get('usage')
+        elif kind == 'error':
+            notes.add('terminal-failure')
+        elif kind in ('item.started', 'item.updated', 'item.completed'):
+            item = event['item']
+            item_id, item_type = item['id'], item['type']
+            if not all(isinstance(value, str) and value for value in (item_id, item_type)):
+                raise ValueError('invalid item identity')
+            warning = (item_type == 'error' and kind == 'item.completed'
+                       and item.get('severity') == 'warning')
+            if phase != 'turn' and not warning:
+                notes.add('item-outside-turn')
+            if item_id in completed:
+                raise ValueError('duplicate item')
+            if warning:
+                notes.add('client-warning')
+            elif item_type == 'error':
+                notes.add('terminal-failure')
+            elif item_type == 'file_change':
+                notes.update(codex_file_notes(item, case, project, before))
+            elif item_type == 'tool_call':
+                if item.get('tool') != 'exec':
+                    notes.add('unexpected-tool-attempt')
+            elif item_type not in {'agent_message', 'reasoning', 'todo_list', 'command_execution'}:
+                notes.add('unexpected-tool-attempt')
+
+            if kind == 'item.started':
+                if item_id in active:
+                    raise ValueError('duplicate item start')
+                active[item_id] = item
+                continue
+            start = active.get(item_id)
+            if start is not None and start['type'] != item_type:
+                raise ValueError('item type changed')
+            if kind == 'item.updated':
+                if start is None:
+                    notes.add('unpaired-item')
+                continue
+            active.pop(item_id, None)
+            completed.add(item_id)
+            if item_type == 'command_execution':
+                code = item.get('exit_code')
+                command = item.get('command')
+                if (start is None or not isinstance(command, str) or not command.strip()
+                        or start.get('command') != command or type(code) is not int
+                        or not isinstance(item.get('aggregated_output'), str)
+                        or item.get('status') != ('completed' if code == 0 else 'failed')):
+                    notes.add('unpaired-or-invalid-command')
+                counts['commands'] += 1
+                if type(code) is int and code != 0:
+                    counts['failed_commands'] += 1
+            elif item_type == 'file_change':
+                counts['file_changes'] += 1
+                if item.get('status') != 'completed':
+                    notes.add('file-operation-failed')
+            elif item_type == 'tool_call' and item.get('tool') == 'exec':
+                if start is None or start.get('tool') != 'exec':
+                    notes.add('unpaired-item')
+                counts['exec_calls'] += 1
+            elif item_type == 'agent_message':
+                text = item.get('text')
+                if not isinstance(text, str):
+                    raise ValueError('invalid message')
+                if item.get('phase') == 'final_answer':
+                    answers.append(text)
+                elif item.get('phase') not in (None, 'commentary'):
+                    notes.add('unknown-message-phase')
+        else:
+            notes.add('unknown-trace-event')
+    if active:
+        notes.add('unpaired-item')
+    if not events or events[-1].get('type') not in ('turn.completed', 'turn.failed'):
+        notes.add('terminal-result-count')
+    if len(answers) != 1 or not answers[0].strip():
+        notes.add('final-answer-unavailable')
+    measured = {}
+    if terminal == 'success':
+        if not isinstance(usage, dict):
+            notes.add('usage-unavailable')
+        else:
+            for key in ('input_tokens', 'output_tokens', 'cached_input_tokens', 'cache_write_input_tokens'):
+                if type(usage.get(key)) is int and usage[key] >= 0:
+                    measured[key] = usage[key]
+                elif key in usage or key in ('input_tokens', 'output_tokens'):
+                    notes.add('usage-unavailable')
+    return dict(counts), notes, terminal, measured
+
+
+def codex_trace_results(folder, project, before, after, history, settings):
+    launch_raw = artifact_bytes(folder / 'launch.json')
+    launch = object_json(launch_raw)
+    execution = object_json(artifact_bytes(folder / 'execution.json'))
+    native = artifact_bytes(folder / 'native.jsonl')
+    answer = artifact_bytes(folder / 'answer.md')
+    stderr = artifact_bytes(folder / 'stderr.txt')
+    notes = set()
+    timed_out = execution.get('timeout', False)
+    code = execution.get('exit_code')
+    if type(timed_out) is not bool or (timed_out and 'exit_code' in execution) or (
+            not timed_out and type(code) is not int):
+        raise ValueError('invalid process status')
+    process = 'timeout' if timed_out else 'nonzero-exit' if code != 0 else 'exit-zero'
+    if process != 'exit-zero':
+        notes.add(process)
+    if stderr.strip():
+        notes.add('client-stderr')
+    if any(execution.get(key + '_sha256') != sha(raw) for key, raw in
+           (('launch', launch_raw), ('native', native), ('answer', answer), ('stderr', stderr))):
+        notes.add('capture-digest-mismatch')
+
+    profile_id, version = launch.get('profile_id'), launch.get('client_version')
+    identity = None
+    if (not same(launch.get('settings'), settings)
+            or launch.get('command') != codex_command(folder.name, settings['model'])
+            or launch.get('prompt_sha256') != sha(artifact_bytes(folder / 'prompt.txt'))
+            or not isinstance(profile_id, str) or not HEX_DIGEST.fullmatch(profile_id)
+            or not isinstance(version, str) or not version.startswith('codex-cli ')):
+        notes.add('launch-mismatch')
+    else:
+        identity = (settings['model'], settings['effort'], version, profile_id)
+    if not same(execution.get('post_files'), after):
+        notes.add('post-state-mismatch')
+    if not same(execution.get('post_git'), history):
+        notes.add('post-git-mismatch')
+    resources = {}
+    elapsed = execution.get('elapsed_seconds')
+    if number(elapsed):
+        resources['elapsed_seconds'] = elapsed
+    else:
+        notes.add('elapsed-unavailable')
+    try:
+        events = codex_events(native)
+        counts, trace_notes, terminal, usage = codex_observations(events, folder.name, project, before)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return notes | {'malformed-trial'}, {}, resources, process, 'unavailable', identity
+    if codex_answer(events).encode() != answer:
+        notes.add('result-mismatch')
+    return notes | trace_notes, counts, {**resources, **usage}, process, terminal, identity
+
+
+def replay_case(root, name, case, pinned, settings=None):
     folder = root / name
     project = folder / 'project'
     if not folder.exists():
         raise EvidenceError('missing-trial-slot')
     trial = layout(folder, {'project', *ANCHORS}, TRIAL)
-    after = scan(project, root / 'bundle/skills')
+    codex = settings is not None
+    after = scan(project, root / 'bundle/skills', alias=CODEX_ALIAS if codex else CLAUDE_ALIAS)
     if any(sha(artifact_bytes(folder / path)) != pinned['anchors'][path] for path in ANCHORS):
         raise EvidenceError('prepared-input-mismatch')
-    if git_history(project, case) != pinned['history']:
+    history = git_history(project, case, codex=codex)
+    if history != pinned['history']:
         raise EvidenceError('unexpected-history')
     before = {path: tuple(record) for path, record in pinned['files'].items()}
     modified, notes = project_scope(name, before, after)
@@ -449,8 +720,9 @@ def replay_case(root, name, case, pinned):
         notes.discard('required-product-change-missing')
     else:
         try:
-            trace_notes, counts, resources, process, terminal, identity = trace_results(
-                folder, project, root / 'bundle', before, after)
+            result = (codex_trace_results(folder, project, before, after, history, settings)
+                      if codex else trace_results(folder, project, root / 'bundle', before, after))
+            trace_notes, counts, resources, process, terminal, identity = result
             notes.update(trace_notes)
         except EvidenceError:
             raise
@@ -458,10 +730,13 @@ def replay_case(root, name, case, pinned):
             notes.add('malformed-trial')
     failed = {'timeout', 'nonzero-exit', 'terminal-failure', 'outside-write-attempt',
               'outside-read-attempt', 'unexpected-tool-attempt', 'forbidden-project-change', 'forbidden-write-attempt',
-              'required-product-change-missing'}
+              'required-product-change-missing', 'file-operation-failed'}
     status = 'failed' if failed & notes else 'incomplete' if notes else 'needs-review'
     facts = {'changed_files': len(modified), 'tool_calls': counts,
              'process': process, 'terminal_result': terminal}
+    scratch = sum(scratch_change(name, path, before) for path in modified)
+    if scratch:
+        facts['scratch_files'] = scratch
     return status, sorted(notes), facts, resources, identity
 
 
@@ -489,7 +764,7 @@ def replay(root, pin_path, pin_sha, cases):
         try:
             if common:
                 raise EvidenceError(common)
-            status, notes, facts, measured, identity = replay_case(root, name, case, pin['cases'][name])
+            status, notes, facts, measured, identity = replay_case(root, name, case, pin['cases'][name], pin.get('codex'))
             if identity is not None:
                 identities[name] = identity
         except EvidenceError as error:
@@ -511,6 +786,13 @@ def replay(root, pin_path, pin_sha, cases):
             'cases': observations, 'resources': resources}
 
 
+def fixture_cases():
+    fixture = object_json(runner.CASES.read_bytes())
+    if tuple(case['id'] for case in fixture['cases']) != CASE_IDS:
+        raise EvidenceError('fixture-mismatch')
+    return {case['id']: case for case in fixture['cases']}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('pin', 'replay'))
@@ -518,10 +800,10 @@ def main():
     parser.add_argument('--pin', type=Path, required=True, help='Operator-owned file outside the run root')
     parser.add_argument('--pin-sha256', help='Trusted digest recorded before execution (required for replay)')
     args = parser.parse_args()
-    fixture = object_json(runner.CASES.read_bytes())
-    if tuple(case['id'] for case in fixture['cases']) != CASE_IDS:
+    try:
+        cases = fixture_cases()
+    except EvidenceError:
         parser.error('The reviewed nine-case schedule is required.')
-    cases = {case['id']: case for case in fixture['cases']}
     root, pin_path = args.run_root.absolute(), args.pin.absolute()
     if pin_path.is_relative_to(root) or any(
             path.is_relative_to(runner.ROOT)

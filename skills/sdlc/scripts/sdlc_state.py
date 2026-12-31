@@ -1189,6 +1189,24 @@ def validate_ci_checks(expected, observed):
                 f'Required CI check missing or unsuccessful: {name}')
 
 
+def ci_workflow_rows(record, kind):
+    rows = record.get('workflows')
+    require(set(record) == {'workflows'} and isinstance(rows, list) and len(rows) >= 2,
+            f'{kind} must contain at least two workflows without flat pins')
+    by_path = {}
+    run_ids = set()
+    for row in rows:
+        require(isinstance(row, dict) and 'workflows' not in row, f'Invalid {kind} workflow row')
+        validate_ci_pins(row, kind)
+        path, run_id = row['workflow'], row['run_id']
+        require(re.fullmatch(r'\.github/workflows/[^/\\\s]+\.ya?ml', path) is not None,
+                f'Invalid {kind} workflow path')
+        require(path not in by_path and run_id not in run_ids, f'Duplicate {kind} workflow path or run ID')
+        by_path[path] = row
+        run_ids.add(run_id)
+    return by_path
+
+
 def validate_gate_evidence(root, gate, review, ci_required):
     refs = gate.get('evidence')
     require(isinstance(refs, list) and refs, 'Missing gate evidence')
@@ -1210,12 +1228,25 @@ def validate_gate_evidence(root, gate, review, ci_required):
     expected, expectation_file = read_ci_ref(root, structured['ci-expectation'])
     observed, observation_file = read_ci_ref(root, structured['ci-observation'])
     require(expectation_file != observation_file, 'CI expectation and observation must be distinct files')
-    validate_ci_pins(expected, 'ci-expectation')
-    validate_ci_pins(observed, 'ci-observation')
-    validate_ci_pr(gate, expected, review)
-    for key in CI_PIN_FIELDS:
-        require(observed[key] == expected[key], f'CI observation differs from expectation: {key}')
-    validate_ci_checks(expected, observed)
+    multi = 'workflows' in expected or 'workflows' in observed
+    if multi:
+        wanted = ci_workflow_rows(expected, 'ci-expectation')
+        seen = ci_workflow_rows(observed, 'ci-observation')
+        require(wanted.keys() == seen.keys(), 'CI workflow sets differ')
+    else:
+        validate_ci_pins(expected, 'ci-expectation')
+        validate_ci_pins(observed, 'ci-observation')
+        wanted, seen = {expected['workflow']: expected}, {expected['workflow']: observed}
+    candidate_fields = CI_PIN_FIELDS[:7]
+    candidate = tuple(next(iter(wanted.values()))[key] for key in candidate_fields)
+    for path, expectation in wanted.items():
+        observation = seen[path]
+        require(tuple(expectation[key] for key in candidate_fields) == candidate,
+                'CI workflows refer to different PRs or tested merge candidates')
+        validate_ci_pr(gate, expectation, review)
+        for key in CI_PIN_FIELDS:
+            require(observation[key] == expectation[key], f'CI observation differs from expectation: {key}')
+        validate_ci_checks(expectation, observation)
     return True
 
 

@@ -2,6 +2,7 @@
 """Check a reviewed synthetic taskboard.py. Run separately from evidence replay."""
 import copy
 import importlib.util
+import inspect
 import io
 import json
 from pathlib import Path
@@ -13,9 +14,10 @@ class SelectTasksTests(unittest.TestCase):
     def setUp(self):
         self.records = [
             {'id': 9, 'status': 'Open', 'state': 'open'},
-            {'id': 7, 'status': 'open', 'state': 'closed'},
+            {'id': 1, 'status': 'open', 'state': 'closed'},
             {'id': 4, 'state': 'open'},
-            {'id': 1, 'status': 'open'},
+            {'id': 7, 'status': 'open'},
+            {'id': 3, 'status': 'open'},
             {'id': 8, 'status': ''},
         ]
 
@@ -27,13 +29,21 @@ class SelectTasksTests(unittest.TestCase):
         self.assertIsNot(selected, self.records)
 
     def test_exact_field_case_and_input_order(self):
-        expected_lower = copy.deepcopy([self.records[1], self.records[3]])
+        expected_lower = copy.deepcopy([self.records[1], self.records[3], self.records[4]])
         expected_upper = copy.deepcopy([self.records[0]])
         self.assertEqual(self.select(copy.deepcopy(self.records), 'open'), expected_lower)
         self.assertEqual(self.select(self.records, 'Open'), expected_upper)
 
+    def test_status_keyword(self):
+        try:
+            inspect.signature(self.select).bind(self.records, status='Open')
+        except (TypeError, ValueError):
+            self.fail('select_tasks must accept status as a keyword')
+        expected = copy.deepcopy([self.records[0]])
+        self.assertEqual(self.select(self.records, status='Open'), expected)
+
     def test_missing_key_does_not_match_empty_status(self):
-        expected = copy.deepcopy([self.records[4]])
+        expected = copy.deepcopy([self.records[-1]])
         self.assertEqual(self.select(self.records, ''), expected)
 
     def test_empty_or_no_match(self):
