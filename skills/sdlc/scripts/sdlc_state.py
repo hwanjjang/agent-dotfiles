@@ -12,6 +12,7 @@ import re
 import stat
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 STAGES = ('triage', 'intent', 'investigation', 'spec', 'design', 'plan', 'test-design',
           'build', 'self-verification', 'independent-verification', 'pr-review',
@@ -30,6 +31,7 @@ PAIRED_POLICY = 'paired-v2'
 REVIEW_WORKFLOW = '2026-10-01'
 DESIGN_REVIEW_GATE = '2026-12-09'
 MERGE_STOP_GATE = '2026-12-12'
+CI_EVIDENCE_GATE = '2026-12-31'
 ROLE_CONTRACT = '2026-12-13'
 RETRY_CHECK = '2026-12-13'
 FAILED = ('BLOCKED', 'NEEDS_HUMAN')
@@ -79,6 +81,10 @@ def has_design_review_gate(state):
 
 def has_merge_stop_gate(state):
     return state.get('merge_stop_gate') == MERGE_STOP_GATE
+
+
+def ci_evidence_route(state):
+    return state['mode'] == 'implementation' and state['endpoint'] in ('main', 'pre-merge')
 
 
 def has_role_contract(state):
@@ -189,6 +195,10 @@ def load(root, task):
     if has_merge_stop_gate(state):
         require(state['mode'] == 'implementation' and state['endpoint'] == 'main' and revised_review(state),
                 'Merge stop gate requires a main-endpoint PR implementation route')
+    if 'ci_evidence_gate' in state or 'ci_evidence_gate' in initial:
+        require(ci_evidence_route(state)
+                and state.get('ci_evidence_gate') == initial.get('ci_evidence_gate') == CI_EVIDENCE_GATE
+                and initial.get('action') == 'initialized', 'Missing or changed CI evidence gate revision')
     if has_role_contract(state):
         require(revised_review(state) and state.get('reviewer_policy') == PAIRED_POLICY,
                 'The role contract requires the paired PR review route')
@@ -303,7 +313,11 @@ def initialize(root, task, mode, change_kind, endpoint, criteria):
             if endpoint == 'main':
                 state['merge_stop_gate'] = MERGE_STOP_GATE
             state['role_contract'] = ROLE_CONTRACT
-        event(state, 'initialized', reviewer_policy=state.get('reviewer_policy'))
+        initialization = {}
+        if ci_evidence_route(state):
+            state['ci_evidence_gate'] = CI_EVIDENCE_GATE
+            initialization['ci_evidence_gate'] = CI_EVIDENCE_GATE
+        event(state, 'initialized', reviewer_policy=state.get('reviewer_policy'), **initialization)
         atomic_json(path, state)
     return state
 
@@ -1084,7 +1098,128 @@ def validate_documentation(root, data):
         for ref in captures: check_ref(root, ref)
 
 
-def validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=False):
+CI_REF_KINDS = ('ci-expectation', 'ci-observation')
+CI_PIN_FIELDS = ('repository', 'pr_number', 'event', 'base', 'head', 'base_sha',
+                 'tested_merge_sha', 'workflow', 'run_id', 'run_attempt')
+
+
+def unique_ci_object(pairs):
+    value = dict(pairs)
+    require(len(value) == len(pairs), 'Duplicate JSON key in CI evidence')
+    return value
+
+
+def invalid_ci_constant(_):
+    raise GateError('Non-finite JSON value in CI evidence')
+
+
+def read_ci_ref(root, ref):
+    kind = ref['kind']
+    path = located(root, ref.get('path'))
+    require(is_sha256(ref.get('sha256')), f'Invalid {kind} digest')
+    try:
+        require(stat.S_ISREG(path.stat().st_mode), f'{kind} must be a regular file')
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            require(stat.S_ISREG(info.st_mode), f'{kind} must be a regular file')
+            raw = stream.read()
+    except OSError as exc:
+        raise GateError(f'Cannot read {kind} evidence') from exc
+    require(hashlib.sha256(raw).hexdigest() == ref['sha256'], f'Stale {kind} artifact')
+    try:
+        value = json.loads(raw, object_pairs_hook=unique_ci_object, parse_constant=invalid_ci_constant)
+    except GateError:
+        raise
+    except (ValueError, RecursionError) as exc:
+        raise GateError(f'Malformed {kind} JSON') from exc
+    require(isinstance(value, dict), f'{kind} must be a JSON object')
+    return value, (info.st_dev, info.st_ino)
+
+
+def positive_ci_id(value):
+    return type(value) is int and value > 0
+
+
+def validate_ci_pins(record, kind):
+    require(all(nonempty(record.get(k)) for k in ('repository', 'base', 'workflow'))
+            and record.get('event') == 'pull_request'
+            and all(is_commit_sha(record.get(k)) for k in ('head', 'base_sha', 'tested_merge_sha'))
+            and all(positive_ci_id(record.get(k)) for k in ('pr_number', 'run_id', 'run_attempt')),
+            f'Invalid {kind} pins')
+    require(record['tested_merge_sha'] not in (record['head'], record['base_sha']),
+            f'{kind} must identify the proposed merge checkout')
+
+
+def validate_ci_pr(gate, expected, review):
+    repository, pr_url = gate.get('repository'), gate.get('pr_url')
+    require(nonempty(repository) and re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository)
+            and not {'.', '..'}.intersection(repository.split('/'))
+            and repository == expected['repository'] and nonempty(pr_url)
+            and re.search(r'[\x00-\x20\x7f]', pr_url) is None, 'CI repository/PR identity differs')
+    try:
+        pr = urlsplit(pr_url)
+    except ValueError as exc:
+        raise GateError('CI repository/PR identity differs') from exc
+    require(pr.scheme in ('http', 'https') and pr.hostname and pr.username is None
+            and pr.path == f"/{repository}/pull/{expected['pr_number']}", 'CI repository/PR identity differs')
+    require(all(expected[key] == gate.get(key) == review.get(key) for key in ('head', 'base', 'base_sha')),
+            'CI expectation differs from the reviewed head/base')
+
+
+def validate_ci_checks(expected, observed):
+    names = expected.get('required_checks')
+    require(isinstance(names, list) and names and all(nonempty(name) for name in names)
+            and len(set(names)) == len(names), 'CI expectation requires unique required check names')
+    require(observed.get('status') == 'completed' and observed.get('conclusion') == 'success',
+            'CI workflow did not complete successfully')
+    checks = observed.get('checks')
+    require(isinstance(checks, list), 'CI observation requires check results')
+    by_name = {}
+    for check in checks:
+        require(isinstance(check, dict) and nonempty(check.get('name'))
+                and nonempty(check.get('status')) and nonempty(check.get('conclusion')), 'Malformed CI check result')
+        name = check['name']
+        require(name not in by_name, 'Duplicate CI check name')
+        require(all(positive_ci_id(check.get(k)) and check[k] == expected[k] for k in ('run_id', 'run_attempt')),
+                'CI check belongs to another run or attempt')
+        by_name[name] = check
+    for name in names:
+        check = by_name.get(name)
+        require(check is not None and check['status'] == 'completed' and check['conclusion'] == 'success',
+                f'Required CI check missing or unsuccessful: {name}')
+
+
+def validate_gate_evidence(root, gate, review, ci_required):
+    refs = gate.get('evidence')
+    require(isinstance(refs, list) and refs, 'Missing gate evidence')
+    structured = {}
+    other = []
+    for ref in refs:
+        require(isinstance(ref, dict) and nonempty(ref.get('kind')), 'Invalid artifact reference')
+        kind = ref['kind']
+        if kind in CI_REF_KINDS:
+            require(kind not in structured, f'Duplicate {kind} reference')
+            structured[kind] = ref
+        else:
+            other.append(ref)
+    for ref in other:
+        check_ref(root, ref)
+    if not ci_required and not structured:
+        return False
+    require(set(structured) == set(CI_REF_KINDS), 'One CI expectation and one CI observation are required')
+    expected, expectation_file = read_ci_ref(root, structured['ci-expectation'])
+    observed, observation_file = read_ci_ref(root, structured['ci-observation'])
+    require(expectation_file != observation_file, 'CI expectation and observation must be distinct files')
+    validate_ci_pins(expected, 'ci-expectation')
+    validate_ci_pins(observed, 'ci-observation')
+    validate_ci_pr(gate, expected, review)
+    for key in CI_PIN_FIELDS:
+        require(observed[key] == expected[key], f'CI observation differs from expectation: {key}')
+    validate_ci_checks(expected, observed)
+    return True
+
+
+def validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=False, ci_required=False):
     require(isinstance(gate, dict), 'Current pre-merge gate receipt required')
     review = review_receipt['review']
     require(gate.get('head') == review['head'] and gate.get('base') == review['base']
@@ -1094,10 +1229,9 @@ def validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=False):
             'Merge authority, CI, protections or deployment coupling unresolved')
     require(all(nonempty(gate.get(k)) for k in ('authority_source', 'checked_at', 'remote_record')),
             'Missing current merge observation/authority')
-    require(isinstance(gate.get('evidence'), list) and gate['evidence'], 'Missing merge gate evidence')
-    for ref in gate['evidence']: check_ref(root, ref)
     validate_base_sha_pair(review.get('base_sha'), gate.get('base_sha'), required=enforce_stop_rules)
     validate_residual_risk(gate, required=enforce_stop_rules)
+    return validate_gate_evidence(root, gate, review, ci_required)
 
 
 def validate_premerge_readiness(root, state, gate):
@@ -1116,8 +1250,6 @@ def validate_premerge_readiness(root, state, gate):
                                               'remote_record', 'production_trigger')),
             'Missing readiness observation')
     require(gate['production_trigger'] != 'unknown', 'Inspect production coupling before readiness')
-    require(isinstance(gate.get('evidence'), list) and gate['evidence'], 'Missing readiness evidence')
-    for ref in gate['evidence']: check_ref(root, ref)
     validate_base_sha_pair(review.get('base_sha'), gate.get('base_sha'), required=False)
     validate_residual_risk(gate, required=False)
     authority_ref = gate.get('authority')
@@ -1174,6 +1306,7 @@ def validate_premerge_readiness(root, state, gate):
     for stage in verification_stages(state):
         require(state['stages'][stage]['history'][-1]['receipt']['candidate'] == gate['candidate'],
                 'Readiness evidence candidates differ')
+    validate_gate_evidence(root, gate, review, ci_required='ci_evidence_gate' in state)
 
 
 def check_receipt(root, state, stage, receipt):
@@ -1276,7 +1409,8 @@ def check_receipt(root, state, stage, receipt):
         require(state['endpoint'] == 'main', 'Only main endpoint can integrate')
         review_receipt = state['stages']['pr-review']['history'][-1]['receipt']
         enforce = has_merge_stop_gate(state)
-        validate_merge_gate(root, receipt.get('merge_gate'), review_receipt, enforce_stop_rules=enforce)
+        ci_bound = validate_merge_gate(root, receipt.get('merge_gate'), review_receipt,
+                                       enforce_stop_rules=enforce, ci_required='ci_evidence_gate' in state)
         merge = receipt.get('merge')
         require(isinstance(merge, dict), 'Incomplete merge/main receipt')
         require(merge.get('delegated') is True and merge.get('production_trigger') == 'none'
@@ -1285,6 +1419,9 @@ def check_receipt(root, state, stage, receipt):
                 and merge.get('expected_head') == review_receipt['review']['head']
                 and nonempty(merge.get('main_commit')) and nonempty(merge.get('record_url'))
                 and merge.get('remote_main_verified') is True, 'Incomplete merge/main receipt')
+        if ci_bound:
+            require(merge['base'] == review_receipt['review']['base'] and is_commit_sha(merge['main_commit']),
+                    'Merge receipt must name the reviewed branch and actual main commit SHA')
         validate_base_sha_pair(review_receipt['review'].get('base_sha'), merge.get('base_sha'), required=enforce)
         merge_risk = merge.get('residual_risk_status')
         if enforce or merge_risk is not None:
@@ -1589,7 +1726,8 @@ def validate(root, task, stage=None, checkpoint=None, gate=None):
         if state['endpoint'] == 'pre-merge':
             validate_premerge_readiness(root, state, gate)
         else:
-            validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=has_merge_stop_gate(state))
+            validate_merge_gate(root, gate, review_receipt, enforce_stop_rules=has_merge_stop_gate(state),
+                                ci_required='ci_evidence_gate' in state)
         for item in verification_stages(state):
             require(state['stages'][item]['history'][-1]['receipt']['candidate'] == reviewed,
                     'Verification and review attest different candidates')

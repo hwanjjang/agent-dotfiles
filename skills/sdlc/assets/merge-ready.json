@@ -1,6 +1,7 @@
 {
   "head": "",
   "base": "",
+  "base_sha": "",
   "candidate": "",
   "required_ci_passed": false,
   "protections_satisfied": false,

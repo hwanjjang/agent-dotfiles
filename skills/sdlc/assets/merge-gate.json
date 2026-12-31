@@ -3,6 +3,8 @@
   "base": "",
   "base_sha": "",
   "candidate": "",
+  "repository": "",
+  "pr_url": "",
   "delegated": false,
   "required_ci_passed": false,
   "protections_satisfied": false,

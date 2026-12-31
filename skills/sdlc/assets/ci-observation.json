@@ -1,0 +1,23 @@
+{
+  "repository": "example/repository",
+  "pr_number": 42,
+  "event": "pull_request",
+  "base": "main",
+  "head": "1111111111111111111111111111111111111111",
+  "base_sha": "2222222222222222222222222222222222222222",
+  "tested_merge_sha": "3333333333333333333333333333333333333333",
+  "workflow": ".github/workflows/ci.yml",
+  "run_id": 100,
+  "run_attempt": 2,
+  "status": "completed",
+  "conclusion": "success",
+  "checks": [
+    {
+      "name": "Repository checks",
+      "run_id": 100,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

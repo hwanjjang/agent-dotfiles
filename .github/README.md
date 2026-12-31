@@ -18,6 +18,11 @@ Rerunning an old workflow run does not establish coverage of a newer base.
 can require the branch to be up to date before merging; that is separate repository
 configuration, not enforcement provided or enabled by this workflow.
 
+When preparing SDLC readiness or integration evidence for this repository, use
+`.github/workflows/ci.yml` as the workflow identity and `Repository checks` as
+the required job. Record the exact run attempt and the SHA the job checked out
+using the [CI evidence contract](../skills/sdlc/references/state-contract.md#ci-evidence-gate-2026-12-31).
+
 The job uses Ubuntu 24.04 and Python 3.11, with a 15-minute limit. Python 3.11 meets
 the account tooling's `tomllib` requirement. The runner installs the existing
 [screenshot manual dependencies](../skills/screenshot-manual/requirements.txt).

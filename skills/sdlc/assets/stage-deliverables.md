@@ -175,7 +175,7 @@ The independent-verification stage is historical only in the revised PR route; n
 ## Merge: authorized durable PR/task record
 
 - Pre-merge expected head/base, exact 40-hex `base_sha` matching `pr-review`, authority source and endpoint.
-- Current artifact validation/content assessment, self-verification, review record/verdict, finding resolution and CI/check IDs.
+- Current artifact validation/content assessment, self-verification, review record/verdict, finding resolution and [pinned CI evidence](../references/state-contract.md#ci-evidence-gate-2026-12-31).
 - Go/No-Go stop assessment: `residual_risk_status` (`clear` required to integrate; `needs-human` stops and escalates) and concise `residual_risk_summary` covering rollback/irreversibility and accepted limitations.
 - Repository protections, merge method/queue and deployment-coupling assessment.
 - Actual merge operation/result, stable record ID and resulting main commit.
@@ -188,7 +188,7 @@ The independent-verification stage is historical only in the revised PR route; n
 - Receipt: `merge_authorized: false`, following the current state contract.
 - Authorized scope/account/agent contract source and explicit endpoint.
 - Actual current PR/head/base and timestamp/readback source.
-- Current required CI/check IDs, outcomes and tested integration identity.
+- Current required CI outcomes and tested integration identity from the [pinned CI evidence](../references/state-contract.md#ci-evidence-gate-2026-12-31).
 - Self-verification and eligible PR review receipts, resolved Must Fix findings and latest verdict.
 - Actual unmerged state and auto-merge/queue status; no automatic integration enabled or queued.
 - Production coupling, assumptions, unresolved risks and later human decision; no execution.

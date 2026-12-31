@@ -22,6 +22,8 @@ def legacy_state(state):
     state.pop('role_contract', None)  # The 2026-12-13 role contract is newer still.
     state.pop('retry_check', None)  # So is the 2026-12-13 retry check.
     state['events'][0].pop('reviewer_policy')
+    state.pop('ci_evidence_gate', None)
+    state['events'][0].pop('ci_evidence_gate', None)
     return state
 
 

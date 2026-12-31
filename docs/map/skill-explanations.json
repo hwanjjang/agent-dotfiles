@@ -228,10 +228,10 @@
     {
       "id": "sdlc",
       "source_basis": "local-original",
-      "local_skill_sha256": "a724592790f09fe05c7f45e9baedd71973046964bdd2c87bf7cd0051d3a17c4a",
+      "local_skill_sha256": "f53870c4644a2d4774574e2a1e491c2cb0ff8292c12b211e4f713b9e5cb6b8e2",
       "supporting_sources": {
         "skills/sdlc/references/skill-routing.md": "4166b7b3cc350cce28415327b6971ef7149431ede322d26054e88e03d4bf6572",
-        "skills/sdlc/references/verification.md": "f56de52eb1bb05697bd42f1c213e3a6315525597d4a87cd8468edbab8d834c51",
+        "skills/sdlc/references/verification.md": "617ced35d3fce779341e984bf79b7de88a795e6d3103086953866fa9aefc1648",
         "skills/sdlc/references/optional-reviewers.md": "397f27f7c85dad5372e0248ed79c9dd0233de59cab1780aeb059abd225eacf44",
         "skills/sdlc/references/host-adapters.md": "d793152428ea244abb49461fc56f9c25b201a1768bc41992da2d255816fb9cf1",
         "skills/sdlc/references/intake.md": "cf8629f12f91b97aa01bf86b961c8d89f5647007f9b0b3ca65fd841305665904",

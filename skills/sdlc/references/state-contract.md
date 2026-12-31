@@ -292,6 +292,57 @@ New `main`-endpoint PR implementation tasks (`mode: implementation`, `endpoint: 
 - **`base_sha` commit pinning:** Commit SHAs must be exact 40-character lowercase hex strings (`re.fullmatch(r'[0-9a-f]{40}', value)`), rejecting branch names, uppercase hex, trailing newlines, and non-string values. Under `merge_stop_gate: "2026-12-12"`, `pr-review` (`review.base_sha`), `merge-gate.json` (`gate.base_sha`), and `merge` receipts (`merge.base_sha`) all require matching 40-hex commit SHAs; base drift fails the gate. Even without `merge_stop_gate` (legacy `main` tasks and `pre-merge` readiness), supplying a non-empty `base_sha` on either side enforces symmetric 40-hex matching.
 - **Residual / irreversible risk Go/No-Go (`residual_risk_status`):** Allowed values are `clear`, `needs-human`, and `unknown` (the template default). Under `merge_stop_gate: "2026-12-12"`, `validate_merge_gate` requires `residual_risk_status: "clear"` plus nonempty `residual_risk_summary`, and `merge` receipts require `merge.residual_risk_status: "clear"`. Unassessed (`unknown`) or escalated (`needs-human`) risk fails the gate so the coordinator stops with `NEEDS_HUMAN` instead of merging. Even without `merge_stop_gate`, explicitly recording `residual_risk_status` on `merge_gate`, `merge-ready`, or `merge` requires `clear` (and nonempty `residual_risk_summary` on gate/readiness).
 
+## CI evidence gate (2026-12-31)
+
+New `implementation` tasks with endpoint `pre-merge` or `main` record
+`ci_evidence_gate: "2026-12-31"` in the state and its first `initialized` event.
+Both markers must agree. Historical tasks with both markers absent retain their
+original replay contract. An explicit CI reference on any such gate requires the
+complete pair. Workflow upgrades do not add the marker. For any actual readiness
+or integration decision, collect fresh evidence even when replay accepts an old record.
+
+Fill `repository` as `owner/repo`, `pr_url` as the PR URL with path
+`/owner/repo/pull/N`, and `base_sha` as the reviewed target commit in either
+[merge-ready](../assets/merge-ready.json) or [merge-gate](../assets/merge-gate.json).
+Add one `ci-expectation` and one `ci-observation` reference to `evidence`, with
+distinct repository-relative paths and SHA-256 digests. Retain other observed
+evidence as needed. The linked [expectation](../assets/ci-expectation.json) and
+[observation](../assets/ci-observation.json) show synthetic values for this
+repository's one-workflow setup.
+
+1. Before reading passing results, pin the required job names and workflow
+   identity from the target's policy. Independently read the current PR,
+   reviewed head and target commit, proposed merge ref, workflow run ID and
+   attempt. Confirm the proposed merge has the intended head and target parents
+   for the supported GitHub `pull_request` merge checkout. Save these pins and
+   the unique required job names in the expectation.
+2. Read the actual run and job results for that exact attempt, including the
+   actual commit checked out by the required jobs. Preserve references to the
+   attempt and checkout evidence with the observation. GitHub's
+   [pull request event and merge-ref behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+   describes the default context. Verify the checkout from the job evidence,
+   since run-head metadata can identify another commit and a workflow can
+   override checkout. Stop when the host cannot establish a common checkout,
+   a current run/attempt or every required job's result.
+3. Run `validate --checkpoint pre-merge --gate <gate.json>`. The two documents
+   must agree on repository, PR, event, base branch, head, base commit, tested
+   merge commit, workflow, run ID and attempt. Commit IDs must be lowercase
+   40-hex and numeric IDs must be positive integers. The workflow and each
+   required job must report `completed` and `success`. Each named job row
+   must be unique and identify the same run and attempt. A successful newer
+   attempt needs a refreshed expectation and observation.
+4. Retain the same pair in the accepted `merge-ready` output or `merge_gate`
+   field. Finish and completion validation recheck the contents and digests.
+   For actual main integration, also record the reviewed target branch in
+   `merge.base` and independently confirm the actual 40-hex `merge.main_commit`.
+   That commit can differ from the tested merge commit.
+
+The helper checks local consistency by hashing and parsing the same bytes of each
+regular file. The coordinator remains responsible for checking authenticity,
+freshness, repo policy and authority at decision time. The helper cannot see
+later remote changes or validate other CI event conventions, multi-workflow
+requirements or multiple different checkouts.
+
 ## Role contract (2026-12-13)
 
 New PR implementation tasks (`mode: implementation`, `endpoint != local`) record
