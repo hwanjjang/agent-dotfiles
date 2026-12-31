@@ -1555,6 +1555,14 @@
             "source": "skills/sdlc/references/skill-routing.md"
           },
           {
+            "label": "Rule owners, enforcement and verification for maintainers",
+            "source": "skills/sdlc/references/rule-inventory.md"
+          },
+          {
+            "label": "Dated SDLC amendment archive",
+            "source": "skills/sdlc/references/amendment-history.md"
+          },
+          {
             "label": "Verification and review contract",
             "source": "skills/sdlc/references/verification.md"
           },

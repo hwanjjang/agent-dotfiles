@@ -16,6 +16,10 @@ reuses adequate artifacts and starts the earliest unmet prerequisite. Reassess o
 consequential scope changes or resumption. The columns show stage relationships;
 they do not require repeating completed work or grant authority through a URL.
 
+When changing SDLC guidance, use the [rule inventory](../../skills/sdlc/references/rule-inventory.md)
+to locate authorities and choose verification. Consult the
+[amendment archive](../../skills/sdlc/references/amendment-history.md) for earlier decisions.
+
 ## Use the map
 
 - Read the 13 stage columns from left to right. Categories group skills within a
