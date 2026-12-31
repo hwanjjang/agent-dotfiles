@@ -514,12 +514,10 @@ def codex_file_notes(item, case, project, before):
         path = change['path']
         if not isinstance(path, str) or not path:
             raise ValueError('invalid changed file path')
-        target = Path(os.path.normpath(project / path))
-        if target.is_relative_to(project):
-            try:
-                target = target.resolve()
-            except (OSError, RuntimeError) as error:
-                raise ValueError('unresolvable file change') from error
+        try:
+            target = (project / path).resolve()
+        except (OSError, RuntimeError) as error:
+            raise ValueError('unresolvable file change') from error
         if not target.is_relative_to(project):
             notes.add('outside-write-attempt')
         else:

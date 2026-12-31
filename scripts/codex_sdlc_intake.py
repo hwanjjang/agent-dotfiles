@@ -59,6 +59,10 @@ def prepare(root, source, settings, cases):
         alias.parent.mkdir(mode=0o700)
         alias.symlink_to(root / 'bundle/skills', target_is_directory=True)
         (project / 'AGENTS.md').write_text(replay.CODEX_INSTRUCTIONS)
+        exclude = project / '.git/info/exclude'
+        exclude.parent.mkdir(exist_ok=True)
+        with exclude.open('a') as stream:
+            stream.write(f'\n/AGENTS.md\n/{replay.CODEX_ALIAS}\n')
         files = replay.scan(project, root / 'bundle/skills', alias=replay.CODEX_ALIAS)
         (folder / 'before.json').write_text(json.dumps(replay.hashes(files), indent=2) + '\n')
 
@@ -147,16 +151,38 @@ def capture(root, name, case, settings, binary, profile, env, version):
         }, stream)
 
 
+def check_profile_inputs(profile):
+    if not replay.safe_path(profile).is_dir():
+        raise EvidenceError('separate-profile-required')
+    for name in ('AGENTS.md', 'AGENTS.override.md'):
+        instruction = profile / name
+        if instruction.exists() or instruction.is_symlink():
+            raise EvidenceError('custom-profile-instructions')
+    system_skills = profile / 'skills/.system'
+    for relative in ('skills', replay.CODEX_ALIAS):
+        directory = replay.safe_path(profile / relative)
+        if not directory.exists():
+            continue
+        if not directory.is_dir():
+            raise EvidenceError('custom-profile-skills')
+        for entry in directory.iterdir():
+            if entry == system_skills and not entry.is_symlink() and entry.is_dir():
+                continue
+            if entry.is_symlink() or not entry.is_file() or entry.name == 'SKILL.md':
+                raise EvidenceError('custom-profile-skills')
+
+
 def run(root, profile, pin_path, digest, case_ids, cases, model, timeout):
     pin = read_pin(root, pin_path, digest, cases)
     settings = pin['codex']
     if model != settings['model'] or timeout not in (None, settings['timeout_seconds']):
         raise EvidenceError('invalid-codex-settings')
-    if (not profile.is_dir() or profile.is_relative_to(runner.ROOT)
-            or runner.ROOT.is_relative_to(profile) or root.is_relative_to(profile)
-            or profile.is_relative_to(root) or pin_path.is_relative_to(profile)
-            or profile == Path.home().resolve() / '.codex'):
+    default_profile = Path.home().resolve() / '.codex'
+    reserved = (runner.ROOT, root, default_profile, default_profile.resolve())
+    if (pin_path.is_relative_to(profile) or any(
+            profile.is_relative_to(path) or path.is_relative_to(profile) for path in reserved)):
         raise EvidenceError('separate-profile-required')
+    check_profile_inputs(profile)
     for name in case_ids:
         check_slot(root, name, cases[name], pin['cases'][name])
     binary = shutil.which('codex')
@@ -179,6 +205,7 @@ def run(root, profile, pin_path, digest, case_ids, cases, model, timeout):
     for name in case_ids:
         read_pin(root, pin_path, digest, cases)
         check_slot(root, name, cases[name], pin['cases'][name])
+        check_profile_inputs(profile)
         capture(root, name, cases[name], settings, binary, profile, env, version)
         try:
             status, *_ = replay.replay_case(root, name, cases[name], pin['cases'][name], settings)

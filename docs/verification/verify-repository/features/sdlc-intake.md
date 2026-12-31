@@ -133,9 +133,13 @@ capture or enforce filesystem isolation.
 Use the [Codex adapter](../../../../scripts/codex_sdlc_intake.py) with Python 3.11,
 Git and a Codex CLI that emits the 0.179.0 JSONL event shape. The operator
 supplies a dedicated evaluation profile directory outside the checkout and run
-root. The adapter uses it as `CODEX_HOME` and `HOME`. Set up any authorized
-evaluation access separately. Offline tests use a synthetic CLI and a fresh
-empty profile. Keep raw evidence and the profile private.
+root and separate from the standard `~/.codex` tree. The adapter uses it as
+`CODEX_HOME` and `HOME`. Before each slot it rejects profile instructions
+(`AGENTS.md` or `AGENTS.override.md`) and custom skills under `skills/` or
+`.agents/skills/`. Codex can populate its native `skills/.system` directory
+and runtime files. Set up authorized evaluation access separately. Offline tests
+use a synthetic CLI and a fresh empty profile. Keep raw evidence and the profile
+private.
 
 ```sh
 python3.11 -B scripts/codex_sdlc_intake.py prepare .local/sdlc-intake/codex \
@@ -173,8 +177,12 @@ Client warnings, partial or mismatched data, mixed client/profile identities
 and failed trials block a clean replay. A paired nonzero test command is retained
 for review because it may be an intended TDD failure. The trace cannot prove
 backend model identity or account for every denied or indirect operation.
-Manually inspect shell effects, temporary project scratch, diffs and the answer.
-A mechanically clean replay leaves all behavioral judgments ungraded.
+Replay cannot detect arbitrary filesystem reads. Before judging a capture,
+inspect the retained commands and their output for access to the held-out case
+expectations, pins or other operator-only inputs. Leave the judgment unresolved
+if you cannot determine whether those inputs were exposed. Also inspect shell
+effects, temporary project scratch, diffs and the answer. A mechanically clean
+replay leaves all behavioral judgments ungraded.
 
 ## Calibrate the independent behavior check
 

@@ -601,6 +601,11 @@ class MergeStopRulesTests(unittest.TestCase):
         ])
         expected = {'workflows': [first, second]}
         observed = {'workflows': [second_seen, first_seen]}
+        third = dict(first, workflow='.github/workflows/extra.yml', run_id=43)
+        third_seen = dict(first_seen, workflow=third['workflow'], run_id=43,
+                          checks=[dict(check, run_id=43) for check in first_seen['checks']])
+        expanded_expected = {'workflows': [first, second, third]}
+        expanded_observed = {'workflows': [third_seen, second_seen, first_seen]}
         for endpoint in ('pre-merge', 'main'):
             with self.subTest(endpoint=endpoint):
                 self.root = Path(self.tmp.name) / endpoint
@@ -617,7 +622,9 @@ class MergeStopRulesTests(unittest.TestCase):
                     self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(path),
                              success=success)
 
+                validate(bind(first, first_seen))
                 validate(bind(expected, observed))
+                validate(bind(expanded_expected, expanded_observed))
                 wrong_run = dict(second_seen['checks'][0], run_id=10)
                 bad_jobs = (
                     [wrong_run], [dict(wrong_run, run_id=42, run_attempt=2)],
@@ -630,6 +637,10 @@ class MergeStopRulesTests(unittest.TestCase):
                     (expected, first_seen),
                     (dict(expected, **first), observed),
                     (expected, {'workflows': [first_seen]}),
+                    ({'workflows': [first]}, observed),
+                    ({'workflows': [first]}, {'workflows': [first_seen]}),
+                    (expanded_expected, observed),
+                    (expected, expanded_observed),
                     (expected, {'workflows': [dict(second_seen, workflow='unlisted'), first_seen]}),
                     ({'workflows': [first, dict(second, workflow=first['workflow'])]}, observed),
                     ({'workflows': [first, dict(second, run_id=10)]}, observed),
