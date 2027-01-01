@@ -308,7 +308,13 @@ Add one `ci-expectation` and one `ci-observation` reference to `evidence`, with
 distinct repository-relative paths and SHA-256 digests. Retain other observed
 evidence as needed. The linked [expectation](../assets/ci-expectation.json) and
 [observation](../assets/ci-observation.json) show synthetic values for this
-repository's one-workflow setup.
+repository's one-workflow setup. Keep the flat objects for one required
+workflow. For two or more, use `{"workflows": [...]}` in both documents.
+Each row has the same fields as the corresponding flat object. Use repository
+paths of the form `.github/workflows/NAME.yml` or `.github/workflows/NAME.yaml`.
+List exactly the same workflow paths in both files and give each workflow a
+distinct run ID. Row order is immaterial. Every row must identify the same
+repository, PR, event, base branch, reviewed head, target commit and tested merge.
 
 1. Before reading passing results, pin the required job names and workflow
    identity from the target's policy. Independently read the current PR,
@@ -328,9 +334,10 @@ repository's one-workflow setup.
    must agree on repository, PR, event, base branch, head, base commit, tested
    merge commit, workflow, run ID and attempt. Commit IDs must be lowercase
    40-hex and numeric IDs must be positive integers. The workflow and each
-   required job must report `completed` and `success`. Each named job row
-   must be unique and identify the same run and attempt. A successful newer
-   attempt needs a refreshed expectation and observation.
+   required job must report `completed` and `success`. Job names must be unique
+   within each workflow. Match each result to its workflow's pinned run and
+   attempt. Read [jobs for the specific run attempt](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt)
+   and refresh both documents when an attempt changes.
 4. Retain the same pair in the accepted `merge-ready` output or `merge_gate`
    field. Finish and completion validation recheck the contents and digests.
    For actual main integration, also record the reviewed target branch in
@@ -340,8 +347,9 @@ repository's one-workflow setup.
 The helper checks local consistency by hashing and parsing the same bytes of each
 regular file. The coordinator remains responsible for checking authenticity,
 freshness, repo policy and authority at decision time. The helper cannot see
-later remote changes or validate other CI event conventions, multi-workflow
-requirements or multiple different checkouts.
+later remote changes or infer which workflows and jobs repository policy
+requires. Different checkouts and other CI event conventions are outside this
+contract.
 
 ## Role contract (2026-12-13)
 

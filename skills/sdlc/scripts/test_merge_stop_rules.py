@@ -590,6 +590,85 @@ class MergeStopRulesTests(unittest.TestCase):
             os.mkfifo(self.root / 'ci-pipe')
             reject(evidence=[refs[0], dict(refs[1], path='ci-pipe')])
 
+    def test_multi_workflow_evidence_at_both_endpoints(self):
+        first, first_seen = ci_pair(attempt=2)
+        second = dict(first, workflow='.github/workflows/package.yml', run_id=42,
+                      run_attempt=3, required_checks=['Package'])
+        second_seen = {k: v for k, v in second.items() if k != 'required_checks'}
+        second_seen.update(status='completed', conclusion='success', checks=[
+            dict(name='Package', run_id=42, run_attempt=3, status='completed',
+                 conclusion='success'),
+        ])
+        expected = {'workflows': [first, second]}
+        observed = {'workflows': [second_seen, first_seen]}
+        third = dict(first, workflow='.github/workflows/extra.yml', run_id=43)
+        third_seen = dict(first_seen, workflow=third['workflow'], run_id=43,
+                          checks=[dict(check, run_id=43) for check in first_seen['checks']])
+        expanded_expected = {'workflows': [first, second, third]}
+        expanded_observed = {'workflows': [third_seen, second_seen, first_seen]}
+        for endpoint in ('pre-merge', 'main'):
+            with self.subTest(endpoint=endpoint):
+                self.root = Path(self.tmp.name) / endpoint
+                self.root.mkdir()
+                receipt, finish, review = self.advance_task_to_pr_review(endpoint=endpoint)
+                finish('pr-review', receipt('pr-review', review=review))
+                gate = self.ci_gate(endpoint, 'task')
+
+                def bind(wanted, seen):
+                    gate['evidence'] = ci_evidence(self.ref, wanted, seen)
+                    return self.root / self.ref('gate.json', gate)['path']
+
+                def validate(path, success=True):
+                    self.cli('validate', '--checkpoint', 'pre-merge', '--gate', str(path),
+                             success=success)
+
+                validate(bind(first, first_seen))
+                validate(bind(expected, observed))
+                validate(bind(expanded_expected, expanded_observed))
+                wrong_run = dict(second_seen['checks'][0], run_id=10)
+                bad_jobs = (
+                    [wrong_run], [dict(wrong_run, run_id=42, run_attempt=2)],
+                    [dict(second_seen['checks'][0], conclusion='failure')], [],
+                )
+                for jobs in bad_jobs:
+                    validate(bind(expected, {'workflows': [dict(second_seen, checks=jobs),
+                                                           first_seen]}), success=False)
+                for wanted, seen in (
+                    (expected, first_seen),
+                    (dict(expected, **first), observed),
+                    (expected, {'workflows': [first_seen]}),
+                    ({'workflows': [first]}, observed),
+                    ({'workflows': [first]}, {'workflows': [first_seen]}),
+                    (expanded_expected, observed),
+                    (expected, expanded_observed),
+                    (expected, {'workflows': [dict(second_seen, workflow='unlisted'), first_seen]}),
+                    ({'workflows': [first, dict(second, workflow=first['workflow'])]}, observed),
+                    ({'workflows': [first, dict(second, run_id=10)]}, observed),
+                    ({'workflows': [first, dict(second, tested_merge_sha='4' * 40)]},
+                     {'workflows': [dict(second_seen, tested_merge_sha='4' * 40), first_seen]}),
+                ):
+                    validate(bind(wanted, seen), success=False)
+
+                validate(bind(expected, observed))
+                if endpoint == 'main':
+                    self.cli('begin', '--stage', 'merge', '--objective', 'Merge fixture')
+                    merge = dict(delegated=True, production_trigger='none',
+                                 protections_satisfied=True, required_ci_passed=True,
+                                 base='main', base_sha=SHA_A, expected_head=HEAD_SHA,
+                                 residual_risk_status='clear', main_commit=MAIN_SHA,
+                                 record_url='https://example.test/pr/1#merge', remote_main_verified=True)
+                    finish('merge', receipt('merge', merge_gate=gate, merge=merge))
+                    evidence = []
+                else:
+                    evidence = [self.ref('ci-ready.json', gate, 'merge-ready')]
+                self.cli('begin', '--stage', 'completion', '--objective', 'Complete fixture')
+                finish('completion', receipt('completion', evidence, documentation_final_checked=True,
+                                             author_changes_remaining=[]))
+                self.cli('validate', '--checkpoint', 'completion')
+                self.ref('ci-observation.json', {'workflows': [first_seen]})
+                failure = self.cli('validate', '--checkpoint', 'completion', success=False)
+                self.assertIn('Stale ci-observation', failure['error'])
+
     def test_ci_marker_route_and_legacy_replay(self):
         marker = 'ci_evidence_gate'
         for endpoint in ('local', 'pr', 'pre-merge', 'main'):
